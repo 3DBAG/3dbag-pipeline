@@ -24,7 +24,7 @@ export BAG3D_PIPELINE_VERSION BAG3D_TOOLS_IMAGE BAG3D_TOOLS_IMAGE_TAG BAG3D_CORE
 	docker_volume_create docker_volume_create_data_postgresql docker_volume_create_data_pipeline \
 	docker_volume_create_dagster_home docker_volume_create_dagster_postgresql \
 	docker_volume_rm docker_volume_recreate \
-	test test_coverage test_report lint lint_fix \
+	test test_coverage test_local_workspace test_report lint lint_fix \
 	local_install_uv local_venv local_dev lock lock_upgrade \
 	sync_versions
 
@@ -47,6 +47,7 @@ help:
 	@echo "Testing:"
 	@echo "  test                         Run unit tests (fast, offline, no Docker)"
 	@echo "  test_coverage                Run tests with coverage report per package"
+	@echo "  test_local_workspace         Load the local Dagster workspace in pytest"
 	@echo "  test_report                  Parse and summarize test results"
 	@echo ""
 	@echo "Code Quality:"
@@ -218,6 +219,10 @@ local_venv:
 	uv --project packages/floors_estimation sync
 	uv --project packages/party_walls sync
 	uv --project packages/terrain sync
+	uv --project packages/underpasses sync
+
+test_local_workspace:
+	uv --project packages/core run --no-sync python -m pytest --confcutdir=tests -v tests/test_local_workspace.py
 
 local_dev:
 	uv run dagster dev -w tests/dagster_home/workspace.yaml
