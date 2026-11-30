@@ -18,6 +18,7 @@ logger = get_dagster_logger("input.input_for_reconstruction")
         "bag_pandactueelbestaand_filtered": AssetIn(key_prefix="intermediary"),
         "bag_kas_warenhuis": AssetIn(key_prefix="intermediary"),
         "bag_bag_overlap": AssetIn(key_prefix="intermediary"),
+        "bag_building_type": AssetIn(key_prefix="intermediary"),
     },
     op_tags={"compute_kind": "sql"},
     automation_condition=AutomationCondition.eager(),
@@ -26,6 +27,7 @@ def reconstruction_input(
     bag_pandactueelbestaand_filtered,
     bag_kas_warenhuis,
     bag_bag_overlap,
+    bag_building_type,
     computation_db: DatabaseResource,
 ) -> Output[PostgresTableIdentifier]:
     """The input for the building reconstruction, where:
@@ -40,6 +42,7 @@ def reconstruction_input(
             "bag_pandactueelbestaand": bag_pandactueelbestaand_filtered,
             "bag_kas_warenhuis": bag_kas_warenhuis,
             "bag_bag_overlap": bag_bag_overlap,
+            "bag_building_type": bag_building_type,
             "new_table": new_table,
         }
     )
