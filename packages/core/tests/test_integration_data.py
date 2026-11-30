@@ -449,13 +449,13 @@ def test_integration_job_supplies_aoi_for_manual_and_scheduled_runs():
     import dagster as dg
     from bag3d.common.testing.mock_resources import MOCK_RESOURCES
     from bag3d.core.code_location import all_assets
-    from bag3d.core.jobs import job_integration_data, job_bgt
+    from bag3d.core.jobs import build_integration_data_job, job_bgt
     from bag3d.core.schedules import integration_data_schedule
     from bag3d.core.assets.integration_data import AOI_WKT
 
     defs = dg.Definitions(
         assets=all_assets,
-        jobs=[job_integration_data, job_bgt],
+        jobs=[build_integration_data_job(all_assets, MOCK_RESOURCES), job_bgt],
         schedules=[integration_data_schedule],
         resources=MOCK_RESOURCES,
     )
