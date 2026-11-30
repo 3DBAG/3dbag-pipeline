@@ -17,6 +17,7 @@ from bag3d.core.asset_groups import (
     source_assets,
 )
 from bag3d.core.jobs import (
+    build_integration_data_job,
     job_ahn3,
     job_ahn4,
     job_ahn5,
@@ -25,7 +26,6 @@ from bag3d.core.jobs import (
     job_ahn_tile_index,
     job_bgt,
     job_cbs,
-    job_integration_data,
     job_preprocessing,
     job_reconstruct,
     job_reconstruct_debug,
@@ -59,7 +59,7 @@ all_jobs = [
     job_ahn_metadata_index,
     job_reconstruct,
     job_reconstruct_debug,
-    job_integration_data,
+    build_integration_data_job(all_assets, resource_defs),
 ]
 
 sensor_status = (
