@@ -179,6 +179,9 @@ make local_dev
 
 This runs `dagster dev` using `tests/dagster_home/workspace.yaml` and serves the Dagster UI on `http://localhost:3000`.
 
+Run `make test_local_workspace` after `make local_venv` to test the same
+workspace in pytest with an empty environment.
+
 Note that external tools (roofer, tyler, GDAL, PDAL) are not available in this mode. Assets that invoke those tools will fail unless the tools are installed separately (see below).
 
 ## Installing requirements without the Docker setup

@@ -1,4 +1,16 @@
-from dagster import AssetSelection, define_asset_job
+from collections.abc import Iterable, Mapping
+from copy import deepcopy
+from typing import Any
+
+from dagster import (
+    AssetSelection,
+    AssetsDefinition,
+    AssetSpec,
+    ConfigMapping,
+    Definitions,
+    SourceAsset,
+    define_asset_job,
+)
 
 from bag3d.core.assets.integration_data import AOI_WKT
 
@@ -121,14 +133,10 @@ job_reconstruct_debug = define_asset_job(
 )
 
 
-job_integration_data = define_asset_job(
-    name="integration_data",
-    config={
-        "ops": {
-            "extract_bgt": {"config": {"geofilter": AOI_WKT}},
-            "extract_top10nl": {"config": {"geofilter": AOI_WKT}},
-        }
-    },
+INTEGRATION_DATA_JOB_NAME = "integration_data"
+
+_integration_data_job = define_asset_job(
+    name=INTEGRATION_DATA_JOB_NAME,
     description="Refresh the AOI-specific native-format integration-data fixtures.",
     selection=AssetSelection.groups("integration_data")
     | AssetSelection.assets(["streetlidar", "tile_index"])
@@ -142,3 +150,55 @@ job_integration_data = define_asset_job(
     | AssetSelection.assets(["ahn", "tile_index_ahn5"])
     | AssetSelection.assets(["ahn", "tile_index_ahn6"]),
 )
+
+
+def _map_integration_data_config(run_config: dict[str, Any]) -> dict[str, Any]:
+    mapped = deepcopy(run_config)
+    ops = mapped.setdefault("ops", {})
+    downloads = ("extract_bgt", "extract_top10nl")
+    for name in downloads:
+        op = ops.setdefault(name, {})
+        if op.get("config") is None:
+            op["config"] = {}
+
+    for name, op in ops.items():
+        config = op.get("config")
+        if isinstance(config, dict) and (
+            name in downloads
+            or (name.startswith("integration_") and "geofilter" in config)
+        ):
+            if config.get("geofilter") not in (None, AOI_WKT):
+                raise ValueError(f"{name} must use the fixed integration snapshot AOI")
+            config["geofilter"] = AOI_WKT
+    return mapped
+
+
+def build_integration_data_job(
+    assets: Iterable[AssetsDefinition | AssetSpec | SourceAsset],
+    resources: Mapping[str, object],
+):
+    """Apply the snapshot AOI at run submission and preserve Launchpad scaffolding.
+
+    A job config dictionary is validated as a preset when Dagster builds the
+    workspace snapshot. An AOI-only preset fails in the default deployment
+    because the database and file-store values are required and supplied at launch.
+
+    Resolve the job with the active deployment's resources to get its native
+    schema. Launchpad uses this schema to scaffold each resource field. When a
+    run is submitted, the mapping adds the fixed AOI to the asset config and
+    passes the supplied resources through to Dagster for validation.
+    """
+    native_job = Definitions(
+        assets=assets, resources=resources, jobs=[_integration_data_job]
+    ).resolve_job_def(INTEGRATION_DATA_JOB_NAME)
+    return define_asset_job(
+        name=INTEGRATION_DATA_JOB_NAME,
+        selection=_integration_data_job.selection,
+        description=_integration_data_job.description,
+        config=ConfigMapping(
+            config_schema=native_job.run_config_schema.config_type,
+            config_fn=_map_integration_data_config,
+            # Let Dagster resolve environment-variable references in the mapped config.
+            receive_processed_config_values=False,
+        ),
+    )

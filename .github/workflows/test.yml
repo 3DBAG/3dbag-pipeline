@@ -1,4 +1,4 @@
-# Run all seven offline package suites on PRs and branch pushes; retain coverage without PR write access.
+# Run package suites and load the local Dagster workspace on PRs and branch pushes.
 name: Test Unit
 on:
   pull_request:
@@ -26,6 +26,10 @@ jobs:
     - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86
     - name: Run tests with coverage
       run: make test_coverage
+    - name: Load the local Dagster workspace
+      run: |
+        uv sync --locked --only-group dev
+        make test_local_workspace
     - name: Generate coverage JSON
       if: always()
       run: |
