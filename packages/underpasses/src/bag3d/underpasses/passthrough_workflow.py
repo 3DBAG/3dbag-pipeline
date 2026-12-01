@@ -71,5 +71,8 @@ def run_passthrough(
             )
         )
         cursor.execute(SQL("SELECT COUNT(*) FROM {}").format(target.id))
-        written = cursor.fetchone()[0]
+        row = cursor.fetchone()
+        if row is None:
+            raise ValueError(f"Expected a row count for {target}")
+        written = row[0]
     return {"written": written}
