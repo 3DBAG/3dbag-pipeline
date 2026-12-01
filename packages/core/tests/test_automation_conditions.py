@@ -348,13 +348,17 @@ def test_intermediary_assets_requested_after_source_update(instance_all_material
     assert KEY_BAG_BAG_OVERLAP in requested
 
 
+@pytest.mark.parametrize(
+    "upstream_key",
+    [KEY_BAG_KAS_WARENHUIS, KEY_BAG_BAG_OVERLAP, KEY_BAG_BUILDING_TYPE],
+)
 def test_reconstruction_input_requested_after_intermediary_update(
-    instance_all_materialized,
+    instance_all_materialized, upstream_key
 ):
-    """When intermediary assets update, reconstruction_input is requested."""
+    """When an intermediary asset updates, reconstruction_input is requested."""
     instance, cursor = instance_all_materialized
 
-    _mat(instance, KEY_BAG_KAS_WARENHUIS, KEY_BAG_BAG_OVERLAP)
+    _mat(instance, upstream_key)
 
     result = dg.evaluate_automation_conditions(
         defs=DEFS,
