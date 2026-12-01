@@ -146,24 +146,37 @@ corrected code location, materialize that core prerequisite, and then select
 `underpasses/skipped_underpasses`. Existing detection outputs can be reused;
 there is no need to rerun detection or change national-data mode.
 
+## Pass-through classification
+
+`underpasses/doorgang` labels each detected underpass as a pass-through
+(`doorgaand`) from its exterior boundary edges. An underpass with a single
+exterior edge is not pass-through; one with several exterior edges whose normals
+vary substantially (normal variability of at least 0.7) is pass-through. The
+result is stored on the `b3_overbouw_is_doorgang` boolean column of the
+`underpasses.doorgang` table, keyed by `underpass_id`. The table is rebuilt
+atomically alongside the detection and edge stages.
+
 ## Heights for Roofer reconstruction
 
 The complete job runs before Roofer. `underpasses/heights` consumes
-`underpasses/extended_geometries` and the manifest returned by
-`terrain/ahn_filled`. Terrain files live in `terrain_store`, configured with
-`BAG3D_TERRAIN_DIR` or defaulting to `<BAG3D_FILESTORE>/terrain`. Core and
-underpasses must see the generated files at the same absolute paths. Integration
-snapshots supply raw AHN for the same offline processing stages and require a
-`terrain` source in their manifest. The separate `terrain_ahn` job prepares the four AHN stages
-without generating viewer tiles. Its filled 5 m rasters retain NAP elevations;
-viewer terrain tiles use ellipsoidal heights and are not inputs to this job.
+`underpasses/extended_geometries`, `underpasses/doorgang`, and the manifest
+returned by `terrain/ahn_filled`. Terrain files live in `terrain_store`,
+configured with `BAG3D_TERRAIN_DIR` or defaulting to
+`<BAG3D_FILESTORE>/terrain`. Core and underpasses must see the generated files at
+the same absolute paths. Integration snapshots supply raw AHN for the same
+offline processing stages and require a `terrain` source in their manifest. The
+separate `terrain_ahn` job prepares the four AHN stages without generating viewer
+tiles. Its filled 5 m rasters retain NAP elevations; viewer terrain tiles use
+ellipsoidal heights and are not inputs to this job.
 
 Heights are rebuilt atomically in `underpasses.heights`, with the same building /
 underpass key and geometry as the offset table. Columns include a nullable scalar
 `underpass_candidate_elevations` (absolute NAP metres), terrain elevation,
 confidence, source, status, timestamp, and JSON diagnostics including the terrain
-manifest SHA-256. Every offset polygon gets a result, including polygons outside
-lidar coverage. Missing terrain never produces unfiltered lidar peaks.
+manifest SHA-256. The `b3_overbouw_is_doorgang` column is carried through from
+`underpasses.doorgang` so Roofer can copy it onto the underpass output. Every
+offset polygon gets a result, including polygons outside lidar coverage. Missing
+terrain never produces unfiltered lidar peaks.
 
 Streetlidar comes from the managed `streetlidar/tile_index` asset in core,
 backed by the computation database's `streetlidar.tile_index` table. Configure

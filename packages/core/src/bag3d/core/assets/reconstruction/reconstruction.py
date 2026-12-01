@@ -216,7 +216,7 @@ def create_roofer_config(
     polygon-source = {footprint_file}
     polygon-snap-threshold = 0.001
     underpass-source = {underpass_source}
-    underpass-attributes = ["b3_overbouw_betrouwbaarheidsscore", "b3_overbouw_hoogtebron"]
+    underpass-attributes = ["b3_overbouw_betrouwbaarheidsscore", "b3_overbouw_hoogtebron", "b3_overbouw_is_doorgang"]
     underpass-id-attribute = "identificatie"
     underpass-height-attribute = "underpass_candidate_elevations"
     underpass-default-height = 2.4

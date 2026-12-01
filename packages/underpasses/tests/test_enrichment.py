@@ -148,3 +148,57 @@ def test_height_rebuild_and_rollback(tmp_path, enrichment_tables, monkeypatch):
         assert db.execute(
             sql.SQL("SELECT count(*) FROM {}").format(target.id)
         ).fetchone() == (1,)
+
+
+@pytest.mark.integration
+def test_heights_carries_pass_through_column(tmp_path):
+    from psycopg import connect, sql
+    from underpass_tools.heights import HeightSettings
+
+    from bag3d.underpasses.enrichment_workflow import run_heights
+
+    dsn = os.getenv("BAG3D_UNDERPASSES_TEST_DSN")
+    if not dsn:
+        pytest.skip("Disposable PostGIS DSN not configured")
+    schema = "test_heights_doorgang_" + uuid4().hex
+    source = PostgresTableIdentifier(schema, "extended_geometries")
+    doorgang = PostgresTableIdentifier(schema, "doorgang")
+    target = PostgresTableIdentifier(schema, "heights")
+    with connect(dsn) as db:
+        db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+        db.execute(
+            sql.SQL(
+                "CREATE TABLE {}.extended_geometries (identificatie text, "
+                "underpass_id integer, geom geometry(Polygon, 28992))"
+            ).format(sql.Identifier(schema))
+        )
+        db.execute(
+            sql.SQL(
+                "INSERT INTO {}.extended_geometries VALUES "
+                "('B', 1, ST_MakeEnvelope(3,-1,7,5,28992))"
+            ).format(sql.Identifier(schema))
+        )
+        db.execute(
+            sql.SQL(
+                "CREATE TABLE {}.doorgang (underpass_id integer, identificatie text, "
+                "b3_overbouw_is_doorgang boolean)"
+            ).format(sql.Identifier(schema))
+        )
+        db.execute(
+            sql.SQL("INSERT INTO {}.doorgang VALUES (1, 'B', true)").format(
+                sql.Identifier(schema)
+            )
+        )
+    try:
+        manifest = filled_manifest(tmp_path)
+        stats = run_heights(
+            dsn, source, target, manifest, HeightSettings(), doorgang=doorgang
+        )
+        assert stats["processed"] == 1
+        with connect(dsn) as db:
+            assert db.execute(
+                sql.SQL("SELECT b3_overbouw_is_doorgang FROM {}").format(target.id)
+            ).fetchone() == (True,)
+    finally:
+        with connect(dsn) as db:
+            db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

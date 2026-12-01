@@ -67,6 +67,7 @@ def test_roofer_config_and_tile_selection(tmp_path):
     assert source["underpass-attributes"] == [
         "b3_overbouw_betrouwbaarheidsscore",
         "b3_overbouw_hoogtebron",
+        "b3_overbouw_is_doorgang",
     ]
     assert "u_10/1/2" in source["underpass-source"]
     assert "(geom)" in source["underpass-source"]
