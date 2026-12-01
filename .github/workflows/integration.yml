@@ -3,7 +3,7 @@ name: Test Integration
 run-name: >-
   Integration · ${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number)
     || github.event_name == 'merge_group' && 'merge queue'
-    || 'manual' }}
+    || format('manual by @{0}', github.actor) }}
 
 on:
   workflow_dispatch:
@@ -89,6 +89,7 @@ jobs:
           retries: 0
           script: |
             const owner = '3DBAG', repo = '3dbag-admin';
+            core.info(`Initiator: @${context.actor}`);
             const queued = context.eventName === 'merge_group';
             const sha = queued ? context.payload.merge_group.head_sha : context.payload.inputs.pipeline_sha;
             const pipeline_ref = queued ? context.payload.merge_group.head_ref : '';
