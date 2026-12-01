@@ -38,6 +38,7 @@ class HeightsConfig(Config):
     ins={
         "ahn_filled": AssetIn(key=AssetKey(["terrain", "ahn_filled"])),
         "streetlidar_index": AssetIn(key=AssetKey(["streetlidar", "tile_index"])),
+        "passthrough": AssetIn(key=AssetKey(["underpasses", "passthrough"])),
     }
 )
 def heights(
@@ -48,6 +49,7 @@ def heights(
     extended_geometries: PostgresTableIdentifier,
     ahn_filled: Path,
     streetlidar_index: PostgresTableIdentifier,
+    passthrough: PostgresTableIdentifier,
 ) -> Output[PostgresTableIdentifier]:
     """Underpass polygons with NAP ceiling estimates and terrain provenance."""
     from underpass_tools.heights import HeightSettings
@@ -62,6 +64,7 @@ def heights(
         HeightSettings(**config.model_dump()),
         streetlidar_index,
         streetlidar_root=Path(streetlidar_store.root_dir),
+        passthrough=passthrough,
     )
     return Output(
         target, metadata={**postgrestable_metadata(computation_db, target), **stats}
