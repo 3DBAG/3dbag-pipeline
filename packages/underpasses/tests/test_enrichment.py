@@ -160,9 +160,9 @@ def test_heights_carries_pass_through_column(tmp_path):
     dsn = os.getenv("BAG3D_UNDERPASSES_TEST_DSN")
     if not dsn:
         pytest.skip("Disposable PostGIS DSN not configured")
-    schema = "test_heights_doorgang_" + uuid4().hex
+    schema = "test_heights_passthrough_" + uuid4().hex
     source = PostgresTableIdentifier(schema, "extended_geometries")
-    doorgang = PostgresTableIdentifier(schema, "doorgang")
+    passthrough = PostgresTableIdentifier(schema, "passthrough")
     target = PostgresTableIdentifier(schema, "heights")
     with connect(dsn) as db:
         db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
@@ -180,19 +180,19 @@ def test_heights_carries_pass_through_column(tmp_path):
         )
         db.execute(
             sql.SQL(
-                "CREATE TABLE {}.doorgang (underpass_id integer, identificatie text, "
+                "CREATE TABLE {}.passthrough (underpass_id integer, identificatie text, "
                 "b3_overbouw_is_doorgang boolean)"
             ).format(sql.Identifier(schema))
         )
         db.execute(
-            sql.SQL("INSERT INTO {}.doorgang VALUES (1, 'B', true)").format(
+            sql.SQL("INSERT INTO {}.passthrough VALUES (1, 'B', true)").format(
                 sql.Identifier(schema)
             )
         )
     try:
         manifest = filled_manifest(tmp_path)
         stats = run_heights(
-            dsn, source, target, manifest, HeightSettings(), doorgang=doorgang
+            dsn, source, target, manifest, HeightSettings(), passthrough=passthrough
         )
         assert stats["processed"] == 1
         with connect(dsn) as db:

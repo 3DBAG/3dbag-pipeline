@@ -40,7 +40,7 @@ def run_heights(
     streetlidar_index=None,
     *,
     streetlidar_root: Path | None = None,
-    doorgang=None,
+    passthrough=None,
 ):
     from underpass_tools.heights import TileRecord, UnderpassRecord, estimate_heights
     from underpass_tools.lidar import result_metadata
@@ -70,12 +70,12 @@ def run_heights(
 
                 tiles.append(TileRecord(tile.path(streetlidar_root), box(*tile.bounds)))
         cursor.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(target.id))
-        if doorgang is not None:
+        if passthrough is not None:
             cursor.execute(
                 sql.SQL(
                     "CREATE TABLE {} AS SELECT e.*, d.b3_overbouw_is_doorgang "
                     "FROM {} e LEFT JOIN {} d USING (underpass_id)"
-                ).format(target.id, source.id, doorgang.id)
+                ).format(target.id, source.id, passthrough.id)
             )
         else:
             cursor.execute(

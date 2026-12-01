@@ -3,14 +3,14 @@
 from bag3d.common.resources import resource_defs
 from dagster import AssetsDefinition, AssetSpec, Definitions, load_assets_from_modules
 
-from bag3d.underpasses.assets import doorgang, edges, underpasses
+from bag3d.underpasses.assets import passthrough, edges, underpasses
 from bag3d.underpasses.components import UnderpassEnrichmentComponent
 from bag3d.underpasses.jobs import job_underpasses
 
 all_assets = [
     definition
     for definition in load_assets_from_modules(
-        modules=[underpasses, edges, doorgang],
+        modules=[underpasses, edges, passthrough],
         key_prefix="underpasses",
         group_name="underpasses",
     )

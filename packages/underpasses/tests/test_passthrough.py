@@ -8,20 +8,20 @@ from bag3d.common.types import PostgresTableIdentifier
 from psycopg import connect
 from psycopg.sql import SQL, Identifier
 
-from bag3d.underpasses.doorgang_workflow import run_doorgang
+from bag3d.underpasses.passthrough_workflow import run_passthrough
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.fixture
-def doorgang_tables():
+def passthrough_tables():
     dsn = os.getenv("BAG3D_UNDERPASSES_TEST_DSN")
     if not dsn:
         pytest.skip("Disposable PostGIS DSN not configured")
-    schema = "test_doorgang_" + uuid4().hex
+    schema = "test_passthrough_" + uuid4().hex
     geometries = PostgresTableIdentifier(schema, "geometries")
     edges = PostgresTableIdentifier(schema, "edges")
-    target = PostgresTableIdentifier(schema, "doorgang")
+    target = PostgresTableIdentifier(schema, "passthrough")
     with connect(dsn) as conn:
         conn.execute(SQL("CREATE SCHEMA {}").format(Identifier(schema)))
         conn.execute(
@@ -83,9 +83,9 @@ def doorgang_tables():
             conn.execute(SQL("DROP SCHEMA {} CASCADE").format(Identifier(schema)))
 
 
-def test_pass_through_classification(doorgang_tables):
-    dsn, geometries, edges, target = doorgang_tables
-    stats = run_doorgang(dsn, geometries, edges, target)
+def test_pass_through_classification(passthrough_tables):
+    dsn, geometries, edges, target = passthrough_tables
+    stats = run_passthrough(dsn, geometries, edges, target)
     assert stats == {"written": 3}
     with connect(dsn) as conn:
         rows = conn.execute(

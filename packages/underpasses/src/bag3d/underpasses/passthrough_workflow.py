@@ -5,7 +5,7 @@ from psycopg import connect
 from psycopg.sql import SQL, Identifier
 
 
-def run_doorgang(
+def run_passthrough(
     dsn: str,
     geometries: PostgresTableIdentifier,
     edges: PostgresTableIdentifier,

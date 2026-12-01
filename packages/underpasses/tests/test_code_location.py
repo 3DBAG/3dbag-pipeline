@@ -31,7 +31,7 @@ def test_asset_dependencies():
             "snapped_differences",
             "geometries",
             "edges",
-            "doorgang",
+            "passthrough",
             "extended_geometries",
             "skipped_underpasses",
             "heights",
@@ -53,9 +53,9 @@ def test_edge_dependencies_and_coupled_outputs():
         }
 
 
-def test_doorgang_dependencies():
+def test_passthrough_dependencies():
     graph = defs.resolve_asset_graph()
-    assert graph.get(AssetKey(["underpasses", "doorgang"])).parent_keys == {
+    assert graph.get(AssetKey(["underpasses", "passthrough"])).parent_keys == {
         AssetKey(["underpasses", "geometries"]),
         AssetKey(["underpasses", "edges"]),
     }
@@ -99,7 +99,7 @@ def test_enrichment_dependencies():
     graph = defs.resolve_asset_graph()
     assert graph.get(AssetKey(["underpasses", "heights"])).parent_keys == {
         AssetKey(["underpasses", "extended_geometries"]),
-        AssetKey(["underpasses", "doorgang"]),
+        AssetKey(["underpasses", "passthrough"]),
         AssetKey(["terrain", "ahn_filled"]),
         AssetKey(["streetlidar", "tile_index"]),
     }
