@@ -30,13 +30,8 @@ from bag3d.core.fixture_contract import (
 )
 from bag3d.core.utils import sha256_file
 
-AOI_WKT = "POLYGON ((122000 485750, 123400 485750, 123400 486550, 122000 486550, 122000 485750))"
-AHN6_AOI_TILE_ALLOWLIST = [
-    "122000_485000",
-    "122000_486000",
-    "123000_485000",
-    "123000_486000",
-]
+AOI_WKT = "POLYGON ((122100 486100, 122600 486100, 122600 486600, 122100 486600, 122100 486100))"
+AHN6_AOI_TILE_ALLOWLIST = ["122000_486000"]
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 _EXTENT = re.compile(
     r"Extent(?:\s+[^:]+)?:\s*\(([-+0-9.eE]+),\s*([-+0-9.eE]+)\)\s*-\s*\(([-+0-9.eE]+),\s*([-+0-9.eE]+)\)"
