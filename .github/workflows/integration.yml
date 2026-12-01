@@ -98,11 +98,26 @@ jobs:
               throw new Error('Expected a develop merge queue ref');
             }
             const headers = {'X-GitHub-Api-Version': '2026-03-10'};
+            // Resolve the source branch being merged from the queue ref's PR number,
+            // so the admin run can label the deployment with the feature branch.
+            let branch = '';
+            if (queued) {
+              const match = pipeline_ref.match(/\/pr-(\d+)/);
+              if (match) {
+                const {data: pr} = await github.request('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
+                  ...context.repo, pull_number: Number(match[1]), headers
+                });
+                branch = pr?.head?.ref || '';
+                core.info(`Branch being merged: ${branch || '<unknown>'}`);
+              } else {
+                core.warning(`Could not parse the pull request from ${pipeline_ref}; branch will default to develop.`);
+              }
+            }
             // The API response identifies this dispatch; never guess from a run listing.
             // Do not retry an ambiguous POST: it may already have started computation.
             const response = await github.request('POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches', {
               owner, repo, workflow_id: 'pipeline-dev.yml', ref: 'main',
-              inputs: {operation: 'deploy-and-run', pipeline_sha: sha, initiator: context.actor, ...(queued ? {pipeline_ref} : {})}, headers
+              inputs: {operation: 'deploy-and-run', pipeline_sha: sha, initiator: context.actor, ...(queued ? {pipeline_ref} : {}), ...(branch ? {branch} : {})}, headers
             });
             const run_id = response.data.workflow_run_id;
             if (!Number.isSafeInteger(run_id) || run_id <= 0) {
