@@ -101,7 +101,7 @@ jobs:
             // Do not retry an ambiguous POST: it may already have started computation.
             const response = await github.request('POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches', {
               owner, repo, workflow_id: 'pipeline-dev.yml', ref: 'main',
-              inputs: {operation: 'deploy-and-run', pipeline_sha: sha, ...(queued ? {pipeline_ref} : {})}, headers
+              inputs: {operation: 'deploy-and-run', pipeline_sha: sha, initiator: context.actor, ...(queued ? {pipeline_ref} : {})}, headers
             });
             const run_id = response.data.workflow_run_id;
             if (!Number.isSafeInteger(run_id) || run_id <= 0) {
