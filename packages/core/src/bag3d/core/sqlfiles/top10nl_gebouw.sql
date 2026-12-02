@@ -11,7 +11,7 @@ SELECT ogc_fid                                            AS fid
      , mutatietype
      , CASE
          WHEN typegebouw IS NULL THEN NULL
-         WHEN typegebouw::text LIKE '{%}' THEN typegebouw::text[]
+         WHEN pg_typeof(typegebouw)::text LIKE '%[]' THEN typegebouw::text[]
          ELSE ARRAY[typegebouw]::text[]
        END AS typegebouw
      , hoogteklasse::text
