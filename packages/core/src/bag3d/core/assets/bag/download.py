@@ -179,7 +179,7 @@ def stage_bag_woonplaats(
 ) -> Output[PostgresTableIdentifier]:
     """Load the Woonplaats layer from the BAG extract."""
     extract_dir, metadata, shortdate = extract_bag
-    new_schema = "stage_lvbag"
+    new_schema = "lvbag"
     layer = "woonplaats"
     metadata, new_table = stage_bag_layer(
         computation_db=computation_db,
@@ -204,7 +204,7 @@ def stage_bag_verblijfsobject(
 ) -> Output[PostgresTableIdentifier]:
     """Load the Verblijfsobject layer from the BAG extract."""
     extract_dir, metadata, shortdate = extract_bag
-    new_schema = "stage_lvbag"
+    new_schema = "lvbag"
     layer = "verblijfsobject"
     metadata, new_table = stage_bag_layer(
         computation_db=computation_db,
@@ -229,7 +229,7 @@ def stage_bag_pand(
 ) -> Output[PostgresTableIdentifier]:
     """Load the Pand layer from the BAG extract."""
     extract_dir, metadata, shortdate = extract_bag
-    new_schema = "stage_lvbag"
+    new_schema = "lvbag"
     layer = "pand"
     metadata, new_table = stage_bag_layer(
         computation_db=computation_db,
@@ -254,7 +254,7 @@ def stage_bag_openbareruimte(
 ) -> Output[PostgresTableIdentifier]:
     """Load the Openbareruimte layer from the BAG extract."""
     extract_dir, metadata, shortdate = extract_bag
-    new_schema = "stage_lvbag"
+    new_schema = "lvbag"
     layer = "openbareruimte"
     metadata, new_table = stage_bag_layer(
         computation_db=computation_db,
@@ -279,7 +279,7 @@ def stage_bag_nummeraanduiding(
 ) -> Output[PostgresTableIdentifier]:
     """Load the Nummeraanduiding layer from the BAG extract."""
     extract_dir, metadata, shortdate = extract_bag
-    new_schema = "stage_lvbag"
+    new_schema = "lvbag"
     layer = "nummeraanduiding"
     metadata, new_table = stage_bag_layer(
         computation_db=computation_db,
@@ -307,7 +307,7 @@ def stage_bag_layer(
     geofilter: str | None = None,
 ):
     create_schema(computation_db, new_schema, logger=logger)
-    new_table = PostgresTableIdentifier(new_schema, layer)
+    new_table = PostgresTableIdentifier(new_schema, f"{layer}_stage")
     drop_table(computation_db, new_table, logger=logger)
     _ = load_bag_layer(
         computation_db=computation_db,

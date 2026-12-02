@@ -130,7 +130,7 @@ def test_ogr2postgres_success_returns_metadata(monkeypatch):
     runner = Mock(run=Mock(return_value=CommandResult(0, "loaded")))
     metadata = Mock(return_value={"rows": 1})
     monkeypatch.setattr(geodata, "postgrestable_metadata", metadata)
-    table = PostgresTableIdentifier("stage_bgt", "pand")
+    table = PostgresTableIdentifier("bgt", "pand_stage")
     result = geodata.ogr2postgres(
         runner, "bgt", Path("/tmp/bgt.zip"), "pand", "schema.xsd", table, database
     )
@@ -149,7 +149,7 @@ def test_ogr2postgres_failure_raises_without_metadata_or_credentials(monkeypatch
     database = Mock(spec=DatabaseResource, connection=Mock(dsn=dsn))
     metadata = Mock()
     monkeypatch.setattr(geodata, "postgrestable_metadata", metadata)
-    table = PostgresTableIdentifier("stage_bgt", "pand")
+    table = PostgresTableIdentifier("bgt", "pand_stage")
     for result in (
         CommandResult(1, "", f"COPY failed: {dsn}"),
         CommandResult(0, "", 'ERROR 1: password="secret"'),
