@@ -302,7 +302,7 @@ def test_manifest_declares_downloaded_ahn_partitions(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("dataset", ["bgt", "top10nl"])
-def test_clip_native_gml_archive_clips_to_aoi(tmp_path, dataset):
+def test_subset_native_gml_archive_selects_contained_features(tmp_path, dataset):
     from bag3d.core.assets import integration_data
     from bag3d.core.assets.integration_data import AOI_WKT
 
@@ -318,24 +318,27 @@ def test_clip_native_gml_archive_clips_to_aoi(tmp_path, dataset):
         assert kwargs["aoi"] == AOI_WKT
         assert kwargs["feature_type"] == feature
         assert kwargs["input_path"] == f"/vsizip/{source}/{member}"
-        kwargs["output"].write_bytes(b"<clipped/>")
+        kwargs["output"].write_bytes(b"<subset/>")
         return CommandResult(0, "", "")
 
     gdal = Mock(spec=GDALResource, runner=Mock(run=Mock(side_effect=run)))
     destination = tmp_path / "fixture" / dataset / f"{dataset}.zip"
 
     assert (
-        integration_data._clip_native_gml_archive(
+        integration_data._subset_native_gml_archive(
             source, destination, dataset, AOI_WKT, gdal
         )
         == destination
     )
     command = gdal.runner.run.call_args.args[0]
     assert "-f GML" in command
-    assert "-clipsrc" in command
+    assert "-dialect SQLITE" in command
+    assert "ST_Within" in command
+    assert "-clipsrc" not in command
+    assert "-spat" not in command
     with ZipFile(destination) as archive:
         assert archive.namelist() == [member]
-        assert archive.read(member) == b"<clipped/>"
+        assert archive.read(member) == b"<subset/>"
 
 
 def test_restore_hyphenated_field_names(tmp_path):
@@ -362,7 +365,7 @@ def test_restore_hyphenated_field_names(tmp_path):
 
 
 @pytest.mark.parametrize("dataset", ["bgt", "top10nl"])
-def test_clip_native_gml_archive_preserves_previous_fixture_on_failure(
+def test_subset_native_gml_archive_preserves_previous_fixture_on_failure(
     tmp_path, dataset
 ):
     from bag3d.core.assets import integration_data
@@ -382,8 +385,8 @@ def test_clip_native_gml_archive_preserves_previous_fixture_on_failure(
         runner=Mock(run=Mock(return_value=CommandResult(1, "", "ogr2ogr failed"))),
     )
 
-    with pytest.raises(RuntimeError, match="Could not clip"):
-        integration_data._clip_native_gml_archive(
+    with pytest.raises(RuntimeError, match="Could not subset"):
+        integration_data._subset_native_gml_archive(
             source, destination, dataset, AOI_WKT, gdal
         )
 

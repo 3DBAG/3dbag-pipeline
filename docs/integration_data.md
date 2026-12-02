@@ -68,12 +68,15 @@ schedule. The job defaults supply `AOI_WKT` to both `extract_bgt` and
 Individual asset materializations outside this job still require explicit
 extraction configuration. The supported snapshot AOI remains the fixed `AOI_WKT`.
 
-The `integration_bgt` and `integration_top10nl` assets clip the downloaded
-PDOK GML to the AOI with `ogr2ogr -clipsrc`. PDOK's download geofilter selects
-whole map sheets, so the raw download overshoots the AOI by kilometres; the
-local clip keeps the fixture AOI-sized. Validation checks each dataset's
-combined extent against the AOI. BAG, CBS and point clouds retain the existing
-containment checks. Version 2 snapshots retain their original validation contract.
+The `integration_bgt` and `integration_top10nl` assets select the features
+fully contained in the AOI from the downloaded PDOK GML with an
+`ogr2ogr -dialect SQLite` spatial filter (`ST_Within`), without clipping their
+geometry. PDOK's download geofilter selects whole map sheets, so the raw
+download overshoots the AOI by kilometres; the local filter keeps only the
+objects whose geometry lies entirely inside the AOI.
+Validation checks each dataset's combined extent against the AOI. BAG, CBS and
+point clouds retain the existing containment checks. Version 2 snapshots retain
+their original validation contract.
 
 The job builds the snapshot in a sibling staging directory
 (`<root>.staging`) and only publishes it once `integration_manifest` has
