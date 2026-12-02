@@ -19,10 +19,10 @@ def stage_top10nl_gebouw(
     computation_db: DatabaseResource, gdal: GDALResource, extract_top10nl
 ) -> Output[PostgresTableIdentifier]:
     """The TOP10NL Gebouw layer, loaded as-is from the extract."""
-    new_schema = "stage_top10nl"
+    new_schema = "top10nl"
     create_schema(computation_db, new_schema, logger=logger)
     xsd = "https://register.geostandaarden.nl/gmlapplicatieschema/top10nl/1.2.0/top10nl.xsd"
-    new_table = PostgresTableIdentifier(new_schema, "gebouw")
+    new_table = PostgresTableIdentifier(new_schema, "gebouw_stage")
     # Need to explicitly drop the table just in case (...couz GDAL...)
     drop_table(computation_db, new_table, logger=logger)
     metadata = ogr2postgres(

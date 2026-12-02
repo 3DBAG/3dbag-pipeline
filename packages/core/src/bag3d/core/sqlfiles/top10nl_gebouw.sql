@@ -13,8 +13,6 @@ SELECT ogc_fid                                            AS fid
      , hoogteklasse::text
      , hoogteniveau::int2
      , status::text
-     , soortnaam::text
-     , naam::text[]
      , objectbegintijd::timestamp WITH TIME ZONE
      , tijdstipregistratie::timestamp WITH TIME ZONE
      , visualisatiecode::int2

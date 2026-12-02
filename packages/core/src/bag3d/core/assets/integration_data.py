@@ -64,8 +64,8 @@ _NATIVE_VECTOR_DATASETS = {
 
 # IMGeo code-list field names that GDAL's GML writer rewrites with underscores
 # ("bgt-status" -> "bgt_status"). The XSD-driven re-import in ``stage_bgt_pand``
-# expects the hyphenated names, so ``_clip_native_gml_archive`` restores them
-# after writing the clipped GML.
+# expects the hyphenated names, so ``_subset_native_gml_archive`` restores them
+# after writing the subset GML.
 _HYPHENATED_FIELDS = ("bgt-status", "plus-status", "LV-publicatiedatum")
 
 
@@ -409,14 +409,14 @@ def filter_bag_extract(
     return destination
 
 
-def _clip_native_gml_archive(
+def _subset_native_gml_archive(
     source: Path, destination: Path, dataset: str, geofilter: str, gdal: GDALResource
 ) -> Path:
-    """Clip the downloaded PDOK GML archive to the AOI and republish it.
+    """Select features fully contained in the AOI from the downloaded GML archive.
 
     PDOK's download geofilter selects whole map sheets, so the downloaded
-    extract overshoots the AOI by kilometres. Clip the native GML locally so
-    the fixture stays AOI-sized.
+    extract overshoots the AOI by kilometres. Re-publish only the features whose
+    geometry is fully contained in the AOI, without clipping their geometry.
     """
     config = _NATIVE_VECTOR_DATASETS[dataset]
     feature_type = config["feature_type"]
@@ -427,19 +427,22 @@ def _clip_native_gml_archive(
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp_dir:
         output = Path(temp_dir) / member
         result = gdal.runner.run(
-            "{exe} -f GML -clipsrc '{aoi}' -oo XSD='{xsd}' -oo WRITE_GFS=NO "
-            "'{output}' '{input_path}' {feature_type}",
+            "{exe} -f GML -dialect SQLITE "
+            '-sql "SELECT * FROM {feature_type} '
+            "WHERE ST_Within(GEOMETRY, ST_GeomFromText('{aoi}'))\" "
+            "-oo XSD='{xsd}' -oo WRITE_GFS=NO "
+            "'{output}' '{input_path}'",
             exe_name="ogr2ogr",
             kwargs={
+                "feature_type": feature_type,
                 "aoi": geofilter,
                 "xsd": xsd,
                 "output": output,
                 "input_path": f"/vsizip/{source}/{member}",
-                "feature_type": feature_type,
             },
         )
         if not result.success or not output.is_file():
-            raise RuntimeError(f"Could not clip {source.name}: {result.stderr}")
+            raise RuntimeError(f"Could not subset {source.name}: {result.stderr}")
         _restore_hyphenated_field_names(output)
         temp_zip = Path(temp_dir) / destination.name
         with ZipFile(temp_zip, "w", ZIP_DEFLATED) as archive:
@@ -451,7 +454,8 @@ def _clip_native_gml_archive(
 def _copy_download(url: str, target_dir: Path) -> Path:
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / url.rsplit("/", 1)[-1]
-    download_file(url, target, chunk_size=1024 * 1024)
+    if download_file(url, target, chunk_size=1024 * 1024) is None:
+        raise RuntimeError(f"Failed to download {url}")
     return target
 
 
@@ -519,7 +523,7 @@ def integration_bgt(
     staging: Path,
     gdal: GDALResource,
 ) -> Path:
-    return _clip_native_gml_archive(
+    return _subset_native_gml_archive(
         Path(extract_bgt),
         staging / "bgt" / "bgt.zip",
         "bgt",
@@ -542,7 +546,7 @@ def integration_top10nl(
     staging: Path,
     gdal: GDALResource,
 ) -> Path:
-    return _clip_native_gml_archive(
+    return _subset_native_gml_archive(
         Path(extract_top10nl),
         staging / "top10nl" / "top10nl.zip",
         "top10nl",
