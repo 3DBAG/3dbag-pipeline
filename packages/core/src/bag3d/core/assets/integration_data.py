@@ -54,10 +54,12 @@ BUFFER_METRES = 10.0
 _NATIVE_VECTOR_DATASETS = {
     "bgt": {
         "feature_type": "pand",
+        "geometry_column": "geometrie2d",
         "xsd": "http://register.geostandaarden.nl/gmlapplicatieschema/imgeo/2.1.1/imgeo-simple.xsd",
     },
     "top10nl": {
         "feature_type": "gebouw",
+        "geometry_column": "GEOMETRY",
         "xsd": "https://register.geostandaarden.nl/gmlapplicatieschema/top10nl/1.2.0/top10nl.xsd",
     },
 }
@@ -420,25 +422,32 @@ def _subset_native_gml_archive(
     """
     config = _NATIVE_VECTOR_DATASETS[dataset]
     feature_type = config["feature_type"]
+    geometry_column = config["geometry_column"]
     xsd = config["xsd"]
     member = f"{dataset}_{feature_type}.gml"
     _aoi_bbox(geofilter)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp_dir:
+        # The SQLite dialect needs random access, which /vsizip does not provide,
+        # so extract the member GML to a regular file before querying it.
+        extracted = Path(temp_dir) / f"source_{member}"
+        with ZipFile(source) as archive:
+            extracted.write_bytes(archive.read(member))
         output = Path(temp_dir) / member
         result = gdal.runner.run(
-            "{exe} -f GML -dialect SQLITE "
+            "{exe} -f GML -nln {feature_type} -dialect SQLITE "
             '-sql "SELECT * FROM {feature_type} '
-            "WHERE ST_Within(GEOMETRY, ST_GeomFromText('{aoi}'))\" "
+            "WHERE ST_Within({geometry_column}, ST_GeomFromText('{aoi}'))\" "
             "-oo XSD='{xsd}' -oo WRITE_GFS=NO "
             "'{output}' '{input_path}'",
             exe_name="ogr2ogr",
             kwargs={
                 "feature_type": feature_type,
+                "geometry_column": geometry_column,
                 "aoi": geofilter,
                 "xsd": xsd,
                 "output": output,
-                "input_path": f"/vsizip/{source}/{member}",
+                "input_path": extracted,
             },
         )
         if not result.success or not output.is_file():
