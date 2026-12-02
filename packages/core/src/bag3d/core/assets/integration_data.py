@@ -811,19 +811,18 @@ def _native_archive_extents(
 ) -> list[tuple[float, float, float, float]]:
     """Compute the extent of a native BGT/TOP10NL archive.
 
-    Mirrors ``extract_bgt``/``extract_top10nl``: ``ogrinfo`` cannot open a ``.zip``
-    directly, so the GML is opened through ``/vsizip/`` with the dataset XSD.
+    The archive is the ``ogr:``-namespace GML written by
+    ``_subset_native_gml_archive``, so it is read natively without the dataset
+    XSD (which belongs to the source, not the subset).
     """
     dataset = archive.stem
     config = _NATIVE_VECTOR_DATASETS[dataset]
     feature_type = config["feature_type"]
-    xsd = config["xsd"]
     member = f"{dataset}_{feature_type}.gml"
     result = gdal_runner.run(
-        '{exe} -so -al -oo XSD="{xsd}" -oo WRITE_GFS=NO '
-        "/vsizip/{local_path}/{member} {feature_type}",
+        '{exe} -so -al "/vsizip/{local_path}/{member}" {feature_type}',
         exe_name="ogrinfo",
-        kwargs={"xsd": xsd, "member": member, "feature_type": feature_type},
+        kwargs={"member": member, "feature_type": feature_type},
         local_path=archive,
     )
     if _command_has_gdal_error(result):

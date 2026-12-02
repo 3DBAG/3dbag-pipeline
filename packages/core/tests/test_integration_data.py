@@ -216,8 +216,8 @@ def test_validate_outputs_rejects_invalid_pointclouds(
     run.assert_called_once()
 
 
-def test_native_archive_extents_uses_vsizip_and_xsd(tmp_path):
-    """Native BGT/TOP10NL archives must be read via /vsizip/ with the dataset XSD."""
+def test_native_archive_extents_uses_vsizip(tmp_path):
+    """Native BGT/TOP10NL subset archives are read via /vsizip/ without the XSD."""
     archive = tmp_path / "bgt.zip"
     runner = Mock(
         run=Mock(return_value=CommandResult(0, "Extent (geometrie2d): (1, 2) - (3, 4)"))
@@ -231,8 +231,7 @@ def test_native_archive_extents_uses_vsizip_and_xsd(tmp_path):
     assert call.kwargs["exe_name"] == "ogrinfo"
     assert call.kwargs["kwargs"]["member"] == "bgt_pand.gml"
     assert call.kwargs["kwargs"]["feature_type"] == "pand"
-    assert call.kwargs["kwargs"]["xsd"].startswith("http")
-    assert "XSD=" in call.args[0]
+    assert "XSD=" not in call.args[0]
     assert "/vsizip/" in call.args[0]
 
 
