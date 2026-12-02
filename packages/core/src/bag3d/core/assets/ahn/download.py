@@ -25,7 +25,9 @@ from bag3d.core.assets.ahn.core import (
     download_ahn6_index,
     download_ahn_pc_index,
     format_laz_log,
-    partition_definition_ahn,
+    partition_definition_ahn3,
+    partition_definition_ahn4,
+    partition_definition_ahn5,
     partition_definition_ahn6_batches,
     tiles_in_batch,
 )
@@ -187,7 +189,7 @@ class LazFilesConfig(Config):
 
 
 @asset(
-    partitions_def=partition_definition_ahn,
+    partitions_def=partition_definition_ahn3,
     pool="laz_download",
 )
 def laz_files_ahn3(
@@ -262,7 +264,7 @@ def laz_files_ahn3(
 
 
 @asset(
-    partitions_def=partition_definition_ahn,
+    partitions_def=partition_definition_ahn4,
     pool="laz_download",
 )
 def laz_files_ahn4(
@@ -340,7 +342,7 @@ def laz_files_ahn4(
 
 
 @asset(
-    partitions_def=partition_definition_ahn,
+    partitions_def=partition_definition_ahn5,
     pool="laz_download",
 )
 def laz_files_ahn5(
