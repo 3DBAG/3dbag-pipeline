@@ -9,7 +9,11 @@ SELECT ogc_fid                                            AS fid
      , bronbeschrijving::text
      , bronnauwkeurigheid::float4
      , mutatietype
-     , typegebouw::text[]
+     , CASE
+         WHEN typegebouw IS NULL THEN NULL
+         WHEN pg_typeof(typegebouw)::text LIKE '%[]' THEN typegebouw::text[]
+         ELSE ARRAY[typegebouw]::text[]
+       END AS typegebouw
      , hoogteklasse::text
      , hoogteniveau::int2
      , status::text
