@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import Mock
 from zipfile import ZipFile
 
@@ -317,7 +318,11 @@ def test_subset_native_gml_archive_selects_contained_features(tmp_path, dataset)
         assert call_kwargs["exe_name"] == "ogr2ogr"
         assert kwargs["aoi"] == AOI_WKT
         assert kwargs["feature_type"] == feature
-        assert kwargs["input_path"] == f"/vsizip/{source}/{member}"
+        # The source member is extracted to a regular file (SQLite needs random
+        # access), so the input path is a real file, not a /vsizip path.
+        input_path = kwargs["input_path"]
+        assert isinstance(input_path, Path)
+        assert input_path.read_bytes() == b"<original/>"
         kwargs["output"].write_bytes(b"<subset/>")
         return CommandResult(0, "", "")
 
