@@ -22,7 +22,9 @@ from psycopg import connect
 from dagster import AssetExecutionContext, AssetKey, DataVersion, Output, asset
 
 from bag3d.core.assets.ahn.core import (
-    partition_definition_ahn,
+    partition_definition_ahn3,
+    partition_definition_ahn4,
+    partition_definition_ahn5,
     partition_definition_ahn6_batches,
     tiles_in_batch,
 )
@@ -415,19 +417,19 @@ fixture_laz_files_ahn3 = _fixture_asset(
     name="laz_files_ahn3",
     key_prefix="ahn",
     group_name="ahn",
-    partitions_def=partition_definition_ahn,
+    partitions_def=partition_definition_ahn3,
 )(_adapter(3))
 fixture_laz_files_ahn4 = _fixture_asset(
     name="laz_files_ahn4",
     key_prefix="ahn",
     group_name="ahn",
-    partitions_def=partition_definition_ahn,
+    partitions_def=partition_definition_ahn4,
 )(_adapter(4))
 fixture_laz_files_ahn5 = _fixture_asset(
     name="laz_files_ahn5",
     key_prefix="ahn",
     group_name="ahn",
-    partitions_def=partition_definition_ahn,
+    partitions_def=partition_definition_ahn5,
 )(_adapter(5))
 
 

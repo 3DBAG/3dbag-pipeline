@@ -4,11 +4,18 @@ from typing import Any
 import requests
 from dagster import StaticPartitionsDefinition, get_dagster_logger
 
-from bag3d.core.assets.ahn import AHN6_TILE_IDS, AHN_TILE_IDS
+from bag3d.core.assets.ahn import (
+    AHN3_TILE_IDS,
+    AHN4_TILE_IDS,
+    AHN5_TILE_IDS,
+    AHN6_TILE_IDS,
+)
 
 logger = get_dagster_logger("ahn")
 
-partition_definition_ahn = StaticPartitionsDefinition(sorted(AHN_TILE_IDS))
+partition_definition_ahn3 = StaticPartitionsDefinition(sorted(AHN3_TILE_IDS))
+partition_definition_ahn4 = StaticPartitionsDefinition(sorted(AHN4_TILE_IDS))
+partition_definition_ahn5 = StaticPartitionsDefinition(sorted(AHN5_TILE_IDS))
 
 
 BATCH_KM = 10
@@ -54,13 +61,18 @@ def format_laz_log(fpath: Path, msg: str) -> str:
     return f"{fpath.stem}{'.' * 5}{msg}"
 
 
-def validate_new_ahn_tile_ids(tile_ids: set[str]) -> None:
-    diff = tile_ids ^ AHN_TILE_IDS
+AHN_TILE_IDS_BY_VERSION = {3: AHN3_TILE_IDS, 4: AHN4_TILE_IDS, 5: AHN5_TILE_IDS}
+
+
+def validate_new_ahn_tile_ids(version: int, tile_ids: set[str]) -> None:
+    reference = AHN_TILE_IDS_BY_VERSION[version]
+    diff = tile_ids ^ reference
     if len(diff) > 0:
         logger.warning(
-            "Received AHN tile list has diverged from the one used, list must be updated. "
-            f"New in index: {tile_ids - AHN_TILE_IDS}, "
-            f"Removed: {AHN_TILE_IDS - tile_ids}"
+            f"Received AHN{version} tile list has diverged from the one used, "
+            "list must be updated. "
+            f"New in index: {tile_ids - reference}, "
+            f"Removed: {reference - tile_ids}"
         )
 
 
@@ -127,7 +139,7 @@ def download_ahn_pc_index(
             "geometry": f.get("geometry") if with_geom else None,
         }
 
-    validate_new_ahn_tile_ids(set(features))
+    validate_new_ahn_tile_ids(version, set(features))
     logger.info(f"AHN{version} index: {len(features)} tiles")
     return features
 

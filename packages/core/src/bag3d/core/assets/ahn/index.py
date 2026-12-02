@@ -2,7 +2,11 @@ from bag3d.common.resources.executables import LASToolsResource
 from dagster import Config, asset, get_dagster_logger
 from pydantic import Field
 
-from bag3d.core.assets.ahn.core import partition_definition_ahn
+from bag3d.core.assets.ahn.core import (
+    partition_definition_ahn3,
+    partition_definition_ahn4,
+    partition_definition_ahn5,
+)
 from bag3d.core.assets.ahn.download import LAZDownload
 
 logger = get_dagster_logger("ahn.index")
@@ -45,7 +49,7 @@ def run_lasindex(
 
 
 @asset(
-    partitions_def=partition_definition_ahn,
+    partitions_def=partition_definition_ahn3,
     pool="ahn_metadata",
 )
 def lasindex_ahn3(
@@ -61,7 +65,7 @@ def lasindex_ahn3(
 
 
 @asset(
-    partitions_def=partition_definition_ahn,
+    partitions_def=partition_definition_ahn4,
     pool="ahn_metadata",
 )
 def lasindex_ahn4(
@@ -77,7 +81,7 @@ def lasindex_ahn4(
 
 
 @asset(
-    partitions_def=partition_definition_ahn,
+    partitions_def=partition_definition_ahn5,
     pool="ahn_metadata",
 )
 def lasindex_ahn5(
