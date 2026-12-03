@@ -81,6 +81,8 @@ def test_roofer_config_and_tile_selection(tmp_path):
     ]
     output = config["output"]
     assert output["attributes"]["val3dity_lod22"] == "b3_val3dity_lod22"
+    assert output["attributes"]["h_ground"] == "b3_z_maaiveld"
+    assert output["attributes"]["h_roof_max"] == "b3_z_max"
     assert "secret" not in path.read_text()
     calls = args["computation_db"].connection.send_query.call_args_list
     query = calls[-1].args[0].as_string()

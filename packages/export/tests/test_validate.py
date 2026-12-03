@@ -203,7 +203,8 @@ class TestCityobjectValidateAttributes:
             "attributes": {
                 "b3_bag_bag_overlap": 0.95,
                 "b3_bouwlagen": 3,
-                "b3_h_dak_min": 10.5,
+                "b3_z_dak_min": 10.5,
+                "b3_h_gebouw": 6.5,
             },
         }
         results = list(cityobject_validate_attributes(specs, co_valid))

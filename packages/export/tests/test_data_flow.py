@@ -470,6 +470,11 @@ def test_reconstruction_output_obj_lods(tmp_path):
         assert "--include-parent-attributes" in tiles_params
         assert not any(p.startswith("--attribute-") for p in tiles_params)
         assert {
+            "--object-attributes=b3_h_gebouw:float",
+            "--object-attributes=b3_z_maaiveld:float",
+            "--object-attributes=b3_z_nok:float",
+        }.issubset(tiles_params)
+        assert {
             "--object-attributes=b3_mutatie_ahn5_ahn6:bool",
             "--object-attributes=b3_nodata_fractie_ahn6:float",
             "--object-attributes=b3_nodata_radius_ahn6:float",
