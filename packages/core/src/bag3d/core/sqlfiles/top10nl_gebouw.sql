@@ -8,7 +8,6 @@ SELECT ogc_fid                                            AS fid
      , bronactualiteit::date
      , bronbeschrijving::text
      , bronnauwkeurigheid::float4
-     , mutatietype
      , CASE
          WHEN typegebouw IS NULL THEN NULL
          WHEN pg_typeof(typegebouw)::text LIKE '%[]' THEN typegebouw::text[]
