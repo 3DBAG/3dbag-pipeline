@@ -52,31 +52,9 @@ _AOI_COORDINATE = re.compile(
 BUFFER_METRES = 10.0
 
 _NATIVE_VECTOR_DATASETS = {
-    "bgt": {
-        "feature_type": "pand",
-        "geometry_column": "geometrie2d",
-        "xsd": "http://register.geostandaarden.nl/gmlapplicatieschema/imgeo/2.1.1/imgeo-simple.xsd",
-    },
-    "top10nl": {
-        "feature_type": "gebouw",
-        "geometry_column": "GEOMETRY",
-        "xsd": "https://register.geostandaarden.nl/gmlapplicatieschema/top10nl/1.2.0/top10nl.xsd",
-    },
+    "bgt": {"feature_type": "pand"},
+    "top10nl": {"feature_type": "gebouw"},
 }
-
-# IMGeo code-list field names that GDAL's GML writer rewrites with underscores
-# ("bgt-status" -> "bgt_status"). The XSD-driven re-import in ``stage_bgt_pand``
-# expects the hyphenated names, so ``_subset_native_gml_archive`` restores them
-# after writing the subset GML.
-_HYPHENATED_FIELDS = ("bgt-status", "plus-status", "LV-publicatiedatum")
-
-
-def _restore_hyphenated_field_names(path: Path) -> None:
-    """Undo GDAL's hyphen-to-underscore rewriting in a freshly written GML file."""
-    data = path.read_text(encoding="utf-8")
-    for field in _HYPHENATED_FIELDS:
-        data = data.replace(f"ogr:{field.replace('-', '_')}", f"ogr:{field}")
-    path.write_text(data, encoding="utf-8")
 
 
 class IntegrationDataConfig(Config):
@@ -236,14 +214,6 @@ def overlapping_tile_ids(
         and entry.get("geometry")
         and _bbox_intersects(_geometry_bbox(entry["geometry"]), aoi)
     )
-
-
-def ahn6_tiles_for_aoi(
-    tile_index: Mapping[str, Mapping[str, Any]],
-    geofilter: str = AOI_WKT,
-    allowlist: Iterable[str] = (),
-) -> list[str]:
-    return overlapping_tile_ids(tile_index, geofilter, allowlist)
 
 
 def _filter_bag_xml(
@@ -411,8 +381,50 @@ def filter_bag_extract(
     return destination
 
 
+def _filter_contained_native_gml(
+    source: Path, target: Path, aoi: tuple[float, float, float, float]
+) -> None:
+    """Drop features whose geometry bbox is not fully inside the AOI.
+
+    Filters the downloaded PDOK GML in place, preserving the source namespace and
+    field types. Round-tripping through ``ogr2ogr -f GML`` would rewrite the
+    document in the ``ogr:`` namespace, which the XSD-driven re-import in
+    ``stage_bgt_pand``/``stage_top10nl_gebouw`` cannot match (0 features).
+    """
+    minx, miny, maxx, maxy = aoi
+    tree = etree.parse(str(source))
+    root = tree.getroot()
+
+    def local(tag: str) -> str:
+        return tag.rsplit("}", 1)[-1]
+
+    for member in list(root):
+        xs: list[float] = []
+        ys: list[float] = []
+        valid = True
+        for position in member.iter():
+            if local(position.tag) not in ("posList", "pos"):
+                continue
+            values = [float(value) for value in _NUMBER.findall(position.text or "")]
+            dimension = int(position.get("srsDimension", "2"))
+            if dimension < 2 or len(values) % dimension:
+                valid = False
+                break
+            for index in range(0, len(values), dimension):
+                xs.append(values[index])
+                ys.append(values[index + 1])
+        if not valid or not xs:
+            # Keep the feature when its geometry cannot be parsed reliably.
+            continue
+        if not (
+            minx <= min(xs) and miny <= min(ys) and max(xs) <= maxx and max(ys) <= maxy
+        ):
+            root.remove(member)
+    tree.write(str(target), encoding="UTF-8", xml_declaration=True)
+
+
 def _subset_native_gml_archive(
-    source: Path, destination: Path, dataset: str, geofilter: str, gdal: GDALResource
+    source: Path, destination: Path, dataset: str, geofilter: str
 ) -> Path:
     """Select features fully contained in the AOI from the downloaded GML archive.
 
@@ -420,39 +432,16 @@ def _subset_native_gml_archive(
     extract overshoots the AOI by kilometres. Re-publish only the features whose
     geometry is fully contained in the AOI, without clipping their geometry.
     """
-    config = _NATIVE_VECTOR_DATASETS[dataset]
-    feature_type = config["feature_type"]
-    geometry_column = config["geometry_column"]
-    xsd = config["xsd"]
+    feature_type = _NATIVE_VECTOR_DATASETS[dataset]["feature_type"]
     member = f"{dataset}_{feature_type}.gml"
-    _aoi_bbox(geofilter)
+    minx, miny, maxx, maxy = _aoi_bbox(geofilter)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp_dir:
-        # The SQLite dialect needs random access, which /vsizip does not provide,
-        # so extract the member GML to a regular file before querying it.
         extracted = Path(temp_dir) / f"source_{member}"
         with ZipFile(source) as archive:
             extracted.write_bytes(archive.read(member))
         output = Path(temp_dir) / member
-        result = gdal.runner.run(
-            "{exe} -f GML -nln {feature_type} -dialect SQLITE "
-            '-sql "SELECT * FROM {feature_type} '
-            "WHERE ST_Within({geometry_column}, ST_GeomFromText('{aoi}'))\" "
-            "-oo XSD='{xsd}' -oo WRITE_GFS=NO "
-            "'{output}' '{input_path}'",
-            exe_name="ogr2ogr",
-            kwargs={
-                "feature_type": feature_type,
-                "geometry_column": geometry_column,
-                "aoi": geofilter,
-                "xsd": xsd,
-                "output": output,
-                "input_path": extracted,
-            },
-        )
-        if not result.success or not output.is_file():
-            raise RuntimeError(f"Could not subset {source.name}: {result.stderr}")
-        _restore_hyphenated_field_names(output)
+        _filter_contained_native_gml(extracted, output, (minx, miny, maxx, maxy))
         temp_zip = Path(temp_dir) / destination.name
         with ZipFile(temp_zip, "w", ZIP_DEFLATED) as archive:
             archive.write(output, member)
@@ -530,14 +519,12 @@ def integration_bgt(
     config: IntegrationDataConfig,
     extract_bgt,
     staging: Path,
-    gdal: GDALResource,
 ) -> Path:
     return _subset_native_gml_archive(
         Path(extract_bgt),
         staging / "bgt" / "bgt.zip",
         "bgt",
         config.geofilter,
-        gdal,
     )
 
 
@@ -553,14 +540,12 @@ def integration_top10nl(
     config: IntegrationDataConfig,
     extract_top10nl,
     staging: Path,
-    gdal: GDALResource,
 ) -> Path:
     return _subset_native_gml_archive(
         Path(extract_top10nl),
         staging / "top10nl" / "top10nl.zip",
         "top10nl",
         config.geofilter,
-        gdal,
     )
 
 
@@ -811,9 +796,9 @@ def _native_archive_extents(
 ) -> list[tuple[float, float, float, float]]:
     """Compute the extent of a native BGT/TOP10NL archive.
 
-    The archive is the ``ogr:``-namespace GML written by
-    ``_subset_native_gml_archive``, so it is read natively without the dataset
-    XSD (which belongs to the source, not the subset).
+    The archive is the source-namespace GML written by
+    ``_subset_native_gml_archive``. It is read natively (without the dataset XSD)
+    so that only the geometry extent is queried.
     """
     dataset = archive.stem
     config = _NATIVE_VECTOR_DATASETS[dataset]
