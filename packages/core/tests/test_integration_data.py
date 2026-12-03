@@ -1,4 +1,3 @@
-from pathlib import Path
 from unittest.mock import Mock
 from zipfile import ZipFile
 
@@ -309,69 +308,54 @@ def test_subset_native_gml_archive_selects_contained_features(tmp_path, dataset)
     feature = "pand" if dataset == "bgt" else "gebouw"
     member = f"{dataset}_{feature}.gml"
     source = tmp_path / "source.zip"
+    original = (
+        '<?xml version="1.0" encoding="utf-8" ?>\n'
+        '<top10nl:FeatureCollectionT10NL xmlns:top10nl="urn:top10nl" '
+        'xmlns:gml="http://www.opengis.net/gml/3.2">'
+        '<top10nl:FeatureMember><top10nl:Gebouw gml:id="inside">'
+        "<top10nl:typeGebouw>overig</top10nl:typeGebouw>"
+        "<top10nl:geometrie><gml:Polygon><gml:exterior><gml:LinearRing>"
+        "<gml:posList>122200 486200 122300 486200 122300 486300 "
+        "122200 486300 122200 486200</gml:posList>"
+        "</gml:LinearRing></gml:exterior></gml:Polygon></top10nl:geometrie>"
+        "</top10nl:Gebouw></top10nl:FeatureMember>"
+        '<top10nl:FeatureMember><top10nl:Gebouw gml:id="outside">'
+        "<top10nl:typeGebouw>overig</top10nl:typeGebouw>"
+        "<top10nl:geometrie><gml:Polygon><gml:exterior><gml:LinearRing>"
+        "<gml:posList>123000 486000 123100 486000 123100 486100 "
+        "123000 486100 123000 486000</gml:posList>"
+        "</gml:LinearRing></gml:exterior></gml:Polygon></top10nl:geometrie>"
+        "</top10nl:Gebouw></top10nl:FeatureMember>"
+        "</top10nl:FeatureCollectionT10NL>"
+    )
     with ZipFile(source, "w") as archive:
-        archive.writestr(member, b"<original/>")
+        archive.writestr(member, original)
 
-    def run(command, **call_kwargs):
-        kwargs = call_kwargs["kwargs"]
-        assert call_kwargs["exe_name"] == "ogr2ogr"
-        assert kwargs["aoi"] == AOI_WKT
-        assert kwargs["feature_type"] == feature
-        # The source member is extracted to a regular file (SQLite needs random
-        # access), so the input path is a real file, not a /vsizip path.
-        input_path = kwargs["input_path"]
-        assert isinstance(input_path, Path)
-        assert input_path.read_bytes() == b"<original/>"
-        kwargs["output"].write_bytes(b"<subset/>")
-        return CommandResult(0, "", "")
-
-    gdal = Mock(spec=GDALResource, runner=Mock(run=Mock(side_effect=run)))
     destination = tmp_path / "fixture" / dataset / f"{dataset}.zip"
 
     assert (
         integration_data._subset_native_gml_archive(
-            source, destination, dataset, AOI_WKT, gdal
+            source, destination, dataset, AOI_WKT
         )
         == destination
     )
-    command = gdal.runner.run.call_args.args[0]
-    assert "-f GML" in command
-    assert "-dialect SQLITE" in command
-    assert "ST_Within" in command
-    assert "-clipsrc" not in command
-    assert "-spat" not in command
     with ZipFile(destination) as archive:
         assert archive.namelist() == [member]
-        assert archive.read(member) == b"<subset/>"
-
-
-def test_restore_hyphenated_field_names(tmp_path):
-    """GDAL's underscore-rewritten IMGeo code-list fields are restored to hyphens."""
-    from bag3d.core.assets.integration_data import _restore_hyphenated_field_names
-
-    gml = tmp_path / "bgt_pand.gml"
-    gml.write_text(
-        "<ogr:bgt_status>bestaand</ogr:bgt_status>"
-        "<ogr:plus_status>gepland</ogr:plus_status>"
-        "<ogr:LV_publicatiedatum>2016-05-05</ogr:LV_publicatiedatum>"
-        "<ogr:bronhouder>G0363</ogr:bronhouder>",
-        encoding="utf-8",
-    )
-
-    _restore_hyphenated_field_names(gml)
-
-    assert gml.read_text(encoding="utf-8") == (
-        "<ogr:bgt-status>bestaand</ogr:bgt-status>"
-        "<ogr:plus-status>gepland</ogr:plus-status>"
-        "<ogr:LV-publicatiedatum>2016-05-05</ogr:LV-publicatiedatum>"
-        "<ogr:bronhouder>G0363</ogr:bronhouder>"
-    )
+        filtered = archive.read(member).decode()
+    assert "inside" in filtered
+    assert "outside" not in filtered
+    # The source namespace and list fields are preserved, unlike the ogr: namespace
+    # produced by ``ogr2ogr -f GML``.
+    assert "top10nl:FeatureCollectionT10NL" in filtered
+    assert "top10nl:typeGebouw" in filtered
 
 
 @pytest.mark.parametrize("dataset", ["bgt", "top10nl"])
 def test_subset_native_gml_archive_preserves_previous_fixture_on_failure(
     tmp_path, dataset
 ):
+    from lxml import etree  # pyright: ignore[reportAttributeAccessIssue]
+
     from bag3d.core.assets import integration_data
     from bag3d.core.assets.integration_data import AOI_WKT
 
@@ -379,19 +363,14 @@ def test_subset_native_gml_archive_preserves_previous_fixture_on_failure(
     member = f"{dataset}_{feature}.gml"
     source = tmp_path / "source.zip"
     with ZipFile(source, "w") as archive:
-        archive.writestr(member, b"<original/>")
+        archive.writestr(member, b"<malformed")
     destination = tmp_path / "fixture" / dataset / f"{dataset}.zip"
     destination.parent.mkdir(parents=True)
     destination.write_bytes(b"previous fixture")
 
-    gdal = Mock(
-        spec=GDALResource,
-        runner=Mock(run=Mock(return_value=CommandResult(1, "", "ogr2ogr failed"))),
-    )
-
-    with pytest.raises(RuntimeError, match="Could not subset"):
+    with pytest.raises(etree.XMLSyntaxError):
         integration_data._subset_native_gml_archive(
-            source, destination, dataset, AOI_WKT, gdal
+            source, destination, dataset, AOI_WKT
         )
 
     assert destination.read_bytes() == b"previous fixture"
