@@ -66,14 +66,18 @@ def _make_reconstruction_feature(root_dir: Path, tile_id: str, pand_id: str) -> 
                     "b3_puntdichtheid_ahn3": 5.0,
                     "b3_puntdichtheid_ahn4": 10.0,
                     "b3_puntdichtheid_ahn5": None,
+                    "b3_puntdichtheid_ahn6": 18.5,
                     "b3_mutatie_ahn3_ahn4": 0.1,
                     "b3_mutatie_ahn4_ahn5": None,
+                    "b3_mutatie_ahn5_ahn6": True,
                     "b3_nodata_fractie_ahn3": 0.0,
                     "b3_nodata_fractie_ahn4": 0.0,
                     "b3_nodata_fractie_ahn5": None,
+                    "b3_nodata_fractie_ahn6": 0.125,
                     "b3_nodata_radius_ahn3": 0.0,
                     "b3_nodata_radius_ahn4": 0.0,
                     "b3_nodata_radius_ahn5": None,
+                    "b3_nodata_radius_ahn6": 1.5,
                 },
                 "geometry": [
                     {"type": "Solid", "lod": "0", "boundaries": []},
@@ -161,7 +165,12 @@ def test_feature_evaluation_reads_reconstruction(tmp_path):
     assert pand_ids[1] in row_ids
     assert extra_input_id in row_ids
 
-    # Check expected columns
+    ahn6_values = {
+        "b3_puntdichtheid_ahn6": "18.5",
+        "b3_mutatie_ahn5_ahn6": "True",
+        "b3_nodata_fractie_ahn6": "0.125",
+        "b3_nodata_radius_ahn6": "1.5",
+    }
     expected_cols = {
         "id",
         "identificatie",
@@ -170,6 +179,7 @@ def test_feature_evaluation_reads_reconstruction(tmp_path):
         "lod_13",
         "lod_22",
         "has_geometry",
+        *ahn6_values,
     }
     assert reader.fieldnames is not None
     assert expected_cols.issubset(set(reader.fieldnames))
@@ -180,8 +190,10 @@ def test_feature_evaluation_reads_reconstruction(tmp_path):
             assert row["has_geometry"] == "True"
             assert row["lod_0"] == "1"
             assert row["lod_22"] == "1"
+            assert {name: row[name] for name in ahn6_values} == ahn6_values
         elif row["id"] == extra_input_id:
             assert row["has_geometry"] == "False"
+            assert all(row[name] == "" for name in ahn6_values)
 
     # not_reconstructed_buildings.txt should list the extra ID
     not_recon_file = output_dir / "not_reconstructed_buildings.txt"
@@ -457,6 +469,12 @@ def test_reconstruction_output_obj_lods(tmp_path):
         assert "--3dtiles-metadata-class=building" in tiles_params
         assert "--include-parent-attributes" in tiles_params
         assert not any(p.startswith("--attribute-") for p in tiles_params)
+        assert {
+            "--object-attributes=b3_mutatie_ahn5_ahn6:bool",
+            "--object-attributes=b3_nodata_fractie_ahn6:float",
+            "--object-attributes=b3_nodata_radius_ahn6:float",
+            "--object-attributes=b3_puntdichtheid_ahn6:float",
+        }.issubset(tiles_params)
         assert {
             p.removeprefix("--object-attributes=").split(":", 1)[0]
             for p in tiles_params
