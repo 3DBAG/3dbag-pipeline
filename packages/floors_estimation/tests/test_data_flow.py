@@ -83,6 +83,8 @@ def test_party_walls_to_floors_estimation(tmp_path):
                         "attributes": {
                             "b3_opp_scheidingsmuur": 10.0,
                             "b3_opp_buitenmuur": 20.0,
+                            "b3_z_maaiveld": -3.0,
+                            "b3_h_gebouw": 7.5,
                         },
                         "geometry": [],
                     }
@@ -150,3 +152,5 @@ def test_party_walls_to_floors_estimation(tmp_path):
         attrs = features[pand_id]["CityObjects"][pand_id]["attributes"]
         assert attrs["b3_opp_scheidingsmuur"] == 10.0
         assert attrs["b3_opp_buitenmuur"] == 20.0
+        assert attrs["b3_z_maaiveld"] == -3.0
+        assert attrs["b3_h_gebouw"] == 7.5

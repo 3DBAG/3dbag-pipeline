@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
+from math import isfinite
 from pathlib import Path
 from subprocess import PIPE, CalledProcessError, Popen
 from typing import IO
@@ -58,14 +59,37 @@ def _lod_feature(feature: dict, lod: str) -> dict | None:
     }
 
 
+def _building_height(objects: dict, ground: float | None) -> float | None:
+    """Return the height from ground level to the highest reconstructed roof surface."""
+    if (
+        not isinstance(ground, (int, float))
+        or isinstance(ground, bool)
+        or not isfinite(ground)
+    ):
+        return None
+
+    highest: float | None = None
+    for obj in objects.values():
+        for geometry in obj.get("geometry", []):
+            for surface in geometry.get("semantics", {}).get("surfaces", []):
+                if surface["type"] != "RoofSurface":
+                    continue
+                elevation = surface.get("b3_z_max")
+                if type(elevation) in (int, float) and isfinite(elevation):
+                    highest = elevation if highest is None else max(highest, elevation)
+    return highest - ground if highest is not None else None
+
+
 def enrich_building(feature: dict, validate: Callable[[bytes, str], list[int]]) -> bool:
     """Set published attributes and return whether any validated LoD reported errors."""
     fid = feature["id"]
-    building = feature["CityObjects"][fid]
+    objects = feature["CityObjects"]
+    building = objects[fid]
     if feature["type"] != "CityJSONFeature" or building["type"] != "Building":
         raise ValueError(f"Expected a Roofer building feature, got {fid!r}")
 
     attrs = building.setdefault("attributes", {})
+    attrs["b3_h_gebouw"] = _building_height(objects, attrs.get("b3_z_maaiveld"))
     has_errors = False
     for lod, field in LOD_FIELDS.items():
         view = _lod_feature(feature, lod)

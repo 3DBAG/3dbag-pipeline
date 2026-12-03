@@ -72,10 +72,11 @@ def test_enrich_building(overlap, reason, errors22, quality):
     assert attrs["b3_val3dity_lod13"] is None
     assert attrs["b3_val3dity_lod22"] == json.dumps(errors22)
     assert attrs["b3_kwaliteitsindicator"] is quality
+    assert attrs["b3_h_gebouw"] is None
     assert {
         k: v
         for k, v in attrs.items()
-        if not k.startswith(("b3_val3dity_", "b3_kwaliteit"))
+        if not k.startswith(("b3_val3dity_", "b3_kwaliteit")) and k != "b3_h_gebouw"
     } == original["CityObjects"]["building"]["attributes"]
     feature["CityObjects"]["building"]["attributes"] = original["CityObjects"][
         "building"
@@ -90,6 +91,26 @@ def test_absent_lod22_is_not_valid():
     attrs = feature["CityObjects"]["building"]["attributes"]
     assert attrs["b3_val3dity_lod22"] is None
     assert attrs["b3_kwaliteitsindicator"] is False
+
+
+def test_building_height_uses_highest_roof_surface_across_parts():
+    feature = building()
+    objects = feature["CityObjects"]
+    attrs = objects["building"]["attributes"]
+    attrs.update(b3_z_maaiveld=-3, b3_z_max=10)
+    for part, elevations in (("part-A", [0, None]), ("part-B", [2.5])):
+        objects[part]["geometry"][-1]["semantics"] = {
+            "surfaces": [
+                *({"type": "RoofSurface", "b3_z_max": z} for z in elevations),
+                {"type": "WallSurface", "b3_z_max": 100},
+            ]
+        }
+
+    enrich_building(feature, lambda *_: [])
+
+    assert attrs["b3_h_gebouw"] == 5.5
+    assert "attributes" not in objects["part-A"]
+    assert "attributes" not in objects["part-B"]
 
 
 @pytest.mark.parametrize(
@@ -112,7 +133,12 @@ def test_tile_is_published_only_on_complete_stream(tmp_path, failure):
         "vertices": [],
         "transform": {"scale": [1, 1, 1], "translate": [0, 0, 0]},
     }
-    source = "\n".join(map(json.dumps, (header, building())))
+    incoming = building()
+    incoming["CityObjects"]["building"]["attributes"]["b3_z_maaiveld"] = -2
+    incoming["CityObjects"]["part-B"]["geometry"][0]["semantics"] = {
+        "surfaces": [{"type": "RoofSurface", "b3_z_max": 6.25}]
+    }
+    source = "\n".join(map(json.dumps, (header, incoming)))
     roofer = [
         sys.executable,
         "-c",
@@ -146,6 +172,13 @@ def test_tile_is_published_only_on_complete_stream(tmp_path, failure):
         assert counts.buildings_with_errors == 0
         root, feature = map(json.loads, target.read_bytes().splitlines())
         assert root == header
+        attrs = feature["CityObjects"]["building"]["attributes"]
+        assert attrs["b3_h_gebouw"] == 8.25
+        assert attrs["b3_z_maaiveld"] == -2
+        roof = feature["CityObjects"]["part-B"]["geometry"][0]["semantics"]["surfaces"][
+            0
+        ]
+        assert roof == {"type": "RoofSurface", "b3_z_max": 6.25}
         assert (
             feature["CityObjects"]["building"]["attributes"]["b3_kwaliteitsindicator"]
             is True
