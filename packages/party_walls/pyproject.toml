@@ -25,7 +25,7 @@ dependencies = [
     "shapely~=2.1.2",
     "building-surfaces",
     "bag3d-common",
-    "cityjson-index==0.11.0",
+    "cityjson-index==0.12.1",
     "rich<14",  # rich 14.x introduced a regression in box.py causing ValueError on import
 ]
 

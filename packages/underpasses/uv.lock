@@ -93,8 +93,8 @@ dependencies = [
 requires-dist = [
     { name = "bag3d-specs", git = "https://github.com/3DBAG/3dbag-specs.git?rev=5afc5ccdeb2fb3af82dd45883dab173e7353e0fd" },
     { name = "certifi", specifier = ">=2026.10.19" },
-    { name = "cityjson-index", specifier = "==0.11.0" },
-    { name = "cityjson-lib", specifier = "==0.11.0" },
+    { name = "cityjson-index", specifier = "==0.12.1" },
+    { name = "cityjson-lib", specifier = "==0.12.1" },
     { name = "dagster", specifier = "~=1.13.15" },
     { name = "docker", specifier = "~=7.2.0" },
     { name = "fabric", specifier = "~=3.2.2" },
@@ -453,25 +453,25 @@ wheels = [
 
 [[package]]
 name = "cityjson-index"
-version = "0.11.0"
+version = "0.12.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cityjson-lib" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d8/51/6b8a6231ddca8c19ab5f79a8c5e27cc10a47cc9ab0a4a5f44a72b795f026/cityjson_index-0.11.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:8867dcfeb9d1659057af5316f9d8a504c11e80e5865420b87b88be702c268045", size = 2797060, upload-time = "2026-08-04T16:05:49.682Z" },
-    { url = "https://files.pythonhosted.org/packages/47/87/32b7b92ead4b8e6d77ec4bf74988f42f7032954769082b98e94a616219e6/cityjson_index-0.11.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:b4670f1ee5180cc9f62551495265436533e995b994b72071a3e61d66c9dba557", size = 3231724, upload-time = "2026-08-04T16:05:51.679Z" },
-    { url = "https://files.pythonhosted.org/packages/6a/7d/c452cc7c17f64531d35a25e76649fa587dfa00526249ee8441bd5b199a44/cityjson_index-0.11.0-py3-none-win_amd64.whl", hash = "sha256:0476e9dc3d61c5c8af5996b06dd12a52af7510061cd416154a312531c9679c3c", size = 2721956, upload-time = "2026-08-04T16:05:53.302Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/53/ab0a71d02ea7d078e1a92b419e43c4b039eef3cf7e647a00a3e81e0e69dd/cityjson_index-0.12.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:652321f91dae38b56ebcbd57acd57daf42e435db66b23da2c98febdf3b49fdb2", size = 2818249, upload-time = "2026-12-04T21:28:59.212Z" },
+    { url = "https://files.pythonhosted.org/packages/88/a1/87fe55fb706d8e609ca6b23e4ac96b8cbd37c7cb976cd5debf15ae6c9f77/cityjson_index-0.12.1-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:9edf3ccbac0cf0e01121c8d00fd71fcce7f089cf3502fc6fd369784210a90a9b", size = 3271727, upload-time = "2026-12-04T21:29:01.323Z" },
+    { url = "https://files.pythonhosted.org/packages/85/67/489f6efec285b5ef19939d24a92ce013a5a3be2ab5aa366eaca602b9bfc0/cityjson_index-0.12.1-py3-none-win_amd64.whl", hash = "sha256:85d388afb1623be74b3cb6f6299af55d035f0ccce622463a162b75e7e8ec574d", size = 2760630, upload-time = "2026-12-04T21:29:02.998Z" },
 ]
 
 [[package]]
 name = "cityjson-lib"
-version = "0.11.0"
+version = "0.12.1"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ed/59/a1eff442a3d32c5ce45b9ec133760da14bfedef1407473da60355af60ea2/cityjson_lib-0.11.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:70415d1fb7b3e1c21817a981d964da522c61a0f0f9a5582f7e0c7db769773b92", size = 4244436, upload-time = "2026-08-04T15:59:24.729Z" },
-    { url = "https://files.pythonhosted.org/packages/93/c2/66ef569f4e22fda3e561344c61cd884ccecb1c9859fe622961e88a62aed9/cityjson_lib-0.11.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:f2c017e553c3b4399937951af39fc4d0c533371697f0a37d2dbaa87d89825404", size = 4883643, upload-time = "2026-08-04T15:59:27.078Z" },
-    { url = "https://files.pythonhosted.org/packages/9b/b7/54f1bc0e0f24bdb745f6af94a6e7a00da55b1b1f5828f196c4647f778617/cityjson_lib-0.11.0-py3-none-win_amd64.whl", hash = "sha256:b1eeb3f830c2bb01d3630f1b15df3a7c6d9c08e008c43ad370f18cb1f2686b59", size = 4019305, upload-time = "2026-08-04T15:59:28.873Z" },
+    { url = "https://files.pythonhosted.org/packages/e4/df/123e79dd66b2bc3a49f142663e759b578ba611f801a76437805b0cfd99fc/cityjson_lib-0.12.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:63d16f317313217512bda38b9b46c4f0fe8913a79f2ee9dba39322acfb5b7cdf", size = 4137309, upload-time = "2026-12-04T21:18:20.005Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/6b/91d4d8d7da57b9c0fbc8c385d7e8e5537029f2443c558782cfaddad164c7/cityjson_lib-0.12.1-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:a09611ce7256ea652b48f9f8c7aa807aadb3e8b20dc2cc3033f1420df6cb2cc7", size = 4795530, upload-time = "2026-12-04T21:18:21.74Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/23/96cfa72840372dc6eaf099844fd493c26eb07d7ef4ede9741ed4f247c4ec/cityjson_lib-0.12.1-py3-none-win_amd64.whl", hash = "sha256:09a5b688c496f8c2c1581269025c9cb60dfe67830005c5549950f34bea2dcfa5", size = 4054277, upload-time = "2026-12-04T21:18:23.242Z" },
 ]
 
 [[package]]
