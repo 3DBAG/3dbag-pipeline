@@ -19,6 +19,7 @@ from bag3d.export.assets.export.attributes import (
     AttributeValidationResults,
     cityobject_validate_attributes,
     gpkg_validate_attributes,
+    ifc_validate_attributes,
 )
 from bag3d.export.assets.export.validate import (
     CityJSONFileResults,
@@ -391,6 +392,71 @@ class TestGpkgValidateAttributes:
 
         assert len(type_errors) == 1
         assert len(nullable_errors) == 1
+
+
+class TestIfcValidateAttributes:
+    """Test ifc_validate_attributes function."""
+
+    @staticmethod
+    def _valid_property_sets(specs):
+        return {
+            name: {n: p.value_type for n, p in pset.attributes.items()}
+            for name, pset in specs.ifc.property_sets.items()
+        }
+
+    def test_valid_property_sets(self, specs):
+        observed = self._valid_property_sets(specs)
+        assert list(ifc_validate_attributes(specs, observed)) == []
+
+    def test_missing_property_set(self, specs):
+        observed = self._valid_property_sets(specs)
+        del observed["3DBAG_attributes"]
+        results = list(ifc_validate_attributes(specs, observed))
+        assert any(
+            r.outcome == AttributeValidationOutcome.MISSING_CONTAINER
+            and r.attribute_name == "3DBAG_attributes"
+            for r in results
+        )
+
+    def test_unexpected_property_set(self, specs):
+        observed = self._valid_property_sets(specs)
+        observed["Unexpected"] = {}
+        results = list(ifc_validate_attributes(specs, observed))
+        assert any(
+            r.outcome == AttributeValidationOutcome.UNEXPECTED_CONTAINER
+            and r.attribute_name == "Unexpected"
+            for r in results
+        )
+
+    def test_extra_attribute(self, specs):
+        observed = self._valid_property_sets(specs)
+        observed["3DBAG_attributes"]["fid"] = "IFCINTEGER"
+        results = list(ifc_validate_attributes(specs, observed))
+        assert any(
+            r.outcome == AttributeValidationOutcome.BUILDING_EXTRA_ATTRIBUTES
+            and "fid" in r.attribute_name
+            for r in results
+        )
+
+    def test_missing_attribute(self, specs):
+        observed = self._valid_property_sets(specs)
+        del observed["3DBAG_attributes"]["identificatie"]
+        results = list(ifc_validate_attributes(specs, observed))
+        assert any(
+            r.outcome == AttributeValidationOutcome.BUILDING_MISSING_ATTRIBUTES
+            and "identificatie" in r.attribute_name
+            for r in results
+        )
+
+    def test_wrong_value_type(self, specs):
+        observed = self._valid_property_sets(specs)
+        observed["3DBAG_attributes"]["b3_bag_bag_overlap"] = "IFCLABEL"
+        results = list(ifc_validate_attributes(specs, observed))
+        assert any(
+            r.outcome == AttributeValidationOutcome.INCORRECT_DATA_TYPE
+            and "b3_bag_bag_overlap" in r.attribute_name
+            for r in results
+        )
 
 
 @pytest.mark.parametrize(

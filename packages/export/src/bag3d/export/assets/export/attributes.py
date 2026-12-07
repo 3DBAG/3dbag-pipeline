@@ -324,3 +324,49 @@ def gpkg_validate_attributes(
                 yield AttributeValidationResultOne(
                     f"{name}.{column}", AttributeValidationOutcome.INCORRECT_NULLABLE
                 )
+
+
+def ifc_validate_attributes(
+    specs: Specs3DBAGResource, ifc_property_sets: Mapping[str, Mapping[str, str]]
+) -> Generator[AttributeValidationResultOne, None, None]:
+    """Validate IFC property sets against the IFC projection.
+
+    Args:
+        specs: The 3DBAG specifications resource.
+        ifc_property_sets: Observed property sets as
+            ``{property_set_name: {property_name: value_type}}``, where
+            ``value_type`` is an uppercase IFC simple type such as ``IFCLABEL``.
+    """
+    observed = set(ifc_property_sets)
+    expected = dict(specs.ifc.property_sets)
+    for name in expected.keys() - observed:
+        yield AttributeValidationResultOne(
+            name, AttributeValidationOutcome.MISSING_CONTAINER
+        )
+    for name in observed - expected.keys():
+        yield AttributeValidationResultOne(
+            name, AttributeValidationOutcome.UNEXPECTED_CONTAINER
+        )
+    for name in expected.keys() & observed:
+        pset = expected[name]
+        projected = set(pset.attributes)
+        present = set(ifc_property_sets[name])
+        if missing := projected - present:
+            yield AttributeValidationResultOne(
+                ",".join(sorted(missing)),
+                AttributeValidationOutcome.BUILDING_MISSING_ATTRIBUTES,
+            )
+        if extra := present - projected:
+            yield AttributeValidationResultOne(
+                ",".join(sorted(extra)),
+                AttributeValidationOutcome.BUILDING_EXTRA_ATTRIBUTES,
+            )
+        for attr_name in projected & present:
+            if (
+                ifc_property_sets[name][attr_name]
+                != pset.attributes[attr_name].value_type
+            ):
+                yield AttributeValidationResultOne(
+                    f"{name}.{attr_name}",
+                    AttributeValidationOutcome.INCORRECT_DATA_TYPE,
+                )
