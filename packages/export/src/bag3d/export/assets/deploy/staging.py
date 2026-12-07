@@ -22,6 +22,7 @@ import os
 import re
 import shlex
 import subprocess
+import tarfile
 import time
 from pathlib import Path
 
@@ -30,15 +31,17 @@ from fabric import Connection
 EDITION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 ARCHIVE_SUFFIX_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 
-# Files the object publisher requires in every release tree.
-REQUIRED_RELEASE_FILES = (
-    "metadata.json",
+STAGING_RELEASE_FILES = (
     "3dbag-manifest.json",
-    "export_index.csv",
-    "3dbag_nl.gpkg.zip",
     "tile_index.fgb",
     "validate_compressed_files.parquet",
     "reconstructed_features.parquet",
+)
+REQUIRED_RELEASE_FILES = (
+    "metadata.json",
+    "export_index.csv",
+    "3dbag_nl.gpkg.zip",
+    *STAGING_RELEASE_FILES,
 )
 REQUIRED_RELEASE_DIRS = ("tiles", "cesium3dtiles")
 
@@ -66,6 +69,27 @@ def edition_slug(version: str) -> str:
     return slug
 
 
+# Display-name=table pairs published on the GeoServer SERVING datastore
+# (bag3d_pg, schema webservice) after promotion.
+SERVING_LAYER_MAP = (
+    "lod12=lod12_2d lod13=lod13_2d lod22=lod22_2d "
+    "multisurface=building_multisurface_lod0 tiles=tiles"
+)
+
+# Candidate layers are published on the dev datastore (bag3d_pg_dev, schema
+# webservice_dev) with a _dev-suffixed display name: GeoServer layer names are
+# workspace-scoped, so unsuffixed names would collide with the live serving
+# layers on a retry after promotion.
+CANDIDATE_LAYER_SUFFIX = "_dev"
+
+
+def candidate_layer_map() -> str:
+    return " ".join(
+        f"{display}{CANDIDATE_LAYER_SUFFIX}={table}"
+        for display, table in (pair.split("=", 1) for pair in SERVING_LAYER_MAP.split())
+    )
+
+
 def archive_suffix(slug: str) -> str:
     """Return a valid SQL-identifier fragment for archive schema names.
 
@@ -91,26 +115,126 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def release_manifest(root: Path) -> dict[str, dict[str, object]]:
-    """Compute the {relative path: {size, sha256}} manifest of a release tree."""
+def release_manifest(
+    archive: Path, enriched_manifest: Path
+) -> dict[str, dict[str, object]]:
+    """Checksum the selected archive members and the gateway-enriched manifest."""
     files: dict[str, dict[str, object]] = {}
-    for path in sorted(root.rglob("*")):
-        if path.is_symlink() or not path.is_file():
-            continue
-        relative = path.relative_to(root).as_posix()
-        files[relative] = {"size": path.stat().st_size, "sha256": sha256_file(path)}
+    with tarfile.open(archive, "r|gz") as tar:
+        for member in tar:
+            if not member.isfile():
+                continue
+            relative = Path(*Path(member.name).parts[1:]).as_posix()
+            if relative == "3dbag-manifest.json":
+                files[relative] = {
+                    "size": enriched_manifest.stat().st_size,
+                    "sha256": sha256_file(enriched_manifest),
+                }
+                continue
+            stream = tar.extractfile(member)
+            assert stream is not None
+            with stream:
+                digest = hashlib.file_digest(stream, "sha256")
+            files[relative] = {"size": member.size, "sha256": digest.hexdigest()}
     return files
 
 
 def check_release_tree(root: Path) -> list[str]:
-    """Validate a release tree against the publisher's required layout."""
+    """Validate the inputs to the publisher's required layout."""
     missing = [name for name in REQUIRED_RELEASE_FILES if not (root / name).is_file()]
     missing += [
         directory
         for directory in REQUIRED_RELEASE_DIRS
-        if not any(p.is_file() for p in (root / directory).rglob("*"))
+        if not any(
+            p.is_file()
+            for p in (
+                root / ("ogc3dtiles" if directory == "cesium3dtiles" else directory)
+            ).rglob("*")
+        )
     ]
     return missing
+
+
+def _geoserver_request(
+    admin: Connection, endpoint: str, *, delete: bool = False
+) -> tuple[str, str]:
+    gateway = f"{required_env('BAG3D_STAGING_PROJECT')}-ssh-gateway-1"
+    auth = '-u "$GEOSERVER_ADMIN_USER:$GEOSERVER_ADMIN_PASSWORD"'
+    method = "-X DELETE " if delete else ""
+    url = f"http://geoserver:8080/geoserver/rest/workspaces/BAG3D/datastores/{endpoint}"
+    request = f"curl -sS -w '\n%{{http_code}}' {auth} {method}{shlex.quote(url)}"
+    command = shlex.join(["sudo", "-n", "docker", "exec", gateway, "sh", "-c", request])
+    result = admin.run(command, warn=True, hide=True)
+    body, _, status = result.stdout.rpartition("\n")
+    if not result.ok or status not in (
+        {"200", "204", "404"} if delete else {"200", "404"}
+    ):
+        raise RuntimeError(f"GeoServer request for {endpoint} failed (HTTP {status})")
+    return body, status
+
+
+def configure_geoserver_layers(
+    admin: Connection, datastore: str, schema: str, layer_map: str
+) -> dict[str, str]:
+    """Publish and verify the feature types and their native PostGIS tables."""
+    pairs = [pair.split("=", 1) for pair in layer_map.split()]
+    for display, table in pairs:
+        endpoint = f"{datastore}/featuretypes/{display}"
+        body, status = _geoserver_request(admin, f"{endpoint}.json")
+        if status == "200" and json.loads(body)["featureType"]["nativeName"] != table:
+            _geoserver_request(admin, f"{endpoint}?recurse=true", delete=True)
+
+    gateway = f"{required_env('BAG3D_STAGING_PROJECT')}-ssh-gateway-1"
+    bootstrap = shlex.join(
+        [
+            "sudo",
+            "-n",
+            "docker",
+            "exec",
+            gateway,
+            "env",
+            "GEOSERVER_URL=http://geoserver:8080/geoserver",
+            "WORKSPACE=BAG3D",
+            f"DATASTORE={datastore}",
+            f"PG_SCHEMA={schema}",
+            f"LAYER_MAP={layer_map}",
+            "BOOTSTRAP_LAYERS=true",
+            "bootstrap-geoserver.sh",
+        ]
+    )
+    result = admin.run(bootstrap, warn=True, hide=True)
+    if not result.ok:
+        raise RuntimeError(
+            f"GeoServer bootstrap for {datastore} failed (exit {result.exited}): "
+            f"{result.stderr.strip()[-1500:]}"
+        )
+
+    body, status = _geoserver_request(admin, f"{datastore}.json")
+    if status != "200" or not any(
+        entry.get("@key") == "schema" and entry.get("$") == schema
+        for entry in json.loads(body)["dataStore"]["connectionParameters"]["entry"]
+    ):
+        raise RuntimeError(
+            f"GeoServer datastore {datastore} does not use schema {schema}"
+        )
+
+    bindings = {}
+    for display, table in pairs:
+        endpoint = f"{datastore}/featuretypes/{display}.json"
+        body, status = _geoserver_request(admin, endpoint)
+        if status != "200" or json.loads(body)["featureType"]["nativeName"] != table:
+            raise RuntimeError(
+                f"GeoServer binding for {datastore}/{display} differs from {table}"
+            )
+        bindings[display] = f"{datastore}/featuretypes/{display} ({schema}.{table})"
+    return bindings
+
+
+def remove_candidate_layers(admin: Connection) -> None:
+    for pair in candidate_layer_map().split():
+        name, _ = pair.split("=", 1)
+        endpoint = f"bag3d_pg_dev/featuretypes/{name}?recurse=true"
+        _geoserver_request(admin, endpoint, delete=True)
 
 
 def services_admin_connection() -> Connection:
@@ -119,7 +243,9 @@ def services_admin_connection() -> Connection:
         host=required_env("BAG3D_SERVICES_ADMIN_HOST"),
         port=int(optional_env("BAG3D_SERVICES_ADMIN_PORT", "22")),
         user=required_env("BAG3D_SERVICES_ADMIN_USER"),
-        connect_kwargs={"key_filename": required_env("BAG3D_SERVICES_ADMIN_KEY_FILENAME")},
+        connect_kwargs={
+            "key_filename": required_env("BAG3D_SERVICES_ADMIN_KEY_FILENAME")
+        },
     )
 
 
@@ -130,9 +256,14 @@ def _compose_prefix() -> str:
     project = required_env("BAG3D_STAGING_PROJECT")
     files = required_env("BAG3D_STAGING_COMPOSE_FILES").split(",")
     parts = [
-        "sudo", "-n", "docker", "compose",
-        "--project-directory", compose_dir,
-        "-p", project,
+        "sudo",
+        "-n",
+        "docker",
+        "compose",
+        "--project-directory",
+        compose_dir,
+        "-p",
+        project,
     ]
     for name in files:
         name = name.strip()
@@ -203,14 +334,18 @@ def write_remote_credentials(
 def uploader_credentials() -> dict[str, str]:
     return {
         "AWS_ACCESS_KEY_ID": required_env("BAG3D_PUBLICATION_UPLOADER_ACCESS_KEY_ID"),
-        "AWS_SECRET_ACCESS_KEY": required_env("BAG3D_PUBLICATION_UPLOADER_SECRET_ACCESS_KEY"),
+        "AWS_SECRET_ACCESS_KEY": required_env(
+            "BAG3D_PUBLICATION_UPLOADER_SECRET_ACCESS_KEY"
+        ),
     }
 
 
 def promoter_credentials() -> dict[str, str]:
     return {
         "AWS_ACCESS_KEY_ID": required_env("BAG3D_PUBLICATION_PROMOTER_ACCESS_KEY_ID"),
-        "AWS_SECRET_ACCESS_KEY": required_env("BAG3D_PUBLICATION_PROMOTER_SECRET_ACCESS_KEY"),
+        "AWS_SECRET_ACCESS_KEY": required_env(
+            "BAG3D_PUBLICATION_PROMOTER_SECRET_ACCESS_KEY"
+        ),
     }
 
 
@@ -229,17 +364,27 @@ def open_pg_tunnel(
     the gateway side.
     """
     key = required_env("BAG3D_PUBLICATION_KEY_FILENAME")
-    known_hosts = optional_env("BAG3D_PUBLICATION_KNOWN_HOSTS", "/root/.ssh/known_hosts")
+    known_hosts = optional_env(
+        "BAG3D_PUBLICATION_KNOWN_HOSTS", "/root/.ssh/known_hosts"
+    )
     target = f"{publication_db.host}:{publication_db.port}"
     command = [
-        "ssh", "-N",
-        "-L", f"127.0.0.1:{local_port}:{target}",
-        "-p", str(server_connection.port or 22),
-        "-i", key,
-        "-o", "StrictHostKeyChecking=yes",
-        "-o", f"UserKnownHostsFile={known_hosts}",
-        "-o", "ExitOnForwardFailure=yes",
-        "-o", "BatchMode=yes",
+        "ssh",
+        "-N",
+        "-L",
+        f"127.0.0.1:{local_port}:{target}",
+        "-p",
+        str(server_connection.port or 22),
+        "-i",
+        key,
+        "-o",
+        "StrictHostKeyChecking=yes",
+        "-o",
+        f"UserKnownHostsFile={known_hosts}",
+        "-o",
+        "ExitOnForwardFailure=yes",
+        "-o",
+        "BatchMode=yes",
         f"{server_connection.user}@{server_connection.host}",
     ]
     process = subprocess.Popen(
@@ -248,7 +393,9 @@ def open_pg_tunnel(
     deadline = time.time() + timeout
     while time.time() < deadline:
         if process.poll() is not None:
-            stderr = process.stderr.read().decode(errors="replace") if process.stderr else ""
+            stderr = (
+                process.stderr.read().decode(errors="replace") if process.stderr else ""
+            )
             raise RuntimeError(f"SSH tunnel to {target} exited early: {stderr[-1000:]}")
         try:
             import socket
@@ -270,9 +417,7 @@ def read_json_remote(server_connection, remote_path: str) -> dict | None:
         return json.loads(result.stdout)
 
 
-def write_json_remote(
-    server_connection, remote_path: str, data: dict
-) -> None:
+def write_json_remote(server_connection, remote_path: str, data: dict) -> None:
     import tempfile
 
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tmp:

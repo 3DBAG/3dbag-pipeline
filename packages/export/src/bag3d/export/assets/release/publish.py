@@ -23,11 +23,14 @@ from bag3d.common.resources.version import read_release_identity
 from dagster import AssetIn, AssetKey, MetadataValue, Output, asset, get_dagster_logger
 
 from bag3d.export.assets.deploy.staging import (
+    SERVING_LAYER_MAP,
     archive_suffix,
+    configure_geoserver_layers,
     edition_slug,
     quote_ident,
     read_json_remote,
     release_manifest,
+    remove_candidate_layers,
     required_env,
     run_publisher,
     services_admin_connection,
@@ -59,14 +62,15 @@ def _image_refs() -> dict[str, str]:
 @asset(
     ins={
         "release_identity": AssetIn(key_prefix="export"),
+        "compressed_export": AssetIn(key_prefix="deploy"),
         "transfer_to_publication": AssetIn(key_prefix="deploy"),
     },
 )
 def publish_data(
     transfer_to_publication: tuple[Path, str],
+    compressed_export: Path,
     release_identity: Path,
     file_store: FileStoreResource,
-    publication_server: ServerTransferResource,
 ) -> Output[dict[str, object]]:
     """Upload the release tree immutably and verify the release marker.
 
@@ -84,7 +88,9 @@ def publish_data(
     if slug != edition:
         raise RuntimeError(f"edition mismatch: {slug} != {edition}")
 
-    local_manifest = release_manifest(export_dir)
+    local_manifest = release_manifest(
+        compressed_export, export_dir / "3dbag-manifest.json"
+    )
     if not local_manifest:
         raise RuntimeError(f"release tree {export_dir} is empty")
 
@@ -129,82 +135,21 @@ def publish_data(
             "files uploaded": len(local_manifest),
             "checksum match": "all files match the worker-side sha256 manifest",
             "sample sha256": MetadataValue.json(
-                {name: meta["sha256"] for name, meta in list(local_manifest.items())[:5]}
+                {
+                    name: meta["sha256"]
+                    for name, meta in list(local_manifest.items())[:5]
+                }
             ),
         },
     )
 
 
-
-SERVING_LAYER_MAP = (
-    "lod22=buildingpart_solid_lod2_2 multisurface=building_multisurface_lod0 tiles=tiles"
-)
-
-
-def _ensure_serving_layers(admin, slug: str) -> dict[str, str]:
-    """Republish the GeoServer serving layers against the promoted schema.
-
-    Candidate layers are bound to the ``bag3d_pg_dev`` datastore (schema
-    ``webservice_dev``); after the schema swap that schema no longer exists.
-    The dev-bound featuretypes are removed (freeing the workspace layer
-    names), the serving bootstrap recreates the layers on the ``bag3d_pg``
-    datastore (schema ``webservice``), and each layer's resource binding is
-    verified to confirm the actual GeoServer configuration. Idempotent: on a
-    retry the dev datastore is empty and the serving layers are only updated.
-    """
-    gateway = f"{required_env('BAG3D_STAGING_PROJECT')}-ssh-gateway-1"
-    rest = "http://geoserver:8080/geoserver/rest"
-    display_names = [pair.split("=", 1)[0] for pair in SERVING_LAYER_MAP.split()]
-    exec_prefix = f"sudo -n docker exec {gateway} sh -c"
-
-    def in_gateway(inner: str, warn: bool = False):
-        return admin.run(f"{exec_prefix} {shlex.quote(inner)}", warn=warn, hide=True)
-
-    # Free the layer names from the candidate datastore (404s are fine).
-    for name in display_names:
-        inner = (
-            "code=$(curl -s -o /dev/null -w '%{http_code}' "
-            '-u "$GEOSERVER_ADMIN_USER:$GEOSERVER_ADMIN_PASSWORD" -X DELETE '
-            f"'{rest}/workspaces/BAG3D/datastores/bag3d_pg_dev/featuretypes/{name}?recurse=true'); "
-            f'echo "delete dev featuretype {name}: $code"'
-        )
-        in_gateway(inner, warn=True)
-
-    bootstrap = (
-        f"sudo -n docker exec {gateway} env GEOSERVER_URL=http://geoserver:8080/geoserver "
-        f"WORKSPACE=BAG3D DATASTORE=bag3d_pg PG_SCHEMA=webservice LAYER_MAP='{SERVING_LAYER_MAP}' "
-        "BOOTSTRAP_LAYERS=true bootstrap-geoserver.sh"
+def _ensure_serving_layers(admin) -> dict[str, str]:
+    bindings = configure_geoserver_layers(
+        admin, "bag3d_pg", "webservice", SERVING_LAYER_MAP
     )
-    result = admin.run(bootstrap, warn=True, hide=True)
-    if not result.ok:
-        raise RuntimeError(
-            f"GeoServer serving bootstrap failed (exit {result.exited}): "
-            f"{result.stderr.strip()[-1500:]}"
-        )
-
-    # Verify the actual layer bindings now resolve to the serving datastore.
-    bindings = {}
-    for name in display_names:
-        inner = (
-            '-u "$GEOSERVER_ADMIN_USER:$GEOSERVER_ADMIN_PASSWORD" '
-            f"'{rest}/layers/BAG3D:{name}.json' | "
-            f"grep -o 'datastores/[a-z0-9_]*/featuretypes/{name}'"
-        )
-        check = in_gateway(f"curl -s {inner}", warn=True)
-        if not check.ok:
-            raise RuntimeError(
-                f"Failed to read layer BAG3D:{name} after bootstrap: {check.stderr.strip()[-500:]}"
-            )
-        binding = check.stdout.strip().splitlines()[-1] if check.stdout.strip() else ""
-        if f"datastores/bag3d_pg/featuretypes/{name}" not in binding:
-            raise RuntimeError(
-                f"Layer BAG3D:{name} is not bound to the serving datastore bag3d_pg "
-                f"(binding: {binding!r})"
-            )
-        bindings[name] = binding
-        logger.info("Layer BAG3D:%s bound to %s", name, binding)
+    remove_candidate_layers(admin)
     return bindings
-
 
 
 @asset(
@@ -277,10 +222,14 @@ def publish_webservices(
         if serving_tiles == "1":
             logger.info("Candidate schemas already promoted for %s; converging", slug)
             with services_admin_connection() as admin:
-                bindings = _ensure_serving_layers(admin, slug)
+                bindings = _ensure_serving_layers(admin)
             return Output(
-                {"edition": slug, "swapped": False, "reason": "already promoted",
-                 "layer bindings": bindings},
+                {
+                    "edition": slug,
+                    "swapped": False,
+                    "reason": "already promoted",
+                    "layer bindings": bindings,
+                },
                 metadata={
                     "edition": slug,
                     "live schema": "webservice",
@@ -326,7 +275,7 @@ def publish_webservices(
     # Re-assert the actual GeoServer serving configuration for the promoted
     # schema: move the layers from the candidate datastore to the serving one.
     with services_admin_connection() as admin:
-        bindings = _ensure_serving_layers(admin, slug)
+        bindings = _ensure_serving_layers(admin)
 
     tiles_count_sql = "SELECT 'webservice.tiles=' || count(*) FROM webservice.tiles"
     counts = run_remote(
@@ -398,19 +347,29 @@ def publish_activation(
         if current and current.get("release") == slug:
             new_etag = current.get("etag")
             promoted = False
-            logger.info("Pointer already names %s (etag %s); converging", slug, new_etag)
+            previous_pointer = previous
+            logger.info(
+                "Pointer already names %s (etag %s); converging", slug, new_etag
+            )
         else:
             expected_etag = (current or {}).get("etag")
             args = ["promote", slug]
-            args += ["--initial"] if current is None else ["--expected-etag", expected_etag]
-            new_etag = run_publisher(
-                admin, ".publication-promoter.env", *args
-            ).strip().strip('"')
+            args += (
+                ["--initial"] if current is None else ["--expected-etag", expected_etag]
+            )
+            new_etag = (
+                run_publisher(admin, ".publication-promoter.env", *args)
+                .strip()
+                .strip('"')
+            )
             promoted = True
+            previous_pointer = current
             logger.info(
                 "Promoted %s with %s (etag %s)",
                 slug,
-                "--initial (absent pointer)" if current is None else f"--expected-etag {expected_etag}",
+                "--initial (absent pointer)"
+                if current is None
+                else f"--expected-etag {expected_etag}",
                 new_etag,
             )
 
@@ -418,7 +377,7 @@ def publish_activation(
         record = {
             "edition": slug,
             "pointer": {"release": slug, "etag": new_etag},
-            "previous_pointer": current,
+            "previous_pointer": previous_pointer,
             "promoted": promoted,
             "promoted_at": datetime.now(tz=UTC).isoformat(),
             "db": {
@@ -439,9 +398,7 @@ def publish_activation(
 
         # Restart/reload the dashboard inputs from the new edition.
         project = required_env("BAG3D_STAGING_PROJECT")
-        admin.run(
-            f"sudo -n docker restart {project}-dashboard-1", warn=True, hide=True
-        )
+        admin.run(f"sudo -n docker restart {project}-dashboard-1", warn=True, hide=True)
         logger.info("Restarted the dashboard to reload /latest/ inputs")
 
     return Output(

@@ -1,10 +1,7 @@
 """Prepare the immutable release tree inside the export edition directory.
 
-Produces everything the object publisher requires in a release: the
-``cesium3dtiles/`` tileset directory (renamed from the export's
-``ogc3dtiles/``), ``tile_index.fgb`` built from ``export_index.csv``,
-the dashboard input Parquet files and the (later gateway-enriched)
-``3dbag-manifest.json``.
+Prepares the FlatGeobuf tile index, dashboard Parquet files and pipeline manifest,
+and checks the inputs to the staged release archive.
 """
 
 import csv
@@ -15,32 +12,18 @@ from pathlib import Path
 
 from bag3d.common.resources.executables import GDALResource
 from bag3d.common.resources.files import FileStoreResource
-from bag3d.common.resources.version import ReleaseVersionResource
+from bag3d.common.resources.version import read_release_identity
 from dagster import AssetIn, AssetKey, MetadataValue, Output, asset, get_dagster_logger
 
 from bag3d.export.assets.deploy.staging import (
     check_release_tree,
     sha256_file,
 )
+from bag3d.export.lineage import PUBLISHED_ASSETS, export_key
 
 logger = get_dagster_logger("deploy.release_tree")
 
-# Export assets whose outputs must be present before the release tree is archived.
-# (export/metadata arrives via the asset input, not as a dependency.)
-_RELEASE_TREE_DEPS = [
-    AssetKey(("export", "geopackage")),
-    AssetKey(("export", "export_index")),
-    AssetKey(("export", "compressed_tiles")),
-    AssetKey(("export", "compressed_tiles_validation")),
-    AssetKey(("export", "reconstruction_output_ifc")),
-    AssetKey(("export", "reconstruction_output_gpkg")),
-    AssetKey(("export", "reconstruction_output_3dtiles_lod12")),
-    AssetKey(("export", "reconstruction_output_3dtiles_lod13")),
-    AssetKey(("export", "reconstruction_output_3dtiles_lod22")),
-    AssetKey(("export", "reconstruction_output_obj_lod12")),
-    AssetKey(("export", "reconstruction_output_obj_lod13")),
-    AssetKey(("export", "reconstruction_output_obj_lod22")),
-]
+_RELEASE_TREE_DEPS = [export_key(name) for name in PUBLISHED_ASSETS]
 
 
 @asset(
@@ -93,7 +76,9 @@ def tile_index(
         local_path=export_dir,
     )
     if not info.success:
-        raise RuntimeError(f"ogrinfo could not read back {fgb_path}: {info.stderr[-500:]}")
+        raise RuntimeError(
+            f"ogrinfo could not read back {fgb_path}: {info.stderr[-500:]}"
+        )
     summary = json.loads(info.stdout)
     layers = summary.get("layers", [])
     if not layers:
@@ -174,7 +159,10 @@ def dashboard_inputs(metadata: Path) -> Output[dict[str, Path]]:
 
 
 @asset(
-    ins={"metadata": AssetIn(key_prefix="export")},
+    ins={
+        "metadata": AssetIn(key_prefix="export"),
+        "release_identity": AssetIn(key_prefix="export"),
+    },
     deps=_RELEASE_TREE_DEPS
     + [
         AssetKey(("deploy", "tile_index")),
@@ -184,38 +172,32 @@ def dashboard_inputs(metadata: Path) -> Output[dict[str, Path]]:
 def release_tree(
     metadata: Path,
     file_store: FileStoreResource,
-    version: ReleaseVersionResource,
+    release_identity: Path,
 ) -> Output[Path]:
-    """Finalize the edition directory as the immutable release tree.
-
-    Renames the export's ``ogc3dtiles/`` directory to the ``cesium3dtiles/``
-    name the object publisher and the viewer require, and validates the tree
-    against the publisher's required layout.
-    """
-    export_dir = metadata.parent
-    if export_dir != file_store.stage_subdir("export", version.version):
-        raise RuntimeError(
-            f"metadata {metadata} is not in the active export dir "
-            f"{file_store.stage_subdir('export', version.version)}"
-        )
-    ogc = export_dir / "ogc3dtiles"
-    cesium = export_dir / "cesium3dtiles"
-    if ogc.is_dir() and not cesium.exists():
-        ogc.rename(cesium)
-    elif cesium.is_dir() and ogc.is_dir():
-        shutil.rmtree(ogc)
+    """Validate the staging inputs before packaging the selected release files."""
+    identity = read_release_identity(release_identity)
+    export_dir = identity.export_dir(file_store)
+    if metadata != export_dir / "metadata.json":
+        raise RuntimeError(f"Metadata {metadata} does not belong to {export_dir}")
     missing = check_release_tree(export_dir)
     if missing:
         raise RuntimeError(
             f"release tree {export_dir} is missing required entries: {missing}"
         )
-    tiles = sorted(p.relative_to(export_dir).as_posix() for p in (export_dir / "tiles").rglob("*") if p.is_file())
-    tilesets = sorted(p.relative_to(export_dir).as_posix() for p in cesium.rglob("tileset*.json"))
+    tiles = sorted(
+        p.relative_to(export_dir).as_posix()
+        for p in (export_dir / "tiles").rglob("*")
+        if p.is_file()
+    )
+    tilesets = sorted(
+        p.relative_to(export_dir).as_posix()
+        for p in (export_dir / "ogc3dtiles").rglob("tileset*.json")
+    )
     return Output(
         export_dir,
         metadata={
             "release tree": MetadataValue.path(export_dir),
-            "edition": version.version,
+            "edition": identity.edition,
             "tile files": len(tiles),
             "tilesets": MetadataValue.json(tilesets),
             "required entries": "present",
