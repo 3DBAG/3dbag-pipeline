@@ -23,7 +23,10 @@ services:
     platform: linux/amd64
     build:
       context: ./postgres
-    command: ["-c", "shared_buffers=8GB", "-c", "max_connections=200", "-c", "work_mem=30MB", "-c", "logging_collector=on", "-c", "log_statement=all", "-c", "log_directory=/var/log/postgresql/"]
+    # Memory sizing is environment-tunable so small dev/lab hosts can run the
+    # stack: PostgreSQL maps ~shared_buffers of anonymous shared memory, so the
+    # 8GB default needs a host with well over 8 GiB free. Defaults unchanged.
+    command: ["-c", "shared_buffers=${BAG3D_PG_SHARED_BUFFERS:-8GB}", "-c", "max_connections=${BAG3D_PG_MAX_CONNECTIONS:-200}", "-c", "work_mem=${BAG3D_PG_WORK_MEM:-30MB}", "-c", "logging_collector=on", "-c", "log_statement=all", "-c", "log_directory=/var/log/postgresql/"]
     container_name: bag3d-data-postgresql-${BAG3D_PIPELINE_VERSION}
     environment:
       PGDATA: /var/lib/postgresql/data/pgdata
