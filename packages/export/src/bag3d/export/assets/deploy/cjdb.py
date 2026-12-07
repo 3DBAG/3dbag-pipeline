@@ -65,7 +65,8 @@ def cjdb_publication(
 
     cjio = validation.exes["cjio"]
     psql = (
-        f"psql --dbname {publication_db.dbname} --port {publication_db.port} "
+        f"PGPASSWORD={shlex.quote(publication_db.password or '')} psql "
+        f"--dbname {publication_db.dbname} --port {publication_db.port} "
         f"--host {publication_db.host} --user {publication_db.user}"
     )
 
@@ -77,7 +78,7 @@ def cjdb_publication(
             raise RuntimeError(f"{operation} failed on the gateway. {exc}") from exc
         if not result.ok:
             raise RuntimeError(
-                f"{operation} failed on the gateway (exit {result.returncode}): "
+                f"{operation} failed on the gateway (exit {result.exited}): "
                 f"{result.stderr.strip()[-1500:]}"
             )
         return result.stdout
@@ -101,7 +102,7 @@ def cjdb_publication(
                 capture_output=True,
                 text=True,
             )
-            if result.returncode != 0:
+            if result.exited != 0:
                 raise RuntimeError(
                     f"cjio could not convert {tile} to JSONL: {result.stderr[-1000:]}"
                 )
@@ -156,7 +157,8 @@ def cjdb_publication(
     with features_csv.open("r", newline="", encoding="utf-8") as stream:
         first_id = next(csv_module.DictReader(stream))["id"]
     db_object_sql = (
-        "SELECT object_id || '|' || type || '|' || ST_SRID(geometry) "
+        "SELECT object_id || '|' || type || '|' || "
+        "(geometry->>'lod') "
         f"FROM {quote_ident(CANDIDATE_SCHEMA)}.city_object "
         f"WHERE object_id = '{first_id}' LIMIT 1"
     )

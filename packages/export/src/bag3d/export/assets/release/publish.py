@@ -135,6 +135,78 @@ def publish_data(
     )
 
 
+
+SERVING_LAYER_MAP = (
+    "lod22=buildingpart_solid_lod2_2 multisurface=building_multisurface_lod0 tiles=tiles"
+)
+
+
+def _ensure_serving_layers(admin, slug: str) -> dict[str, str]:
+    """Republish the GeoServer serving layers against the promoted schema.
+
+    Candidate layers are bound to the ``bag3d_pg_dev`` datastore (schema
+    ``webservice_dev``); after the schema swap that schema no longer exists.
+    The dev-bound featuretypes are removed (freeing the workspace layer
+    names), the serving bootstrap recreates the layers on the ``bag3d_pg``
+    datastore (schema ``webservice``), and each layer's resource binding is
+    verified to confirm the actual GeoServer configuration. Idempotent: on a
+    retry the dev datastore is empty and the serving layers are only updated.
+    """
+    gateway = f"{required_env('BAG3D_STAGING_PROJECT')}-ssh-gateway-1"
+    rest = "http://geoserver:8080/geoserver/rest"
+    display_names = [pair.split("=", 1)[0] for pair in SERVING_LAYER_MAP.split()]
+    exec_prefix = f"sudo -n docker exec {gateway} sh -c"
+
+    def in_gateway(inner: str, warn: bool = False):
+        return admin.run(f"{exec_prefix} {shlex.quote(inner)}", warn=warn, hide=True)
+
+    # Free the layer names from the candidate datastore (404s are fine).
+    for name in display_names:
+        inner = (
+            "code=$(curl -s -o /dev/null -w '%{http_code}' "
+            '-u "$GEOSERVER_ADMIN_USER:$GEOSERVER_ADMIN_PASSWORD" -X DELETE '
+            f"'{rest}/workspaces/BAG3D/datastores/bag3d_pg_dev/featuretypes/{name}?recurse=true'); "
+            f'echo "delete dev featuretype {name}: $code"'
+        )
+        in_gateway(inner, warn=True)
+
+    bootstrap = (
+        f"sudo -n docker exec {gateway} env GEOSERVER_URL=http://geoserver:8080/geoserver "
+        f"WORKSPACE=BAG3D DATASTORE=bag3d_pg PG_SCHEMA=webservice LAYER_MAP='{SERVING_LAYER_MAP}' "
+        "BOOTSTRAP_LAYERS=true bootstrap-geoserver.sh"
+    )
+    result = admin.run(bootstrap, warn=True, hide=True)
+    if not result.ok:
+        raise RuntimeError(
+            f"GeoServer serving bootstrap failed (exit {result.exited}): "
+            f"{result.stderr.strip()[-1500:]}"
+        )
+
+    # Verify the actual layer bindings now resolve to the serving datastore.
+    bindings = {}
+    for name in display_names:
+        inner = (
+            '-u "$GEOSERVER_ADMIN_USER:$GEOSERVER_ADMIN_PASSWORD" '
+            f"'{rest}/layers/BAG3D:{name}.json' | "
+            f"grep -o 'datastores/[a-z0-9_]*/featuretypes/{name}'"
+        )
+        check = in_gateway(f"curl -s {inner}", warn=False)
+        if not check.ok:
+            raise RuntimeError(
+                f"Failed to read layer BAG3D:{name} after bootstrap: {check.stderr.strip()[-500:]}"
+            )
+        binding = check.stdout.strip().splitlines()[-1] if check.stdout.strip() else ""
+        if f"datastores/bag3d_pg/featuretypes/{name}" not in binding:
+            raise RuntimeError(
+                f"Layer BAG3D:{name} is not bound to the serving datastore bag3d_pg "
+                f"(binding: {binding!r})"
+            )
+        bindings[name] = binding
+        logger.info("Layer BAG3D:%s bound to %s", name, binding)
+    return bindings
+
+
+
 @asset(
     ins={"release_identity": AssetIn(key_prefix="export")},
     deps={
@@ -163,19 +235,20 @@ def publish_webservices(
     cjdb_archive = f"cjdb_archive_{suffix}"
     database = f"{publication_db.host}:{publication_db.port}/{publication_db.dbname}"
     psql = (
-        f"psql --dbname {publication_db.dbname} --port {publication_db.port} "
+        f"PGPASSWORD={shlex.quote(publication_db.password or '')} psql "
+        f"--dbname {publication_db.dbname} --port {publication_db.port} "
         f"--host {publication_db.host} --user {publication_db.user}"
     )
 
     def run_remote(command: str, operation: str) -> str:
         try:
             with publication_server.connection as connection:
-                result = connection.run(command, warn=False, hide=True)
+                result = connection.run(command, warn=True, hide=True)
         except Exception as exc:
             raise RuntimeError(f"{operation} failed on the gateway. {exc}") from exc
         if not result.ok:
             raise RuntimeError(
-                f"{operation} failed on the gateway (exit {result.returncode}): "
+                f"{operation} failed on the gateway (exit {result.exited}): "
                 f"{result.stderr.strip()[-1500:]}"
             )
         return result.stdout
@@ -203,14 +276,18 @@ def publish_webservices(
         ).strip()
         if serving_tiles == "1":
             logger.info("Candidate schemas already promoted for %s; converging", slug)
+            with services_admin_connection() as admin:
+                bindings = _ensure_serving_layers(admin, slug)
             return Output(
-                {"edition": slug, "swapped": False, "reason": "already promoted"},
+                {"edition": slug, "swapped": False, "reason": "already promoted",
+                 "layer bindings": bindings},
                 metadata={
                     "edition": slug,
                     "live schema": "webservice",
                     "cjdb schema": "cjdb",
                     "swapped": False,
                     "reason": "candidate schemas absent; serving schemas already in place",
+                    "layer bindings": MetadataValue.json(bindings),
                 },
             )
         raise RuntimeError(
@@ -218,14 +295,22 @@ def publish_webservices(
             "schema has no tiles table; refusing to swap."
         )
 
+    # First publication: the serving schemas may not exist yet, so the
+    # archive rename is conditional (DO block with IF EXISTS + EXECUTE).
     swap_sql = (
         "BEGIN; "
         "SELECT pg_advisory_lock(hashtext('3dbag_publication_swap')); "
         f"DROP SCHEMA IF EXISTS {quote_ident(webservice_archive)} CASCADE; "
-        f"ALTER SCHEMA webservice RENAME TO {quote_ident(webservice_archive)}; "
+        "DO $$ BEGIN "
+        "IF EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'webservice') THEN "
+        f"EXECUTE format('ALTER SCHEMA webservice RENAME TO %I', '{webservice_archive}'); "
+        "END IF; END $$; "
         f"ALTER SCHEMA webservice_dev RENAME TO webservice; "
         f"DROP SCHEMA IF EXISTS {quote_ident(cjdb_archive)} CASCADE; "
-        f"ALTER SCHEMA cjdb RENAME TO {quote_ident(cjdb_archive)}; "
+        "DO $$ BEGIN "
+        "IF EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'cjdb') THEN "
+        f"EXECUTE format('ALTER SCHEMA cjdb RENAME TO %I', '{cjdb_archive}'); "
+        "END IF; END $$; "
         f"ALTER SCHEMA cjdb_dev RENAME TO cjdb; "
         "GRANT USAGE ON SCHEMA webservice TO bag_geoserver; "
         "GRANT SELECT ON ALL TABLES IN SCHEMA webservice TO bag_geoserver; "
@@ -238,12 +323,10 @@ def publish_webservices(
         f"Swap candidate schemas transactionally for {slug}",
     )
 
-    # Re-assert the actual GeoServer serving configuration for the promoted schema.
-    bootstrap = (
-        "WORKSPACE=BAG3D DATASTORE=bag3d_pg PG_SCHEMA=webservice "
-        "BOOTSTRAP_LAYERS=true bootstrap-geoserver.sh"
-    )
-    run_remote(bootstrap, "Configure GeoServer serving datastore on webservice")
+    # Re-assert the actual GeoServer serving configuration for the promoted
+    # schema: move the layers from the candidate datastore to the serving one.
+    with services_admin_connection() as admin:
+        bindings = _ensure_serving_layers(admin, slug)
 
     tiles_count_sql = "SELECT 'webservice.tiles=' || count(*) FROM webservice.tiles"
     counts = run_remote(
@@ -261,6 +344,7 @@ def publish_webservices(
             "swapped": True,
             "webservice archive": webservice_archive,
             "cjdb archive": cjdb_archive,
+            "layer bindings": bindings,
         },
         metadata={
             "database": database,
@@ -271,6 +355,7 @@ def publish_webservices(
             "cjdb archive": cjdb_archive,
             "serving tiles": MetadataValue.text(counts),
             "serving city_object count": MetadataValue.text(cjdb_count),
+            "layer bindings": MetadataValue.json(bindings),
             "serialized": "pg_advisory_lock(hashtext('3dbag_publication_swap')) in one transaction",
         },
     )
@@ -355,7 +440,7 @@ def publish_activation(
         # Restart/reload the dashboard inputs from the new edition.
         project = required_env("BAG3D_STAGING_PROJECT")
         admin.run(
-            f"sudo -n docker restart {project}-dashboard-1", warn=False, hide=True
+            f"sudo -n docker restart {project}-dashboard-1", warn=True, hide=True
         )
         logger.info("Restarted the dashboard to reload /latest/ inputs")
 

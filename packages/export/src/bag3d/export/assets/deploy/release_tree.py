@@ -66,6 +66,7 @@ def tile_index(
         "<OGRVRTDataSource>\n"
         '  <OGRVRTLayer name="tile_index">\n'
         f"    <SrcDataSource>{export_index.name}</SrcDataSource>\n"
+        f"    <SrcLayer>{export_index.stem}</SrcLayer>\n"
         '    <GeometryField encoding="WKT" field="wkt" reportSrcColumn="false"/>\n'
         "    <LayerSRS>EPSG:28992</LayerSRS>\n"
         "  </OGRVRTLayer>\n"
@@ -82,7 +83,7 @@ def tile_index(
     if not result.success:
         raise RuntimeError(
             f"ogr2ogr could not build {fgb_path} from {export_index} "
-            f"(exit {result.returncode}): {(result.stderr or result.stdout)[-1000:]}"
+            f"(exit {result.exited}): {(result.stderr or result.stdout)[-1000:]}"
         )
     vrt_path.unlink(missing_ok=True)
     # Read it back with GDAL and report CRS, extent and the tile IDs.
@@ -102,6 +103,12 @@ def tile_index(
         tile_ids = [row["tile_id"] for row in csv.DictReader(stream)]
     if not tile_ids:
         raise ValueError(f"{export_index} contains no tile rows")
+    feature_count = int(layer.get("featureCount") or 0)
+    if feature_count != len(tile_ids):
+        raise RuntimeError(
+            f"{fgb_path} has {feature_count} features but {export_index} has "
+            f"{len(tile_ids)} tile rows; the FlatGeobuf index is incomplete"
+        )
     return Output(
         fgb_path,
         metadata={

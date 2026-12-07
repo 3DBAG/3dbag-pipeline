@@ -40,6 +40,7 @@ from bag3d.export.assets.deploy.staging import (
     edition_slug,
     optional_env,
     promoter_credentials,
+    services_admin_connection,
     quote_ident,
     required_env,
     uploader_credentials,
@@ -276,7 +277,6 @@ def transfer_to_server(
 )
 def transfer_to_publication(
     compressed_export: Path,
-    metadata: Path,
     release_identity: Path,
     file_store: FileStoreResource,
     publication_server: ServerTransferResource,
@@ -293,6 +293,12 @@ def transfer_to_publication(
         publication_server.target_dir,
         slug,
     )
+    # Match the archive's file manifest against the enriched gateway copy.
+    with publication_server.connection as connection:
+        connection.get(
+            remote=str(deployment / "3dbag-manifest.json"),
+            local=str(identity.export_dir(file_store) / "3dbag-manifest.json"),
+        )
     return Output(
         (deployment, slug),
         metadata={
@@ -355,9 +361,13 @@ def webservice_publication(
     archive = deploy_dir / f"{GEOPACKAGE_MEMBER}.zip"
     dataset = f"/vsizip/{{{archive}}}/{GEOPACKAGE_MEMBER}"
     database = f"{publication_db.host}:{publication_db.port}/{publication_db.dbname}"
-    ogrinfo = optional_env("BAG3D_PUBLICATION_OGRINFO", "/opt/bin/ogrinfo")
+    ogrinfo = optional_env("BAG3D_PUBLICATION_OGRINFO", "/usr/bin/ogrinfo")
     ogr2ogr = optional_env("BAG3D_PUBLICATION_OGR2OGR", "/usr/bin/ogr2ogr")
+    pg_env = (
+        [f"PGPASSWORD={publication_db.password}"] if publication_db.password else []
+    )
     psql = [
+        *pg_env,
         "psql",
         "-X",
         "-v",
@@ -372,17 +382,24 @@ def webservice_publication(
         publication_db.user,
     ]
 
-    def run_remote(command: str, operation: str, *, hide: bool = False) -> str:
+    def run_remote(command: str, operation: str) -> str:
         logger.info(
             "%s on %s for database %s", operation, publication_server.host, database
         )
         try:
             with publication_server.connection as connection:
-                return connection.run(command, warn=False, hide=hide).stdout
+                result = connection.run(command, warn=True, hide=True)
         except Exception as exc:
             raise RuntimeError(
                 f"{operation} failed on {publication_server.host} for database {database}. {exc}"
             ) from exc
+
+        if not result.ok:
+            raise RuntimeError(
+                f"{operation} failed on {publication_server.host} for database "
+                f"{database} (exit {result.exited}): {result.stderr.strip()[-1500:]}"
+            )
+        return result.stdout
 
     def execute_sql(statement: str, operation: str) -> None:
         run_remote(shlex.join([*psql, "-c", statement]), operation)
@@ -391,26 +408,12 @@ def webservice_publication(
         return shlex.join([*psql, "-t", "-A", "-c", statement])
 
     layers = [container.name for container in specs.geopackage.containers]
-    inventory = json.loads(
-        run_remote(
-            shlex.join(
-                [
-                    ogrinfo,
-                    "-ro",
-                    "-json",
-                    "-so",
-                    "-al",
-                    "-nocount",
-                    "-noextent",
-                    dataset,
-                ]
-            ),
-            f"Inspect the layer inventory of {archive}",
-            hide=True,
-        )
+    inventory = run_remote(
+        shlex.join(["LC_ALL=C", ogrinfo, "-ro", "-so", dataset]),
+        f"Inspect the layer inventory of {archive}",
     )
-    observed = [layer["name"] for layer in inventory["layers"]]
-    if inventory["driverShortName"] != "GPKG" or sorted(observed) != sorted(layers):
+    observed = re.findall(r"^\d+: (.*?)(?: \(.*\))?$", inventory, re.MULTILINE)
+    if "using driver `GPKG' successful." not in inventory or sorted(observed) != sorted(layers):
         raise ValueError(
             f"Publication archive {archive} has layers {sorted(observed)}. "
             f"Expected the GeoPackage projection {sorted(layers)}."
@@ -436,6 +439,7 @@ def webservice_publication(
             layer_options += ["-lco", "FID=id", "-lco", "GEOMETRY_NAME=geom"]
         cmd = shlex.join(
             [
+                *pg_env,
                 "PG_USE_COPY=YES",
                 ogr2ogr,
                 "-update",
@@ -480,17 +484,16 @@ def webservice_publication(
         lambda filepath: run_remote(
             shlex.join(["head", "-n", "1", "--", str(filepath)]),
             f"Read CSV header of {filepath}",
-            hide=True,
         ).rstrip("\r\n"),
     )
 
     # Spatial indexes on all geometry columns of the candidate schema.
     gist_sql = (
         "DO $$ DECLARE r record; BEGIN "
-        f"FOR r IN SELECT table_name, column_name FROM geometry_columns "
-        f"WHERE f_table_schema = '{schema}' LOOP "
-        f"EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON {quote_ident(schema)}.%I USING gist(%I)', "
-        "'gix_' || r.table_name || '_' || r.column_name, r.table_name, r.column_name); "
+        "FOR r IN SELECT f_table_name AS table_name, f_geometry_column AS column_name "
+        f"FROM geometry_columns WHERE f_table_schema = '{schema}' LOOP "
+        "EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I.%I USING gist(%I)', "
+        f"'gix_' || r.table_name || '_' || r.column_name, '{schema}', r.table_name, r.column_name); "
         "END LOOP; END $$;"
     )
     execute_sql(gist_sql, f"Create GIST indexes in {schema}")
@@ -541,11 +544,19 @@ def webservice_publication(
             "tiles=tiles",
         ]
     )
+    gateway = f"{required_env('BAG3D_STAGING_PROJECT')}-ssh-gateway-1"
     bootstrap = (
+        f"sudo -n docker exec {gateway} env GEOSERVER_URL=http://geoserver:8080/geoserver "
         f"WORKSPACE=BAG3D DATASTORE=bag3d_pg_dev PG_SCHEMA={schema} "
         f"LAYER_MAP='{layer_map}' BOOTSTRAP_LAYERS=true bootstrap-geoserver.sh"
     )
-    run_remote(bootstrap, f"Configure GeoServer candidate datastore on {schema}")
+    with services_admin_connection() as admin:
+        result = admin.run(bootstrap, warn=False, hide=True)
+    if not result.ok:
+        raise RuntimeError(
+            f"GeoServer candidate bootstrap failed (exit {result.exited}): "
+            f"{result.stderr.strip()[-1500:]}"
+        )
 
     tables = [f"{schema}.{layer}" for layer in serving_tables]
     return Output(

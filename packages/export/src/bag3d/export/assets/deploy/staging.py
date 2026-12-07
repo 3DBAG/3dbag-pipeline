@@ -165,17 +165,23 @@ def run_publisher(
         f"--user 1000:1000 -v {volume}:/publication-source:ro "
         f"publication sh -c {shlex.quote(inner)}"
     )
-    result = connection.run(command, warn=False, hide=True)
+    result = connection.run(command, warn=True, hide=True)
     if not result.ok:
+        detail = (result.stderr.strip() + "\n" + result.stdout.strip())[-2000:]
         raise RuntimeError(
             f"publisher {' '.join(args)} failed on the staging host "
-            f"(exit {result.returncode}): {result.stderr.strip()[-2000:]}"
+            f"(exit {result.exited}): {detail}"
         )
     return result.stdout.strip()
 
 
+def _as_connection(server) -> Connection:
+    """Accept either a ServerTransferResource or a fabric Connection."""
+    return server.connection if hasattr(server, "connection") else server
+
+
 def write_remote_credentials(
-    server_connection: Connection,
+    server_connection,
     remote_path: str,
     values: dict[str, str],
 ) -> None:
@@ -187,9 +193,9 @@ def write_remote_credentials(
             tmp.write(f"{key}={value}\n")
         local = tmp.name
     try:
-        with server_connection as conn:
+        with _as_connection(server_connection) as conn:
             conn.put(local, remote=remote_path)
-            conn.run(f"chmod 600 {shlex.quote(remote_path)}", warn=False, hide=True)
+            conn.run(f"chmod 600 {shlex.quote(remote_path)}", warn=True, hide=True)
     finally:
         os.unlink(local)
 
@@ -255,9 +261,9 @@ def open_pg_tunnel(
     raise RuntimeError(f"SSH tunnel to {target} did not come up within {timeout}s")
 
 
-def read_json_remote(server_connection: Connection, remote_path: str) -> dict | None:
+def read_json_remote(server_connection, remote_path: str) -> dict | None:
     """Read a JSON file from the gateway, returning None when it is absent."""
-    with server_connection as conn:
+    with _as_connection(server_connection) as conn:
         result = conn.run(f"cat {shlex.quote(remote_path)}", warn=True, hide=True)
         if not result.ok:
             return None
@@ -265,7 +271,7 @@ def read_json_remote(server_connection: Connection, remote_path: str) -> dict | 
 
 
 def write_json_remote(
-    server_connection: Connection, remote_path: str, data: dict
+    server_connection, remote_path: str, data: dict
 ) -> None:
     import tempfile
 
@@ -273,8 +279,8 @@ def write_json_remote(
         json.dump(data, tmp, indent=2, sort_keys=True)
         local = tmp.name
     try:
-        with server_connection as conn:
+        with _as_connection(server_connection) as conn:
             conn.put(local, remote=remote_path)
-            conn.run(f"chmod 644 {shlex.quote(remote_path)}", warn=False, hide=True)
+            conn.run(f"chmod 644 {shlex.quote(remote_path)}", warn=True, hide=True)
     finally:
         os.unlink(local)
