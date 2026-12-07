@@ -73,7 +73,7 @@ def cjdb_publication(
     def run_remote(command: str, operation: str) -> str:
         try:
             with publication_server.connection as connection:
-                result = connection.run(command, warn=False, hide=True)
+                result = connection.run(command, warn=True, hide=True)
         except Exception as exc:
             raise RuntimeError(f"{operation} failed on the gateway. {exc}") from exc
         if not result.ok:
@@ -102,7 +102,7 @@ def cjdb_publication(
                 capture_output=True,
                 text=True,
             )
-            if result.exited != 0:
+            if result.returncode != 0:
                 raise RuntimeError(
                     f"cjio could not convert {tile} to JSONL: {result.stderr[-1000:]}"
                 )

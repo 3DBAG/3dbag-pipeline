@@ -190,7 +190,7 @@ def _ensure_serving_layers(admin, slug: str) -> dict[str, str]:
             f"'{rest}/layers/BAG3D:{name}.json' | "
             f"grep -o 'datastores/[a-z0-9_]*/featuretypes/{name}'"
         )
-        check = in_gateway(f"curl -s {inner}", warn=False)
+        check = in_gateway(f"curl -s {inner}", warn=True)
         if not check.ok:
             raise RuntimeError(
                 f"Failed to read layer BAG3D:{name} after bootstrap: {check.stderr.strip()[-500:]}"
