@@ -9,17 +9,16 @@ with the webservice schemas by the ``release`` job.
 """
 
 import gzip
-import json
 import shlex
 import subprocess
 import tempfile
 from pathlib import Path
 
+from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.executables import ValidationResource
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.resources.server_transfer import ServerTransferResource
-from bag3d.common.resources.version import ReleaseVersionResource
-from bag3d.common.resources.database import DatabaseResource
+from bag3d.common.resources.version import read_release_identity
 from dagster import AssetIn, AssetKey, MetadataValue, Output, asset, get_dagster_logger
 
 from bag3d.export.assets.deploy.staging import (
@@ -34,7 +33,7 @@ READER_ROLE = "bag3d_cjdb"
 
 
 @asset(
-    ins={"metadata": AssetIn(key_prefix="export")},
+    ins={"release_identity": AssetIn(key_prefix="export")},
     deps=[
         AssetKey(("export", "reconstruction_output_cityjson")),
         AssetKey(("export", "compressed_tiles")),
@@ -43,9 +42,8 @@ READER_ROLE = "bag3d_cjdb"
     ],
 )
 def cjdb_publication(
-    metadata: Path,
+    release_identity: Path,
     file_store: FileStoreResource,
-    version: ReleaseVersionResource,
     validation: ValidationResource,
     publication_server: ServerTransferResource,
     publication_db: DatabaseResource,
@@ -56,8 +54,9 @@ def cjdb_publication(
     through an SSH tunnel via the publication gateway (the gateway is the only
     address that resolves the internal ``postgis`` host).
     """
-    edition = version.version
-    export_dir = file_store.stage_subdir("export", edition)
+    identity = read_release_identity(release_identity)
+    edition = identity.edition
+    export_dir = identity.export_dir(file_store)
     tiles_dir = export_dir / "tiles"
     cityjson_tiles = sorted(tiles_dir.rglob("*.city.json.gz"))
     if not cityjson_tiles:
@@ -144,7 +143,9 @@ def cjdb_publication(
         f"GRANT USAGE ON SCHEMA {quote_ident(CANDIDATE_SCHEMA)} TO {READER_ROLE}; "
         f"GRANT SELECT ON ALL TABLES IN SCHEMA {quote_ident(CANDIDATE_SCHEMA)} TO {READER_ROLE};"
     )
-    run_remote(f"{psql} -c {shlex.quote(grants)}", f"Grant {READER_ROLE} on {CANDIDATE_SCHEMA}")
+    run_remote(
+        f"{psql} -c {shlex.quote(grants)}", f"Grant {READER_ROLE} on {CANDIDATE_SCHEMA}"
+    )
 
     # Verify: object count and one real BAG identifier from the export.
     count = run_remote(

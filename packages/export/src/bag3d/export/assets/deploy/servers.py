@@ -5,15 +5,17 @@ import json
 import re
 import shlex
 import tarfile
-from tempfile import TemporaryDirectory
 from collections.abc import Callable
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from bag3d.common.resources.database import DatabaseResource
-from bag3d.common.resources.server_transfer import ServerTransferResource
 from bag3d.common.resources.files import FileStoreResource
+from bag3d.common.resources.server_transfer import ServerTransferResource
 from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.common.resources.version import read_release_identity
+from bag3d.common.types import PostgresTableIdentifier
+from bag3d.common.utils.database import load_sql
 from bag3d.common.utils.lineage import (
     INPUTS,
     MaterializationRef,
@@ -23,8 +25,6 @@ from bag3d.common.utils.lineage import (
     sha256_file,
     verify_artifact,
 )
-from bag3d.common.types import PostgresTableIdentifier
-from bag3d.common.utils.database import load_sql
 from dagster import (
     AssetExecutionContext,
     AssetIn,
@@ -37,12 +37,17 @@ from dagster import (
 from psycopg.conninfo import make_conninfo
 
 from bag3d.export.assets.deploy.staging import (
+    REQUIRED_RELEASE_DIRS,
+    REQUIRED_RELEASE_FILES,
+    STAGING_RELEASE_FILES,
+    candidate_layer_map,
+    configure_geoserver_layers,
     edition_slug,
     optional_env,
     promoter_credentials,
-    services_admin_connection,
     quote_ident,
     required_env,
+    services_admin_connection,
     uploader_credentials,
     write_remote_credentials,
 )
@@ -115,9 +120,9 @@ def compressed_export(
     for ref in refs:
         files.update(verify_artifact(context, ref))
     files.update((export_dir / "debug").glob("quadtree_level-*.tsv"))
-    flatgeobuf = export_dir / "tile_index.fgb"
-    if flatgeobuf.is_file():
-        files.add(flatgeobuf)
+    files.update(
+        path for name in STAGING_RELEASE_FILES if (path := export_dir / name).is_file()
+    )
     files.difference_update(export_dir / filename for filename in RETIRED_FILES)
     if not all(path.is_relative_to(export_dir) for path in files):
         raise handoff_error(context, f"Selected files are outside {export_dir}")
@@ -130,9 +135,12 @@ def compressed_export(
             with tarfile.open(temporary, "w:gz") as tar:
                 tar.add(metadata, arcname=f"{archive_name}/metadata.json")
                 for path in sorted(files):
+                    relative = path.relative_to(export_dir)
+                    if relative.parts[0] == "ogc3dtiles":
+                        relative = Path("cesium3dtiles", *relative.parts[1:])
                     tar.add(
                         path,
-                        arcname=f"{archive_name}/{path.relative_to(export_dir)}",
+                        arcname=f"{archive_name}/{relative}",
                         recursive=False,
                     )
             for ref in [metadata_ref, *refs]:
@@ -239,29 +247,27 @@ def transfer_to_server(
 
             operation = "verify the required release files on the gateway"
             required = " && ".join(
-                f"test -f {shlex.quote(str(deploy_dir / name))}"
-                for name in (
-                    "metadata.json",
-                    "3dbag-manifest.json",
-                    "export_index.csv",
-                    "3dbag_nl.gpkg.zip",
-                    "tile_index.fgb",
-                    "validate_compressed_files.parquet",
-                    "reconstructed_features.parquet",
-                )
-            )
-            required += (
-                f" && test -d {shlex.quote(str(deploy_dir / 'tiles'))}"
-                f" && test -d {shlex.quote(str(deploy_dir / 'cesium3dtiles'))}"
+                [
+                    f"test -f {shlex.quote(str(deploy_dir / name))}"
+                    for name in REQUIRED_RELEASE_FILES
+                ]
+                + [
+                    f"test -d {shlex.quote(str(deploy_dir / name))}"
+                    for name in REQUIRED_RELEASE_DIRS
+                ]
             )
             c.run(f"sh -c {shlex.quote(required)}", warn=False)
 
             operation = "stage the object-store writer credential files"
             write_remote_credentials(
-                server, f"{target_dir}/.publication-uploader.env", uploader_credentials()
+                server,
+                f"{target_dir}/.publication-uploader.env",
+                uploader_credentials(),
             )
             write_remote_credentials(
-                server, f"{target_dir}/.publication-promoter.env", promoter_credentials()
+                server,
+                f"{target_dir}/.publication-promoter.env",
+                promoter_credentials(),
             )
 
             operation = "close SSH connection after extraction"
@@ -329,7 +335,13 @@ def _copy_columns(filename: str, header: str) -> list[str]:
     legacy = {
         key for key in supported if key != "has_ifc" and not key.startswith("ifc_")
     }
-    if len(columns) != len(set(columns)) or set(columns) not in (supported, legacy):
+    # Earlier IFC exports have no separate building and building-part counts.
+    before_ifc_feature_counts = supported - {"ifc_nr_building", "ifc_nr_buildingpart"}
+    if len(columns) != len(set(columns)) or set(columns) not in (
+        supported,
+        before_ifc_feature_counts,
+        legacy,
+    ):
         raise ValueError(f"Unsupported CSV columns in {filename}: {columns}")
     return columns
 
@@ -367,6 +379,7 @@ def webservice_publication(
         [f"PGPASSWORD={publication_db.password}"] if publication_db.password else []
     )
     psql = [
+        "env",
         *pg_env,
         "psql",
         "-X",
@@ -413,7 +426,9 @@ def webservice_publication(
         f"Inspect the layer inventory of {archive}",
     )
     observed = re.findall(r"^\d+: (.*?)(?: \(.*\))?$", inventory, re.MULTILINE)
-    if "using driver `GPKG' successful." not in inventory or sorted(observed) != sorted(layers):
+    if "using driver `GPKG' successful." not in inventory or sorted(observed) != sorted(
+        layers
+    ):
         raise ValueError(
             f"Publication archive {archive} has layers {sorted(observed)}. "
             f"Expected the GeoPackage projection {sorted(layers)}."
@@ -439,6 +454,7 @@ def webservice_publication(
             layer_options += ["-lco", "FID=id", "-lco", "GEOMETRY_NAME=geom"]
         cmd = shlex.join(
             [
+                "env",
                 *pg_env,
                 "PG_USE_COPY=YES",
                 ogr2ogr,
@@ -487,11 +503,13 @@ def webservice_publication(
         ).rstrip("\r\n"),
     )
 
-    # Spatial indexes on all geometry columns of the candidate schema.
+    # The LoD tables already have GiST indexes from webservice_lod.sql.
+    indexed_lod = ", ".join(f"'{layer}'" for layer in lod_layers)
     gist_sql = (
         "DO $$ DECLARE r record; BEGIN "
         "FOR r IN SELECT f_table_name AS table_name, f_geometry_column AS column_name "
-        f"FROM geometry_columns WHERE f_table_schema = '{schema}' LOOP "
+        f"FROM geometry_columns WHERE f_table_schema = '{schema}' "
+        f"AND f_table_name NOT IN ({indexed_lod}) LOOP "
         "EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I.%I USING gist(%I)', "
         f"'gix_' || r.table_name || '_' || r.column_name, '{schema}', r.table_name, r.column_name); "
         "END LOOP; END $$;"
@@ -499,7 +517,9 @@ def webservice_publication(
     execute_sql(gist_sql, f"Create GIST indexes in {schema}")
 
     grant_usage = f"GRANT USAGE ON SCHEMA {quote_ident(schema)} TO bag_geoserver;"
-    grant_select = f"GRANT SELECT ON ALL TABLES IN SCHEMA {quote_ident(schema)} TO bag_geoserver;"
+    grant_select = (
+        f"GRANT SELECT ON ALL TABLES IN SCHEMA {quote_ident(schema)} TO bag_geoserver;"
+    )
     execute_sql(grant_usage, f"Grant bag_geoserver usage on {schema}")
     execute_sql(
         grant_select,
@@ -510,17 +530,23 @@ def webservice_publication(
     verification: dict[str, object] = {"layers": {}, "grants": {}}
     for layer in serving_tables:
         count = run_remote(
-            query_sql(f'SELECT count(*) FROM {quote_ident(schema)}.{quote_ident(layer)}'),
+            query_sql(
+                f"SELECT count(*) FROM {quote_ident(schema)}.{quote_ident(layer)}"
+            ),
             f"Count {schema}.{layer}",
         ).strip()
         verification["layers"][layer] = int(count)
     geom_layer = "lod22_2d"
     extent = run_remote(
-        query_sql(f'SELECT ST_AsText(ST_Extent(geom)) FROM {quote_ident(schema)}.{quote_ident(geom_layer)}'),
+        query_sql(
+            f"SELECT ST_AsText(ST_Extent(geom)) FROM {quote_ident(schema)}.{quote_ident(geom_layer)}"
+        ),
         f"Extent of {schema}.{geom_layer}",
     ).strip()
     srid = run_remote(
-        query_sql(f'SELECT ST_SRID(geom) FROM {quote_ident(schema)}.{quote_ident(geom_layer)} LIMIT 1'),
+        query_sql(
+            f"SELECT ST_SRID(geom) FROM {quote_ident(schema)}.{quote_ident(geom_layer)} LIMIT 1"
+        ),
         f"SRID of {schema}.{geom_layer}",
     ).strip()
     grants_sql = (
@@ -536,26 +562,9 @@ def webservice_publication(
     verification["srid"] = int(srid)
     verification["grants"] = grants.splitlines()
 
-    # Configure GeoServer against the candidate schema (actual REST configuration).
-    layer_map = " ".join(
-        [
-            "lod22=buildingpart_solid_lod2_2",
-            "multisurface=building_multisurface_lod0",
-            "tiles=tiles",
-        ]
-    )
-    gateway = f"{required_env('BAG3D_STAGING_PROJECT')}-ssh-gateway-1"
-    bootstrap = (
-        f"sudo -n docker exec {gateway} env GEOSERVER_URL=http://geoserver:8080/geoserver "
-        f"WORKSPACE=BAG3D DATASTORE=bag3d_pg_dev PG_SCHEMA={schema} "
-        f"LAYER_MAP='{layer_map}' BOOTSTRAP_LAYERS=true bootstrap-geoserver.sh"
-    )
     with services_admin_connection() as admin:
-        result = admin.run(bootstrap, warn=True, hide=True)
-    if not result.ok:
-        raise RuntimeError(
-            f"GeoServer candidate bootstrap failed (exit {result.exited}): "
-            f"{result.stderr.strip()[-1500:]}"
+        bindings = configure_geoserver_layers(
+            admin, "bag3d_pg_dev", schema, candidate_layer_map()
         )
 
     tables = [f"{schema}.{layer}" for layer in serving_tables]
@@ -569,6 +578,7 @@ def webservice_publication(
             "tables": MetadataValue.json(tables),
             "verification": MetadataValue.json(verification),
             "geoserver candidate datastore": "bag3d_pg_dev",
+            "layer bindings": MetadataValue.json(bindings),
             "source archive": MetadataValue.path(archive),
         },
     )

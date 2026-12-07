@@ -596,6 +596,7 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
     )
 
     from bag3d.export.assets.deploy.servers import _archived_edition, compressed_export
+    from bag3d.export.assets.deploy.staging import release_manifest
     from bag3d.export.assets.export.metadata import metadata
     from bag3d.export.lineage import (
         ARCHIVES,
@@ -745,6 +746,10 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             [floors, reconstruction_input, *partitions],
             **{"point cloud sources": [point_cloud]},
         )
+        staging_manifest = export_dir / "3dbag-manifest.json"
+        staging_manifest.write_text('{"pipeline": "build"}', encoding="utf-8")
+        stale_tile = export_dir / "tiles" / "stale.city.json.gz"
+        stale_tile.touch()
         for stale in ("not_reconstructed_buildings.txt", "metadata.gpkg"):
             (export_dir / stale).touch()
 
@@ -762,6 +767,16 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
         assert result.success
         exported = result.output_for_node("compressed_export")
         assert _archived_edition(exported) == identity.edition
+        staging_manifest.write_text(
+            '{"pipeline": "build", "services": "stage"}', encoding="utf-8"
+        )
+        manifest = release_manifest(exported, staging_manifest)
+        assert "stale.city.json.gz" not in {Path(name).name for name in manifest}
+        assert "cesium3dtiles/lod0/tileset.json" in manifest
+        assert (export_dir / "ogc3dtiles/lod0/tileset.json").is_file()
+        assert (
+            manifest["3dbag-manifest.json"]["size"] == staging_manifest.stat().st_size
+        )
         with open_tar(exported) as archive:
             members = {Path(name).name for name in archive.getnames()}
             assert {"3dbag_nl.gpkg.zip", "metadata.json"} <= members
@@ -857,7 +872,7 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
         )
 
 
-@pytest.mark.parametrize("include_ifc", [False, True])
+@pytest.mark.parametrize("include_ifc", [False, "before_feature_counts", True])
 def test_webservice_copy_uses_the_emitted_csv_header(include_ifc):
     from importlib.resources import files
 
@@ -878,7 +893,13 @@ def test_webservice_copy_uses_the_emitted_csv_header(include_ifc):
         ),
         ("validate_compressed_files.csv", TileResults().fieldnames()),
     ):
-        if not include_ifc:
+        if include_ifc == "before_feature_counts":
+            columns = [
+                name
+                for name in columns
+                if name not in {"ifc_nr_building", "ifc_nr_buildingpart"}
+            ]
+        elif not include_ifc:
             columns = [
                 name
                 for name in columns
@@ -935,8 +956,9 @@ def test_webservice_rejects_legacy_archive_before_recreating_schema(tmp_path):
 
     connection = MagicMock()
     session = connection.__enter__.return_value
-    session.run.return_value.stdout = json.dumps(
-        {"driverShortName": "GPKG", "layers": [{"name": "pand"}, {"name": "lod12_2d"}]}
+    session.run.return_value.stdout = (
+        "INFO: Open of archive using driver `GPKG' successful.\n"
+        "1: pand (Polygon)\n2: lod12_2d (Polygon)\n"
     )
     server = SimpleNamespace(host="publication", connection=connection)
     db = DatabaseResource(host="postgres", user="test", dbname="test", port=5432)
@@ -944,7 +966,10 @@ def test_webservice_rejects_legacy_archive_before_recreating_schema(tmp_path):
         ValueError, match=r"Publication archive .*Expected the GeoPackage projection"
     ):
         webservice_publication(
-            (tmp_path, tmp_path / "unused.tar.gz"), db, server, db, Specs3DBAGResource()
+            (tmp_path, "edition"), db, server, db, Specs3DBAGResource()
         )
     session.run.assert_called_once()
-    assert shlex.split(session.run.call_args.args[0])[0] == "/opt/bin/ogrinfo"
+    assert shlex.split(session.run.call_args.args[0])[:2] == [
+        "LC_ALL=C",
+        "/usr/bin/ogrinfo",
+    ]
