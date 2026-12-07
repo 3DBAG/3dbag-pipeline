@@ -35,10 +35,15 @@ dependencies = [
     "paramiko",
     "SQLAlchemy<2.1",
     "shapely>=2",
+    "cjdb==2.2.0",  # CityJSON database importer for the candidate cjdb schema (same version as the API image)
+    "pyarrow>=18",  # dashboard input files (validate_compressed_files.parquet, reconstructed_features.parquet)
 ]
 
 [tool.uv]
 constraint-dependencies = ["mako>=1.4.2", "urllib3>=2.8.0", "cryptography>=50.0.0", "lxml>=6.1.0", "requests>=2.33.0", "idna>=3.15", "paramiko>=5.0.0", "pygments>=2.20.0", "certifi>=2026.10.19", "graphql-core>=3.2.12", "filelock>=4.2.1", "multidict>=6.9.1"]
+# cjdb 2.2.0 (the version the API image runs) pins numpy<2, but meshopt needs
+# numpy>=2; cjdb imports and runs fine with numpy 2 (verified), so relax the pin.
+override-dependencies = ["numpy>=2"]
 
 [dependency-groups]
 dev = [

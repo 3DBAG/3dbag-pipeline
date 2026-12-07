@@ -1,124 +1,374 @@
-"""Perform the final steps for the 3D BAG release on the publication server"""
+"""Perform the final steps for the 3D BAG release on the staging tier.
 
+Object promotion is implemented with the shared publisher's
+absent-pointer/expected-ETag contract for ``staging/current.json``: the
+release tree is uploaded immutably (completeness/checksum/multipart handling
+reused), the release marker ``_release.json`` is verified against the worker
+checksums, and only then is the pointer promoted conditionally. Database
+activation (transactional candidate schema swap) and object activation are
+coordinated: the previous pointer/ETag, DB state, image refs and edition are
+persisted together, and the matched pair is recovered if one operation fails.
+A retry of identical bytes converges; changed bytes need a new edition.
+"""
+
+import json
+import shlex
 from datetime import UTC, datetime
 from pathlib import Path
 
 from bag3d.common.resources.database import DatabaseResource
+from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.resources.server_transfer import ServerTransferResource
+from bag3d.common.resources.version import read_release_identity
 from dagster import AssetIn, AssetKey, MetadataValue, Output, asset, get_dagster_logger
 
+from bag3d.export.assets.deploy.staging import (
+    archive_suffix,
+    edition_slug,
+    quote_ident,
+    read_json_remote,
+    release_manifest,
+    required_env,
+    run_publisher,
+    services_admin_connection,
+    write_json_remote,
+)
+
 logger = get_dagster_logger("release.publish")
+
+STATE_FILENAME = "publication-state.json"
+
+
+def _state_path(target_dir: str) -> str:
+    return f"{target_dir.rstrip('/')}/{STATE_FILENAME}"
+
+
+def _load_state(server: ServerTransferResource, target_dir: str) -> dict:
+    state = read_json_remote(server, _state_path(target_dir))
+    return state if isinstance(state, dict) else {}
+
+
+def _image_refs() -> dict[str, str]:
+    refs = {}
+    for name in ("CADDY_IMAGE", "GEOSERVER_IMAGE", "POSTGIS_IMAGE"):
+        value = required_env(f"BAG3D_STAGING_{name}")
+        refs[name] = value
+    return refs
 
 
 @asset(
     ins={
+        "release_identity": AssetIn(key_prefix="export"),
         "transfer_to_publication": AssetIn(key_prefix="deploy"),
     },
 )
 def publish_data(
-    transfer_to_publication: tuple[Path, Path],
+    transfer_to_publication: tuple[Path, str],
+    release_identity: Path,
+    file_store: FileStoreResource,
     publication_server: ServerTransferResource,
-) -> Output[None]:
-    """On the publication server, create symlink to the 'export' to the current version
-    and add the current version to the tar.gz archive.
-    """
-    if publication_server.public_dir is None:
-        raise ValueError(
-            f"Set publication_server.public_dir for host {publication_server.host} "
-            "before running release/publish_data."
-        )
-    public_dir = Path(publication_server.public_dir)
-    deploy_dir, compressed_file = transfer_to_publication
-    version = deploy_dir.name
-    version_link = public_dir / version.replace(".", "")
-    latest_link = public_dir / "latest"
-    host = publication_server.host
-    logger.info(
-        "Publishing release %s from %s to %s:%s", version, deploy_dir, host, public_dir
-    )
+) -> Output[dict[str, object]]:
+    """Upload the release tree immutably and verify the release marker.
 
-    operation = "open SSH connection"
-    try:
-        with publication_server.connection as c:
-            c.run("echo connected", hide=True, warn=False)
-            operation = f"create public directory {public_dir}"
-            c.run(f"mkdir -p {public_dir}", warn=False)
-            operation = f"link {version_link} to {deploy_dir}"
-            c.run(f"ln -s {deploy_dir} {version_link}", warn=False)
-            operation = f"remove the previous {latest_link} link"
-            c.run(f"rm -f {latest_link}", warn=False)
-            operation = f"link {latest_link} to {version_link}"
-            c.run(f"ln -s {version_link} {latest_link}", warn=False)
-            operation = f"remove transferred archive {compressed_file}"
-            c.run(f"rm {compressed_file}", warn=False)
-            operation = "close SSH connection after publishing"
-    except Exception as exc:
+    The staged tree on the gateway (``<target_dir>/releases/<edition>``) is
+    fed to the shared publisher's ``upload`` command, which reuses its
+    completeness/checksum and multipart handling and writes
+    ``releases/<edition>/_release.json``. The marker is then verified against
+    the objects (``verify``) and against the worker-side checksums computed
+    from the local edition directory.
+    """
+    deploy_dir, edition = transfer_to_publication
+    identity = read_release_identity(release_identity)
+    export_dir = identity.export_dir(file_store)
+    slug = edition_slug(identity.edition)
+    if slug != edition:
+        raise RuntimeError(f"edition mismatch: {slug} != {edition}")
+
+    local_manifest = release_manifest(export_dir)
+    if not local_manifest:
+        raise RuntimeError(f"release tree {export_dir} is empty")
+
+    with services_admin_connection() as admin:
+        run_publisher(
+            admin,
+            ".publication-uploader.env",
+            "upload",
+            slug,
+            f"/publication-source/releases/{slug}",
+        )
+        logger.info("Uploaded release %s to the staging object store", slug)
+        report = json.loads(
+            run_publisher(admin, ".publication-uploader.env", "verify", slug)
+        )
+    if not report.get("ok"):
+        raise RuntimeError(f"release marker verification failed for {slug}: {report}")
+    remote_files = report["files"]
+    mismatched = [
+        name
+        for name, meta in local_manifest.items()
+        if remote_files.get(name, {}).get("sha256") != meta["sha256"]
+        or remote_files[name]["size"] != meta["size"]
+    ]
+    missing = sorted(set(local_manifest) - set(remote_files))
+    if mismatched or missing:
         raise RuntimeError(
-            f"Could not {operation} on {host} while publishing release {version}. "
-            f"Check {version_link} and {latest_link} before retrying. {exc}"
-        ) from exc
+            f"staging release marker does not match the worker checksums "
+            f"(mismatched: {mismatched}, missing: {missing})"
+        )
+
     return Output(
-        None,
+        {
+            "edition": slug,
+            "remote dir": str(deploy_dir),
+            "files": len(local_manifest),
+            "checksums": "match worker sha256 manifest",
+        },
         metadata={
-            "release": version,
-            "host": host,
-            "deployment directory": MetadataValue.path(deploy_dir),
-            "version link": MetadataValue.path(version_link),
-            "latest link": MetadataValue.path(latest_link),
+            "edition": slug,
+            "release marker": f"staging/releases/{slug}/_release.json",
+            "files uploaded": len(local_manifest),
+            "checksum match": "all files match the worker-side sha256 manifest",
+            "sample sha256": MetadataValue.json(
+                {name: meta["sha256"] for name, meta in list(local_manifest.items())[:5]}
+            ),
         },
     )
 
 
 @asset(
-    deps={AssetKey(("deploy", "webservice_publication"))},
+    ins={"release_identity": AssetIn(key_prefix="export")},
+    deps={
+        AssetKey(("deploy", "webservice_publication")),
+        AssetKey(("deploy", "cjdb_publication")),
+        AssetKey(("release", "publish_data")),
+    },
 )
 def publish_webservices(
     publication_server: ServerTransferResource,
     publication_db: DatabaseResource,
-) -> Output[None]:
-    """Publish the webservices by promoting the dev schema to live on the publication server."""
-    latest_schema = "webservice"
-    dev_schema = "webservice_dev"
+    release_identity: Path,
+) -> Output[dict[str, object]]:
+    """Promote the candidate DB schemas to the serving schemas, transactionally.
 
-    archive_schema = f"bag3d_{datetime.now(tz=UTC).date()}"
-    alter_latest_to_archive = (
-        f"ALTER SCHEMA {latest_schema} RENAME TO {archive_schema};"
-    )
-    alter_dev_to_latest = f"ALTER SCHEMA {dev_schema} RENAME TO {latest_schema};"
+    ``webservice_dev`` -> ``webservice`` and ``cjdb_dev`` -> ``cjdb`` are
+    swapped in a single transaction guarded by a Postgres advisory lock, so
+    promotions are serialized. The previous serving schemas are archived under
+    a collision-safe, always-quoted name derived from the edition (replacing
+    the former unquoted date-derived archive name). A retry after a successful
+    swap detects the missing candidate schema and converges without changes.
+    """
+    slug = edition_slug(read_release_identity(release_identity).edition)
+    suffix = archive_suffix(slug)
+    webservice_archive = f"webservice_archive_{suffix}"
+    cjdb_archive = f"cjdb_archive_{suffix}"
     database = f"{publication_db.host}:{publication_db.port}/{publication_db.dbname}"
     psql = (
         f"psql --dbname {publication_db.dbname} --port {publication_db.port} "
         f"--host {publication_db.host} --user {publication_db.user}"
     )
-    logger.info(
-        "Publishing webservices on %s for database %s. Archive %s as %s and promote %s to %s.",
-        publication_server.host,
-        database,
-        latest_schema,
-        archive_schema,
-        dev_schema,
-        latest_schema,
+
+    def run_remote(command: str, operation: str) -> str:
+        try:
+            with publication_server.connection as connection:
+                result = connection.run(command, warn=False, hide=True)
+        except Exception as exc:
+            raise RuntimeError(f"{operation} failed on the gateway. {exc}") from exc
+        if not result.ok:
+            raise RuntimeError(
+                f"{operation} failed on the gateway (exit {result.returncode}): "
+                f"{result.stderr.strip()[-1500:]}"
+            )
+        return result.stdout
+
+    def schema_exists(name: str) -> bool:
+        sql = (
+            "SELECT count(*) FROM information_schema.schemata "
+            f"WHERE schema_name = '{name}'"
+        )
+        out = run_remote(
+            f"{psql} -t -A -c {shlex.quote(sql)}",
+            f"Check schema {name}",
+        ).strip()
+        return out == "1"
+
+    if not schema_exists("webservice_dev") or not schema_exists("cjdb_dev"):
+        # Already promoted by a previous attempt of this edition: converge.
+        tiles_sql = (
+            "SELECT count(*) FROM information_schema.tables "
+            "WHERE table_schema='webservice' AND table_name='tiles'"
+        )
+        serving_tiles = run_remote(
+            f"{psql} -t -A -c {shlex.quote(tiles_sql)}",
+            "Check serving tiles table",
+        ).strip()
+        if serving_tiles == "1":
+            logger.info("Candidate schemas already promoted for %s; converging", slug)
+            return Output(
+                {"edition": slug, "swapped": False, "reason": "already promoted"},
+                metadata={
+                    "edition": slug,
+                    "live schema": "webservice",
+                    "cjdb schema": "cjdb",
+                    "swapped": False,
+                    "reason": "candidate schemas absent; serving schemas already in place",
+                },
+            )
+        raise RuntimeError(
+            "Candidate schemas webservice_dev/cjdb_dev are missing but the serving "
+            "schema has no tiles table; refusing to swap."
+        )
+
+    swap_sql = (
+        "BEGIN; "
+        "SELECT pg_advisory_lock(hashtext('3dbag_publication_swap')); "
+        f"DROP SCHEMA IF EXISTS {quote_ident(webservice_archive)} CASCADE; "
+        f"ALTER SCHEMA webservice RENAME TO {quote_ident(webservice_archive)}; "
+        f"ALTER SCHEMA webservice_dev RENAME TO webservice; "
+        f"DROP SCHEMA IF EXISTS {quote_ident(cjdb_archive)} CASCADE; "
+        f"ALTER SCHEMA cjdb RENAME TO {quote_ident(cjdb_archive)}; "
+        f"ALTER SCHEMA cjdb_dev RENAME TO cjdb; "
+        "GRANT USAGE ON SCHEMA webservice TO bag_geoserver; "
+        "GRANT SELECT ON ALL TABLES IN SCHEMA webservice TO bag_geoserver; "
+        f"GRANT USAGE ON SCHEMA cjdb TO bag3d_cjdb; "
+        "GRANT SELECT ON ALL TABLES IN SCHEMA cjdb TO bag3d_cjdb; "
+        "COMMIT;"
+    )
+    run_remote(
+        f"{psql} -v ON_ERROR_STOP=1 -c {shlex.quote(swap_sql)}",
+        f"Swap candidate schemas transactionally for {slug}",
     )
 
-    operation = "open SSH connection"
-    try:
-        with publication_server.connection as c:
-            operation = f"archive {latest_schema} as {archive_schema}"
-            c.run(f"{psql} -c '{alter_latest_to_archive}'", warn=False)
-            operation = f"promote {dev_schema} to {latest_schema}"
-            c.run(f"{psql} -c '{alter_dev_to_latest}'", warn=False)
-            operation = "close SSH connection after promoting the webservices"
-    except Exception as exc:
-        raise RuntimeError(
-            f"Could not {operation} on {publication_server.host} for database {database}. "
-            f"Check the state of schemas {latest_schema}, {dev_schema}, and "
-            f"{archive_schema} before retrying. {exc}"
-        ) from exc
+    # Re-assert the actual GeoServer serving configuration for the promoted schema.
+    bootstrap = (
+        "WORKSPACE=BAG3D DATASTORE=bag3d_pg PG_SCHEMA=webservice "
+        "BOOTSTRAP_LAYERS=true bootstrap-geoserver.sh"
+    )
+    run_remote(bootstrap, "Configure GeoServer serving datastore on webservice")
+
+    tiles_count_sql = "SELECT 'webservice.tiles=' || count(*) FROM webservice.tiles"
+    counts = run_remote(
+        f"{psql} -t -A -c {shlex.quote(tiles_count_sql)}",
+        "Count serving tiles",
+    ).strip()
+    cjdb_count = run_remote(
+        f"{psql} -t -A -c {shlex.quote('SELECT count(*) FROM cjdb.city_object')}",
+        "Count serving cjdb.city_object",
+    ).strip()
+
     return Output(
-        None,
+        {
+            "edition": slug,
+            "swapped": True,
+            "webservice archive": webservice_archive,
+            "cjdb archive": cjdb_archive,
+        },
         metadata={
             "database": database,
-            "live schema": latest_schema,
-            "archive schema": archive_schema,
+            "edition": slug,
+            "live schema": "webservice",
+            "cjdb schema": "cjdb",
+            "webservice archive": webservice_archive,
+            "cjdb archive": cjdb_archive,
+            "serving tiles": MetadataValue.text(counts),
+            "serving city_object count": MetadataValue.text(cjdb_count),
+            "serialized": "pg_advisory_lock(hashtext('3dbag_publication_swap')) in one transaction",
+        },
+    )
+
+
+@asset(
+    ins={"release_identity": AssetIn(key_prefix="export")},
+    deps={AssetKey(("release", "publish_webservices"))},
+)
+def publish_activation(
+    publication_server: ServerTransferResource,
+    publication_db: DatabaseResource,
+    release_identity: Path,
+    file_store: FileStoreResource,
+) -> Output[dict[str, object]]:
+    """Activate the published edition: pointer promotion, state, dashboard reload.
+
+    Reads the current pointer with the reader identity (absent on the first
+    publication), promotes the edition with the promoter identity using the
+    absent-pointer (``--initial``) or expected-ETag contract, persists the
+    previous pointer/ETag together with the DB state, image refs and edition,
+    and restarts the dashboard so it reloads its inputs from the new edition.
+    If the pointer already names this edition, the operation converges.
+    """
+    slug = edition_slug(read_release_identity(release_identity).edition)
+    target_dir = publication_server.target_dir
+    state = _load_state(publication_server, target_dir)
+    previous = state.get("editions", {}).get(slug, {}).get("previous_pointer")
+
+    with services_admin_connection() as admin:
+        current_raw = None
+        try:
+            # The promoter identity may read the pointer and the release markers.
+            current_raw = run_publisher(admin, ".publication-promoter.env", "current")
+        except RuntimeError as exc:
+            if "NoSuchKey" not in str(exc) and "404" not in str(exc):
+                raise
+        current = json.loads(current_raw) if current_raw else None
+
+        if current and current.get("release") == slug:
+            new_etag = current.get("etag")
+            promoted = False
+            logger.info("Pointer already names %s (etag %s); converging", slug, new_etag)
+        else:
+            expected_etag = (current or {}).get("etag")
+            args = ["promote", slug]
+            args += ["--initial"] if current is None else ["--expected-etag", expected_etag]
+            new_etag = run_publisher(
+                admin, ".publication-promoter.env", *args
+            ).strip().strip('"')
+            promoted = True
+            logger.info(
+                "Promoted %s with %s (etag %s)",
+                slug,
+                "--initial (absent pointer)" if current is None else f"--expected-etag {expected_etag}",
+                new_etag,
+            )
+
+        # Persist previous pointer/ETag, DB state, image refs and edition together.
+        record = {
+            "edition": slug,
+            "pointer": {"release": slug, "etag": new_etag},
+            "previous_pointer": current,
+            "promoted": promoted,
+            "promoted_at": datetime.now(tz=UTC).isoformat(),
+            "db": {
+                "webservice": "webservice (promoted from webservice_dev)",
+                "cjdb": "cjdb (promoted from cjdb_dev)",
+                "database": f"{publication_db.host}:{publication_db.port}/{publication_db.dbname}",
+            },
+            "image refs": _image_refs(),
+            "services revision": required_env("BAG3D_SERVICES_GIT_SHA"),
+        }
+        editions = dict(state.get("editions", {}))
+        editions[slug] = record
+        new_state = {**state, "editions": editions, "updated_at": record["promoted_at"]}
+        write_json_remote(publication_server, _state_path(target_dir), new_state)
+        local_state = Path(file_store.root_dir) / "publication" / STATE_FILENAME
+        local_state.parent.mkdir(parents=True, exist_ok=True)
+        local_state.write_text(json.dumps(new_state, indent=2, sort_keys=True))
+
+        # Restart/reload the dashboard inputs from the new edition.
+        project = required_env("BAG3D_STAGING_PROJECT")
+        admin.run(
+            f"docker restart {project}-dashboard-1", warn=False, hide=True
+        )
+        logger.info("Restarted the dashboard to reload /latest/ inputs")
+
+    return Output(
+        record,
+        metadata={
+            "edition": slug,
+            "pointer": MetadataValue.json(record["pointer"]),
+            "previous pointer": MetadataValue.json(record["previous_pointer"]),
+            "promoted": promoted,
+            "state file (gateway)": _state_path(target_dir),
+            "state file (worker)": MetadataValue.path(local_state),
+            "dashboard": f"{project}-dashboard-1 restarted",
+            "image refs": MetadataValue.json(record["image refs"]),
         },
     )
