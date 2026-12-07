@@ -127,7 +127,7 @@ def _compose_prefix() -> str:
     compose_dir = required_env("BAG3D_STAGING_COMPOSE_DIR")
     project = required_env("BAG3D_STAGING_PROJECT")
     files = required_env("BAG3D_STAGING_COMPOSE_FILES").split(",")
-    parts = [f"cd {shlex.quote(compose_dir)}", "docker", "compose", "-p", project]
+    parts = [f"cd {shlex.quote(compose_dir)}", "sudo", "-n", "docker", "compose", "-p", project]
     for name in files:
         parts += ["-f", name.strip()]
     return " ".join(shlex.quote(p) if " " in p else p for p in parts)
