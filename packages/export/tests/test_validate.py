@@ -430,11 +430,11 @@ class TestIfcValidateAttributes:
 
     def test_extra_attribute(self, specs):
         observed = self._valid_property_sets(specs)
-        observed["3DBAG_attributes"]["fid"] = "IFCINTEGER"
+        observed["3DBAG_attributes"]["some_extra_attribute"] = "IFCLABEL"
         results = list(ifc_validate_attributes(specs, observed))
         assert any(
             r.outcome == AttributeValidationOutcome.BUILDING_EXTRA_ATTRIBUTES
-            and "fid" in r.attribute_name
+            and "some_extra_attribute" in r.attribute_name
             for r in results
         )
 
