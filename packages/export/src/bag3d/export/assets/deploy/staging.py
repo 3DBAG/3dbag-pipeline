@@ -124,12 +124,21 @@ def services_admin_connection() -> Connection:
 
 
 def _compose_prefix() -> str:
+    # --project-directory keeps the root-only staging project dir out of the
+    # unprivileged cd; compose still loads its .env from the project directory.
     compose_dir = required_env("BAG3D_STAGING_COMPOSE_DIR")
     project = required_env("BAG3D_STAGING_PROJECT")
     files = required_env("BAG3D_STAGING_COMPOSE_FILES").split(",")
-    parts = [f"cd {shlex.quote(compose_dir)}", "sudo", "-n", "docker", "compose", "-p", project]
+    parts = [
+        "sudo", "-n", "docker", "compose",
+        "--project-directory", compose_dir,
+        "-p", project,
+    ]
     for name in files:
-        parts += ["-f", name.strip()]
+        name = name.strip()
+        if not name.startswith("/"):
+            name = f"{compose_dir.rstrip('/')}/{name}"
+        parts += ["-f", name]
     return " ".join(shlex.quote(p) if " " in p else p for p in parts)
 
 
