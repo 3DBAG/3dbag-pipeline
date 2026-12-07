@@ -65,7 +65,7 @@ def tile_index(
     vrt_path.write_text(
         "<OGRVRTDataSource>\n"
         '  <OGRVRTLayer name="tile_index">\n'
-        f"    <SrcDataSource>{export_index.name}</SrcDataSource>\n"
+        f"    <SrcDataSource>{export_index}</SrcDataSource>\n"
         f"    <SrcLayer>{export_index.stem}</SrcLayer>\n"
         '    <GeometryField encoding="WKT" field="wkt" reportSrcColumn="false"/>\n'
         "    <LayerSRS>EPSG:28992</LayerSRS>\n"
