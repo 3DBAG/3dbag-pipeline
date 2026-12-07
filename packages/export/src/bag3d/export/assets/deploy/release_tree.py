@@ -157,7 +157,7 @@ def dashboard_inputs(metadata: Path) -> Output[dict[str, Path]]:
         outputs,
         metadata={
             name: {
-                "artifact path": MetadataValue.path(path),
+                "artifact path": str(path),
                 "sha256": sha256_file(path),
                 "size": path.stat().st_size,
             }
