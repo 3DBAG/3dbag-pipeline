@@ -551,7 +551,7 @@ def webservice_publication(
         f"LAYER_MAP='{layer_map}' BOOTSTRAP_LAYERS=true bootstrap-geoserver.sh"
     )
     with services_admin_connection() as admin:
-        result = admin.run(bootstrap, warn=False, hide=True)
+        result = admin.run(bootstrap, warn=True, hide=True)
     if not result.ok:
         raise RuntimeError(
             f"GeoServer candidate bootstrap failed (exit {result.exited}): "
