@@ -237,7 +237,7 @@ def transfer_to_server(
             )
 
             operation = "verify the required release files on the gateway"
-            required = " ".join(
+            required = " && ".join(
                 f"test -f {shlex.quote(str(deploy_dir / name))}"
                 for name in (
                     "metadata.json",
