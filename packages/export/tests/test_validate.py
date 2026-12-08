@@ -39,7 +39,7 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
     version = ReleaseVersionResource(version="local-run")
     tiles_dir = TilesDirResource(name="custom-tiles")
     export_dir = file_store.stage_subdir("export", version.version)
-    tile = export_dir / tiles_dir.name / "10/434/10-434-716"
+    tile = export_dir / tiles_dir.name / "10/434/716/10-434-716"
     tile.parent.mkdir(parents=True)
 
     export_index = export_dir / "export_index.csv"
@@ -95,7 +95,7 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
     assert output.value == export_dir / "validate_compressed_files.csv"
     with output.value.open(newline="") as stream:
         row = next(csv.DictReader(stream))
-    prefix = "https://data.3dbag.nl/20261125/custom-tiles/10/434/10-434-716"
+    prefix = "https://data.3dbag.nl/20261125/custom-tiles/10/434/716/10-434-716"
     assert row["cj_download"] == f"{prefix}.city.json.gz"
     assert row["gpkg_download"] == f"{prefix}.gpkg.gz"
     assert row["obj_download"] == f"{prefix}-obj.zip"
