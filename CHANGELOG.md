@@ -4,51 +4,6 @@ For the changes in the 3DBAG data set, see the [3DBAG release notes](https://doc
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [2026.12.08]
-
-Pipeline update with integration-data fixes, new reconstruction inputs and attributes, and updated tooling.
-
-### Added
-- **[#469](https://github.com/3DBAG/3dbag-pipeline/pull/469)** - Add the underpasses package and 3D underpass processing.
-- **[#508](https://github.com/3DBAG/3dbag-pipeline/pull/508)** - Integrate IFC export into the pipeline.
-- **[#521](https://github.com/3DBAG/3dbag-pipeline/pull/521)** - Add terrain file-store and integration-data support.
-- **[#547](https://github.com/3DBAG/3dbag-pipeline/pull/547)** - Add the `b3_woningtypering` attribute.
-- **[#548](https://github.com/3DBAG/3dbag-pipeline/pull/548)** - Add underpass-related reconstruction attributes, including `b3_overbouw_is_doorgang`.
-- Add streetlidar data management and integration-data support.
-
-### Changed
-- **[#520](https://github.com/3DBAG/3dbag-pipeline/pull/520)** - Stream roofer output through val3dity and add the building quality indicator.
-- **[#525](https://github.com/3DBAG/3dbag-pipeline/pull/525)** - Update to the split 3dbag-specs packages.
-- **[#534](https://github.com/3DBAG/3dbag-pipeline/pull/534)** - Tune roofer reconstruction parameters.
-- **[#535](https://github.com/3DBAG/3dbag-pipeline/pull/535)** - Update 3dbag-surfaces and building-surface processing.
-- **[#554](https://github.com/3DBAG/3dbag-pipeline/pull/554)** - Split AHN3, AHN4, and AHN5 into separate partitioning systems.
-- **[#559](https://github.com/3DBAG/3dbag-pipeline/pull/559)** - Update AHN6 attributes, rename elevation attributes from `h` to `z`, and add `h_gebouw`.
-- **[#560](https://github.com/3DBAG/3dbag-pipeline/pull/560)** - Update cityjson-rs to v0.12.1.
-- **[#569](https://github.com/3DBAG/3dbag-pipeline/pull/569)** - Update the roofer image and rebuild the pipeline tools image.
-
-### Fixed
-- **[#498](https://github.com/3DBAG/3dbag-pipeline/pull/498)** - Fix BAG processing.
-- **[#529](https://github.com/3DBAG/3dbag-pipeline/pull/529)** - Fix Tyler tile file naming and improve export logging.
-- **[#541](https://github.com/3DBAG/3dbag-pipeline/pull/541)** - Fix integration-data resource configuration conflicts at launch.
-- **[#551](https://github.com/3DBAG/3dbag-pipeline/pull/551)** - Preserve whole, unclipped BGT and TOP10NL features that are fully contained in the AOI.
-- **[#552](https://github.com/3DBAG/3dbag-pipeline/pull/552)** - Handle empty BGT integration-data extracts.
-- **[#555](https://github.com/3DBAG/3dbag-pipeline/pull/555)** - Fix BGT integration-data cropping and source-field preservation.
-- Fix IFC export for buildings without a BuildingPart.
-
-### Other Updates
-- Improve CI checks, integration merge-queue validation, and image-publication workflows.
-- Update 3dbag-specs, tool versions, and integration test fixtures.
-
-### Docker images
-
-The docker images for this release:
-- `3dgi/3dbag-pipeline-dagster:2026.12.08`
-- `3dgi/3dbag-pipeline-core:2026.12.08`
-- `3dgi/3dbag-pipeline-export:2026.12.08`
-- `3dgi/3dbag-pipeline-floors-estimation:2026.12.08`
-- `3dgi/3dbag-pipeline-party-walls:2026.12.08`
-- `3dgi/3dbag-pipeline-terrain:2026.12.08`
-- `3dgi/3dbag-pipeline-underpasses:2026.12.08`
 
 ## [2025.11.18]
 
