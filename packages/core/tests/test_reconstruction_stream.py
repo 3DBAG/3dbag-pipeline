@@ -41,7 +41,7 @@ def building():
     [
         (0, "PREFERRED_AND_LATEST", [], True),
         (0, "_HIGHEST_YET_INSUFFICIENT_COVERAGE", [], False),
-        (0, "_LATEST_BUT_OUTDATED", [], False),
+        (0, "_LATEST", [], False),
         (0.01, "PREFERRED_AND_LATEST", [], False),
         (0, "PREFERRED_AND_LATEST", [302], False),
         (None, "PREFERRED_AND_LATEST", [], False),
