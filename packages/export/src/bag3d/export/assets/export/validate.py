@@ -492,36 +492,7 @@ def obj(
 ) -> OBJFileResults:
     results = OBJFileResults()
     inputzipfile = dirpath / f"{file_id}-obj.zip"
-    inputfiles = [
-        dirpath / f"{file_id}-LoD12-3D.obj",
-        dirpath / f"{file_id}-LoD12-3D.obj.mtl",
-        dirpath / f"{file_id}-LoD13-3D.obj",
-        dirpath / f"{file_id}-LoD13-3D.obj.mtl",
-        dirpath / f"{file_id}-LoD22-3D.obj",
-        dirpath / f"{file_id}-LoD22-3D.obj.mtl",
-    ]
-    for inputfile in inputfiles:
-        inputfile.unlink(missing_ok=True)
-
-    # test zip
-    try:
-        cmd = shlex.join(["unzip", "-t", str(inputzipfile)])
-        result = system.run(cmd, cwd=str(dirpath))
-        entries_ok = result.stdout.count("OK")
-        results.zip_ok = result.success and entries_ok == 6
-        if not results.zip_ok:
-            logger.error(
-                "OBJ archive %s has %d of 6 expected entries passing unzip -t (%s). "
-                "Check the three OBJ files and their materials.",
-                inputzipfile,
-                entries_ok,
-                _command_diagnostic(result),
-            )
-    except Exception as exc:  # noqa: BLE001
-        logger.error("Could not run unzip -t for OBJ archive %s. %s", inputzipfile, exc)
-        for inputfile in inputfiles:
-            inputfile.unlink(missing_ok=True)
-        return results
+    results.zip_ok = False
 
     # download link and sha256
     try:
@@ -543,92 +514,126 @@ def obj(
             inputzipfile,
             exc,
         )
-        for inputfile in inputfiles:
-            inputfile.unlink(missing_ok=True)
         return results
 
-    # unzip
-    try:
-        cmd = shlex.join(["unzip", "-o", str(inputzipfile)])
-        _require_success(system.run(cmd, cwd=str(dirpath)), "unzip", inputzipfile)
-    except Exception as exc:  # noqa: BLE001
-        logger.error(
-            "Could not extract OBJ archive %s into %s. %s", inputzipfile, dirpath, exc
+    with TemporaryDirectory(prefix=f".validate-{file_id}-", dir=dirpath) as temporary:
+        workdir = Path(temporary)
+        try:
+            with zipfile.ZipFile(inputzipfile) as archive:
+                members = set(archive.namelist())
+                obj_names = {}
+                for lod in ("12", "13", "22"):
+                    for name in (
+                        f"{file_id}-lod{lod}.obj",
+                        f"{file_id}-LoD{lod}-3D.obj",
+                    ):
+                        if name in members:
+                            obj_names[lod] = name
+                            break
+
+                missing_lods = sorted({"12", "13", "22"} - obj_names.keys())
+                if missing_lods:
+                    logger.error(
+                        "OBJ archive %s is missing OBJ files for LoDs %s.",
+                        inputzipfile,
+                        ", ".join(missing_lods),
+                    )
+                    return results
+
+                bad_member = archive.testzip()
+                if bad_member is not None:
+                    logger.error(
+                        "Corrupt OBJ archive %s at member %s.", inputzipfile, bad_member
+                    )
+                    return results
+
+                for name in obj_names.values():
+                    archive.extract(name, workdir)
+                    for material in (f"{name}.mtl", f"{Path(name).stem}.mtl"):
+                        if material in members:
+                            archive.extract(material, workdir)
+        except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
+            logger.error("Could not read OBJ archive %s. %s", inputzipfile, exc)
+            return results
+
+        results.zip_ok = True
+        _validate_obj_geometry(
+            validation_runner, workdir, inputzipfile, obj_names, results
         )
-        for inputfile in inputfiles:
-            inputfile.unlink(missing_ok=True)
-        return results
+    return results
 
+
+def _validate_obj_geometry(
+    validation_runner: CommandRunner,
+    dirpath: Path,
+    inputzipfile: Path,
+    obj_names: dict[str, str],
+    results: OBJFileResults,
+) -> None:
     # val3dity
     reportfile = dirpath / "report.json"
     logfile = dirpath / "val3dity.log"
     nr_building_all = []
     nr_buildingpart_all = []
     nr_invalid_building_all = []
-    for inputfile in inputfiles:
-        if inputfile.suffix == ".obj":
-            try:
-                building_ids = set()
-                buildingpart_ids_temp_until_obj_fix = []
-                buildingpart_ids = set()
-                with inputfile.open("r", encoding="utf-8") as obj_file:
-                    for line in obj_file:
-                        bid_match = re.search(r"(?<=o )NL\.IMBAG\.Pand\.\d{16}", line)
-                        # For now, the OBJ object IDs do not contain the building part suffix, which
-                        # should be fixed. Once they contain the suffix, the same set-setup needs to be
-                        # used like with building_ids.
-                        bpid_match = re.search(
-                            r"(?<=o )NL\.IMBAG\.Pand\.\d{16}-\d+", line
-                        )
-                        if bid_match:
-                            building_ids.add(bid_match.group(0))
-                            buildingpart_ids_temp_until_obj_fix.append(
-                                bid_match.group(0)
-                            )  # this can be removed after the OBJ fix
-                        elif bpid_match:
-                            buildingpart_ids.add(bpid_match.group(0))
-                nr_building_all.append(len(building_ids))
-                nr_buildingpart_all.append(len(buildingpart_ids_temp_until_obj_fix))
-            except Exception as exc:  # noqa: BLE001
-                logger.error(
-                    "Could not read building and building part IDs from %s in archive %s. %s",
-                    inputfile,
-                    inputzipfile,
-                    exc,
-                )
-                inputfile.unlink(missing_ok=True)
-                return results
-            try:
-                result, report = _read_val3dity_report(
-                    validation_runner, inputfile, reportfile
-                )
-                results.file_ok = (
-                    results.file_ok is not False
-                    and result.success
-                    and report["validity"]
-                )
-                current_lod = re.search(r"(?<=LoD)\d{2}", inputfile.name).group(0)  # type: ignore[union-attr]
-                # Each OBJ object is one report feature, including repeated building IDs.
-                invalid_parts = [f for f in report["features"] if not f["validity"]]
-                invalid_buildings = {f["id"].partition("-")[0] for f in invalid_parts}
-                codes = {error["code"] for f in invalid_parts for error in f["errors"]}
-                nr_invalid_building_all.append(len(invalid_buildings))
-                setattr(
-                    results,
-                    f"nr_invalid_buildingpart_lod{current_lod}",
-                    len(invalid_parts),
-                )
-                setattr(results, f"errors_lod{current_lod}", sorted(codes))
-                reportfile.unlink()
-                logfile.unlink(missing_ok=True)
-            except Exception as exc:
-                reportfile.unlink(missing_ok=True)
-                logfile.unlink(missing_ok=True)
-                inputfile.unlink(missing_ok=True)
-                raise RuntimeError(
-                    f"Could not validate OBJ geometry in {inputfile} from {inputzipfile} "
-                    f"with val3dity. {exc}"
-                ) from exc
+    for current_lod, name in obj_names.items():
+        inputfile = dirpath / name
+        try:
+            building_ids = set()
+            buildingpart_ids_temp_until_obj_fix = []
+            buildingpart_ids = set()
+            with inputfile.open("r", encoding="utf-8") as obj_file:
+                for line in obj_file:
+                    bid_match = re.search(r"(?<=o )NL\.IMBAG\.Pand\.\d{16}", line)
+                    # For now, the OBJ object IDs do not contain the building part suffix, which
+                    # should be fixed. Once they contain the suffix, the same set-setup needs to be
+                    # used like with building_ids.
+                    bpid_match = re.search(r"(?<=o )NL\.IMBAG\.Pand\.\d{16}-\d+", line)
+                    if bid_match:
+                        building_ids.add(bid_match.group(0))
+                        buildingpart_ids_temp_until_obj_fix.append(
+                            bid_match.group(0)
+                        )  # this can be removed after the OBJ fix
+                    elif bpid_match:
+                        buildingpart_ids.add(bpid_match.group(0))
+            nr_building_all.append(len(building_ids))
+            nr_buildingpart_all.append(len(buildingpart_ids_temp_until_obj_fix))
+        except Exception as exc:  # noqa: BLE001
+            logger.error(
+                "Could not read building and building part IDs from %s in archive %s. %s",
+                inputfile,
+                inputzipfile,
+                exc,
+            )
+            results.file_ok = False
+            return
+        try:
+            result, report = _read_val3dity_report(
+                validation_runner, inputfile, reportfile
+            )
+            results.file_ok = (
+                results.file_ok is not False and result.success and report["validity"]
+            )
+            # Each OBJ object is one report feature, including repeated building IDs.
+            invalid_parts = [f for f in report["features"] if not f["validity"]]
+            invalid_buildings = {f["id"].partition("-")[0] for f in invalid_parts}
+            codes = {error["code"] for f in invalid_parts for error in f["errors"]}
+            nr_invalid_building_all.append(len(invalid_buildings))
+            setattr(
+                results,
+                f"nr_invalid_buildingpart_lod{current_lod}",
+                len(invalid_parts),
+            )
+            setattr(results, f"errors_lod{current_lod}", sorted(codes))
+            reportfile.unlink()
+            logfile.unlink(missing_ok=True)
+        except Exception as exc:
+            reportfile.unlink(missing_ok=True)
+            logfile.unlink(missing_ok=True)
+            raise RuntimeError(
+                f"Could not validate OBJ geometry in {inputfile} from {inputzipfile} "
+                f"with val3dity. {exc}"
+            ) from exc
     if nr_building_all and nr_buildingpart_all and nr_invalid_building_all:
         results.nr_building = min(nr_building_all)
         results.nr_buildingpart = min(nr_buildingpart_all)
@@ -639,10 +644,6 @@ def obj(
             "OBJ archive %s produced no geometry counts. Check the LoD files and val3dity reports.",
             inputzipfile,
         )
-
-    for inputfile in inputfiles:
-        inputfile.unlink()
-    return results
 
 
 def gpkg(
