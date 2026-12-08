@@ -32,8 +32,12 @@ from bag3d.common.resources.files import TilesDirResource
 graph = defs.resolve_asset_graph()
 quadtree_key = AssetKey(('export', 'merged_quadtree'))
 assert graph.get(AssetKey(('export', 'geopackage'))).parent_keys == {quadtree_key}
-assert graph.get(AssetKey(('export', 'export_index'))).parent_keys == {quadtree_key}
-tilesets = {AssetKey(('export', 'reconstruction_output_3dtiles_' + lod)) for lod in ('lod12', 'lod13', 'lod22')}
+lods = ('lod12', 'lod13', 'lod22')
+tilesets = {AssetKey(('export', f'reconstruction_output_3dtiles_{lod}')) for lod in lods}
+obj_outputs = {AssetKey(('export', f'reconstruction_output_obj_{lod}')) for lod in lods}
+cityjson_key = AssetKey(('export', 'reconstruction_output_cityjson'))
+index_parents = graph.get(AssetKey(('export', 'export_index'))).parent_keys
+assert ({quadtree_key, cityjson_key} | obj_outputs | tilesets) <= index_parents
 assert tilesets <= graph.get(AssetKey(('export', 'compressed_tiles_validation'))).parent_keys
 defs.get_job_def('export')
 
