@@ -50,8 +50,11 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
     tile.with_suffix(".gpkg.gz").write_bytes(gzip.compress(b"test geopackage"))
     with zipfile.ZipFile(tile.with_name("10-434-716-obj.zip"), "w") as archive:
         for lod in ("12", "13", "22"):
-            archive.writestr(f"{tile.name}-LoD{lod}-3D.obj", "")
-            archive.writestr(f"{tile.name}-LoD{lod}-3D.obj.mtl", "")
+            archive.writestr(
+                f"{tile.name}-lod{lod}.obj", "o NL.IMBAG.Pand.0000000000000001\n"
+            )
+    raw_obj = tile.with_name(f"{tile.name}-lod12.obj")
+    raw_obj.write_text("raw export\n", encoding="utf-8")
     with zipfile.ZipFile(tile.with_name("10-434-716-ifc.zip"), "w") as archive:
         for lod in ("0", "1.2", "1.3", "2.2"):
             archive.writestr(f"{tile.name}-{lod}.ifc", "")
@@ -96,6 +99,13 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
     assert row["gpkg_download"] == f"{prefix}.gpkg.gz"
     assert row["obj_download"] == f"{prefix}-obj.zip"
     assert row["ifc_download"] == f"{prefix}-ifc.zip"
+    assert row["obj_zip_ok"] == "True"
+    assert row["obj_file_ok"] == "True"
+    assert row["obj_nr_building"] == "1"
+    for lod in ("12", "13", "22"):
+        assert row[f"obj_nr_invalid_buildingpart_lod{lod}"] == "0"
+    assert list(tile.parent.glob("*.obj*")) == [raw_obj]
+    assert raw_obj.read_text(encoding="utf-8") == "raw export\n"
 
 
 class TestAttributeValidationOutcome:
