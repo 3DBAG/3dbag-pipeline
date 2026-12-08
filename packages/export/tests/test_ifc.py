@@ -186,7 +186,7 @@ class _SyncPool:
 
 
 def test_reconstruction_output_ifc(tmp_path):
-    """reconstruction_output_ifc converts all CityJSON tiles to IFC files."""
+    """reconstruction_output_ifc converts the verified CityJSON leaves."""
     file_store = FileStoreResource(root_dir=str(tmp_path))
     version = ReleaseVersionResource(version=VERSION)
     tiles_resource = TilesDirResource(name="custom-tiles")
@@ -196,12 +196,19 @@ def test_reconstruction_output_ifc(tmp_path):
     base.parent.mkdir(parents=True, exist_ok=True)
     (base.with_suffix(".city.json")).write_text(json.dumps(_minimal_cityjson()))
     base.with_name("716.city.json").write_text(json.dumps(_minimal_cityjson()))
+    stale = base.with_name("10-434-717.city.json")
+    stale.write_text(json.dumps(_minimal_cityjson()))
+    quadtree = export_dir / "quadtree.tsv"
+    quadtree.write_text(
+        "id\tnr_items\tleaf\twkt\n10/434/716\t1\ttrue\t\n", encoding="utf-8"
+    )
 
     with patch("bag3d.export.assets.export.ifc.ProcessPoolExecutor", _SyncPool):
         reconstruction_output_ifc(
-            IFCConfig(concurrency=1), file_store, version, tiles_resource
+            IFCConfig(concurrency=1), quadtree, file_store, version, tiles_resource
         )
 
     for lod in ("0", "1.2", "1.3", "2.2"):
         assert (base.with_name(f"{base.name}-{lod}.ifc")).exists()
     assert not list(base.parent.glob("716-*.ifc"))
+    assert not list(base.parent.glob("10-434-717-*.ifc"))

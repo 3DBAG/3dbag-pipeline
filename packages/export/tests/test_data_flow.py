@@ -35,10 +35,6 @@ from bag3d.export.assets.export.tile import (
     generate_tyler_config,
     merged_quadtree,
     reconstruction_output_cityjson,
-    reconstruction_output_gpkg,
-    reconstruction_output_obj_lod12,
-    reconstruction_output_obj_lod13,
-    reconstruction_output_obj_lod22,
 )
 
 VERSION = "test_version"
@@ -398,53 +394,41 @@ def test_distribution_exports_use_cityjson_quadtree(tmp_path):
             for i, arg in enumerate(arguments)
             if arg == "--lod-building-part"
         ] == ["1.2", "1.3", "2.2"]
-        gpkg_flags = {
-            "--gpkg-split-lod",
-            "--gpkg-include-semantics",
-            "--gpkg-include-hierarchy",
-        }
-        if "--format=cityjson" in arguments:
-            assert "--debug-dump-grid" in arguments
-            assert gpkg_flags.isdisjoint(arguments)
-            assert not stale_level.exists()
-            for fixture in fixture_dir.glob("quadtree_level-*.tsv"):
-                copyfile(fixture, debug_dir / fixture.name)
-            with (debug_dir / "quadtree_level-4.tsv").open("a", encoding="utf-8") as f:
-                f.write(
-                    f"{empty_leaf}\t4\t0\tPOLYGON((120748.32449951171 484199.4384907532, "
-                    "121492.32449951171 484199.4384907532, 121492.32449951171 484943.4384907532, "
-                    "120748.32449951171 484943.4384907532, 120748.32449951171 484199.4384907532))\n"
-                )
-            suffix = ".city.json"
-        else:
-            assert "--format=gpkg" in arguments
-            assert "--debug-dump-grid" not in arguments
-            assert gpkg_flags <= set(arguments)
-            suffix = ".gpkg"
+        assert "--format=cityjson" in arguments
+        assert "--debug-dump-grid" in arguments
+        assert not stale_level.exists()
+        for fixture in fixture_dir.glob("quadtree_level-*.tsv"):
+            copyfile(fixture, debug_dir / fixture.name)
+        with (debug_dir / "quadtree_level-4.tsv").open("a", encoding="utf-8") as f:
+            f.write(
+                f"{empty_leaf}\t4\t0\tPOLYGON((120748.32449951171 484199.4384907532, "
+                "121492.32449951171 484199.4384907532, 121492.32449951171 484943.4384907532, "
+                "120748.32449951171 484943.4384907532, 120748.32449951171 484199.4384907532))\n"
+            )
         for tile_id in [*leaf_ids, internal_node, empty_leaf]:
-            path = tile_basename(tiles_dir, tile_id).with_suffix(suffix)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.touch()
+            base = tile_basename(tiles_dir, tile_id)
+            base.parent.mkdir(parents=True, exist_ok=True)
+            base.with_suffix(".city.json").touch()
+            base.with_suffix(".gpkg").touch()
         return CommandResult(0, "")
 
     runner.run.side_effect = run
     tyler = SimpleNamespace(runner=runner)
 
-    for exporter in (reconstruction_output_gpkg, reconstruction_output_cityjson):
-        output = cast(
-            Output[Path],
-            exporter(
-                TylerConfig(concurrency=1, verbose=True),
-                metadata_path,
-                tyler,
-                file_store,
-                version,
-                Specs3DBAGResource(),
-                tiles_resource,
-            ),
-        )
-        assert output.value == export_dir
-        assert output.metadata["artifact path"] == MetadataValue.path(export_dir)
+    output = cast(
+        Output[Path],
+        reconstruction_output_cityjson(
+            TylerConfig(concurrency=1, verbose=True),
+            metadata_path,
+            tyler,
+            file_store,
+            version,
+            Specs3DBAGResource(),
+            tiles_resource,
+        ),
+    )
+    assert output.value == export_dir
+    assert output.metadata["artifact path"] == MetadataValue.path(export_dir)
 
     @asset(key_prefix="export", name="reconstruction_output_cityjson")
     def tyler_result() -> Path:
@@ -502,39 +486,18 @@ def test_distribution_exports_use_cityjson_quadtree(tmp_path):
     assert national.metadata["nr_failed"].value == 0
 
 
-def test_reconstruction_output_obj_lods(tmp_path):
+def test_tyler_3dtiles_selects_lod_and_attributes(tmp_path):
     """Export arguments select the correct LoD and 3D Tiles attributes."""
     from bag3d.export.assets.export.tile import LevelOfDetail
-
-    file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
-    metadata_path = tmp_path / "metadata.json"
-    metadata_path.write_text(
-        json.dumps({"identificationInfo": {"citation": {"edition": VERSION}}})
-    )
 
     specs = Specs3DBAGResource()
     export_dir = tmp_path / "stages" / "export" / VERSION
 
-    # Test generate_tyler_config for each LoD
     for loc, expected_lod in [
         (LevelOfDetail.lod12, "1.2"),
         (LevelOfDetail.lod13, "1.3"),
         (LevelOfDetail.lod22, "2.2"),
     ]:
-        params, out_dir = generate_tyler_config(
-            specs=specs,
-            data_format=TylerOutputFormat.OBJ,
-            locations=(loc,),
-            export_dir=export_dir,
-        )
-        assert out_dir == export_dir
-        assert f"--format={TylerOutputFormat.OBJ}" in params
-        assert f"--output={export_dir}" in params
-        assert "--tiles-dir=tiles" in params
-        assert "--object-type=BuildingPart" in params
-        assert f"--lod-building-part={expected_lod}" in params
-        assert not any(p.startswith("--attribute-") for p in params)
         tiles_params, tileset_dir = generate_tyler_config(
             specs=specs,
             data_format=TylerOutputFormat.OGC3DTILES,
@@ -547,6 +510,7 @@ def test_reconstruction_output_obj_lods(tmp_path):
         assert "--format=3dtiles" in tiles_params
         assert "--3dtiles-metadata-class=building" in tiles_params
         assert "--include-parent-attributes" in tiles_params
+        assert f"--lod-building-part={expected_lod}" in tiles_params
         assert not any(p.startswith("--attribute-") for p in tiles_params)
         assert {
             "--object-attributes=b3_h_gebouw:float",
@@ -565,47 +529,6 @@ def test_reconstruction_output_obj_lods(tmp_path):
             if p.startswith("--object-attributes=")
         } == set(specs.tileset(loc.value).properties)
 
-    for data_format in (TylerOutputFormat.CITYJSON, TylerOutputFormat.GPKG):
-        params, _ = generate_tyler_config(
-            specs=specs, data_format=data_format, locations=(), export_dir=export_dir
-        )
-        assert "--tiles-dir=tiles" in params
-        assert not any(p.startswith("--attribute-") for p in params)
-
-    # Test asset functions
-    ran_commands = []
-    runner = MagicMock()
-
-    def run(command, **kwargs):
-        ran_commands.append(command)
-        return CommandResult(0, "")
-
-    runner.run.side_effect = run
-    tyler = SimpleNamespace(runner=runner)
-
-    for asset_func, expected_lod in [
-        (reconstruction_output_obj_lod12, "1.2"),
-        (reconstruction_output_obj_lod13, "1.3"),
-        (reconstruction_output_obj_lod22, "2.2"),
-    ]:
-        out = cast(
-            Output[Path],
-            asset_func(
-                TylerConfig(concurrency=1),
-                metadata_path,
-                tyler,
-                file_store,
-                version,
-                specs,
-                TilesDirResource(name="custom-tiles"),
-            ),
-        )
-        assert out.value == export_dir
-        assert out.metadata["LoDs"].value == expected_lod
-        arguments = shlex.split(ran_commands[-1])
-        assert f"--lod-building-part={expected_lod}" in arguments
-        assert "--tiles-dir=custom-tiles" in arguments
-
 
 def test_tyler_failure_reports_export_and_command_error(tmp_path):
     file_store = FileStoreResource(root_dir=str(tmp_path))
@@ -619,9 +542,9 @@ def test_tyler_failure_reports_export_and_command_error(tmp_path):
     tyler = SimpleNamespace(runner=runner)
 
     with pytest.raises(
-        RuntimeError, match=r"Tyler obj .*LoD 1.2.*exit 2.*missing input tiles"
+        RuntimeError, match=r"Tyler cityjson .*exit 2.*missing input tiles"
     ) as error:
-        reconstruction_output_obj_lod12(
+        reconstruction_output_cityjson(
             TylerConfig(),
             metadata_path,
             tyler,

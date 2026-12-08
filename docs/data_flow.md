@@ -72,7 +72,12 @@ for NULL estimates. This requires Roofer's updated NULL-height fallback support.
 
 ### Export
 
-Four tyler assets read from `stages/floors_estimation/` and write tiled output to `stages/export/{version}/`. Post-processing assets (compression, GeoPackage aggregation, validation) operate within the export directory.
+Tyler reads from `stages/floors_estimation/` and writes the multi-LoD CityJSON
+tiles and three 3D Tiles tilesets to `stages/export/{version}/`. The CityJSON
+quadtree defines the distribution leaves. The OBJ, GeoPackage, and IFC assets
+convert those leaves in parallel. The export index records their availability
+before compression, and the national GeoPackage merges the per-tile
+GeoPackages from the same leaves.
 
 `feature_evaluation` is a side branch that enumerates features from the `reconstruction_index` (backed by `cityjson-index`) instead of walking `stages/reconstruction/` directly. It produces a CSV summary of reconstruction quality. Stage outputs are unchanged in shape and location.
 

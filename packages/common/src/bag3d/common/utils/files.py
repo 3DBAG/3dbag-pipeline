@@ -67,6 +67,18 @@ def unzip(file: Path, dest: Path, remove: bool = True) -> None:
         file.unlink()
 
 
+def read_nonempty_quadtree_leaves(path: Path) -> Iterator[tuple[str, str]]:
+    """Yield the authoritative tile ID and cell polygon for each distribution leaf."""
+    with path.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter="\t")
+        missing = {"id", "nr_items", "leaf", "wkt"}.difference(reader.fieldnames or ())
+        if missing:
+            raise ValueError(f"Quadtree {path} is missing columns {sorted(missing)}.")
+        for row in reader:
+            if row["leaf"] == "true" and int(row["nr_items"]) > 0:
+                yield row["id"], row["wkt"]
+
+
 def check_export_results(
     path_quadtree_tsv: Path,
     export_dir: Path,
@@ -79,26 +91,31 @@ def check_export_results(
     Returns:
          Generator of ExportResult
     """
-    with path_quadtree_tsv.open("r") as fo:
-        csvreader = csv.DictReader(fo, delimiter="\t")
-        for row in csvreader:
-            if row["leaf"] == "true" and int(row["nr_items"]) > 0:
-                leaf_id = row["id"]
-                basename = export_tile_path(
-                    export_dir, leaf_id, "", tiles_dir_name=tiles_dir_name
-                )
-                cityjson_path = basename.with_suffix(".city.json")
-                gpkg_path = basename.with_suffix(".gpkg")
-                ifc_path = basename.with_name(f"{basename.name}-ifc.zip")
-                obj_paths = tile_sidecars(basename, ".obj")
-                if obj_paths or any(
-                    path.is_file() for path in (cityjson_path, gpkg_path, ifc_path)
-                ):
-                    yield ExportResult(
-                        tile_id=leaf_id,
-                        cityjson_path=cityjson_path,
-                        gpkg_path=gpkg_path,
-                        ifc_path=ifc_path,
-                        obj_paths=obj_paths,
-                        wkt=row["wkt"],
-                    )
+    for leaf_id, wkt in read_nonempty_quadtree_leaves(path_quadtree_tsv):
+        basename = export_tile_path(
+            export_dir, leaf_id, "", tiles_dir_name=tiles_dir_name
+        )
+        cityjson_path = basename.with_suffix(".city.json")
+        gpkg_path = basename.with_suffix(".gpkg")
+        ifc_path = basename.with_name(f"{basename.name}-ifc.zip")
+        obj_paths = [
+            path
+            for lod in ("lod12", "lod13", "lod22")
+            if (path := basename.with_name(f"{basename.name}-{lod}.obj")).is_file()
+        ]
+        ifc_paths = [
+            basename.with_name(f"{basename.name}-{lod}.ifc")
+            for lod in ("0", "1.2", "1.3", "2.2")
+        ]
+        if obj_paths or any(
+            path.is_file() for path in (cityjson_path, gpkg_path, ifc_path)
+        ):
+            yield ExportResult(
+                tile_id=leaf_id,
+                cityjson_path=cityjson_path,
+                gpkg_path=gpkg_path,
+                ifc_path=ifc_path,
+                obj_paths=obj_paths,
+                wkt=wkt,
+                ifc_paths=ifc_paths,
+            )

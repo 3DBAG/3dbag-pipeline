@@ -1,4 +1,25 @@
 ARG TOOLS_IMAGE=scratch
+FROM rust:1.97.1-bookworm AS rust-toolchain
+
+FROM ${TOOLS_IMAGE} AS cjconvert-build
+ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
+# Source revision of the Tyler image pinned in 3dbag-manifest.json.
+ARG CJCONVERT_TYLER_REV=282966047c4d3e816474aad9e58c5f8ee3d0fea7
+
+COPY --from=rust-toolchain /usr/local/cargo /usr/local/cargo
+COPY --from=rust-toolchain /usr/local/rustup /usr/local/rustup
+ENV CARGO_HOME=/usr/local/cargo RUSTUP_HOME=/usr/local/rustup
+ENV PATH=/usr/local/cargo/bin:$PATH
+ENV PKG_CONFIG_PATH=$BAG3D_PIPELINE_LOCATION/tools/lib/pkgconfig
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends build-essential cmake pkg-config
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    cargo install --locked --git https://github.com/3DGI/tyler.git \
+    --rev "$CJCONVERT_TYLER_REV" cityjson-convert --bin cjconvert --root /opt/cjconvert
+
 FROM ${TOOLS_IMAGE} AS develop
 ARG VERSION=develop
 ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
@@ -14,6 +35,10 @@ WORKDIR $BAG3D_PIPELINE_LOCATION
 
 ENV UV_PROJECT_ENVIRONMENT=$VIRTUAL_ENV
 ENV BAG3D_MANIFEST_PATH=$BAG3D_PIPELINE_LOCATION/3dbag-manifest.json
+ENV EXE_PATH_CJCONVERT=$BAG3D_PIPELINE_LOCATION/tools/bin/cjconvert
+
+COPY --from=cjconvert-build /opt/cjconvert/bin/cjconvert $EXE_PATH_CJCONVERT
+RUN "$EXE_PATH_CJCONVERT" --version
 
 COPY ./3dbag-manifest.json $BAG3D_PIPELINE_LOCATION/
 

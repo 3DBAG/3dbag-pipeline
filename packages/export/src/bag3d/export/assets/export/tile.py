@@ -44,10 +44,7 @@ class LevelOfDetail(StrEnum):
 
 class TylerOutputFormat(StrEnum):
     OGC3DTILES = "ogc3dtiles"
-    GPKG = "gpkg"
     CITYJSON = "cityjson"
-    OBJ = "obj"
-    TSV = "tsv"
 
 
 def generate_tyler_config(
@@ -112,24 +109,6 @@ def generate_tyler_config(
                 "array": "string",
             }.get(base_type, base_type)
             cli_params.append(f"--object-attributes={name}:{tyler_type}")
-    elif data_format == TylerOutputFormat.GPKG:
-        output_dir = export_dir
-        cli_params.extend(
-            [
-                f"--output={output_dir}",
-                "--gpkg-split-lod",
-                "--gpkg-include-semantics",
-                "--gpkg-include-hierarchy",
-                "--lod-building",
-                "0",
-                "--lod-building-part",
-                "1.2",
-                "--lod-building-part",
-                "1.3",
-                "--lod-building-part",
-                "2.2",
-            ]
-        )
     elif data_format == TylerOutputFormat.CITYJSON:
         output_dir = export_dir
         cli_params.extend(
@@ -146,30 +125,9 @@ def generate_tyler_config(
                 "2.2",
             ]
         )
-    elif data_format == TylerOutputFormat.OBJ:
-        if len(locations) != 1:
-            raise ValueError(
-                "Tyler obj export requires exactly one level of detail. "
-                f"Received {locations!r}. Configure a separate export per LoD."
-            )
-        location = locations[0]
-        if not isinstance(location, LevelOfDetail):
-            raise ValueError(
-                "Tyler obj export requires a LevelOfDetail value. "
-                f"Received {location!r}."
-            )
-        output_dir = export_dir
-        cli_params.extend(
-            [
-                f"--output={output_dir}",
-                "--object-type=BuildingPart",
-                f"--lod-building-part={location.lod}",
-                f"--output-suffix=lod{location.lod.replace('.', '')}",
-            ]
-        )
     else:
         raise ValueError(
-            f"data_format must be one of 'cityjson', 'gpkg', 'obj', 'ogc3dtiles', got {data_format}"
+            f"data_format must be 'cityjson' or 'ogc3dtiles', got {data_format}"
         )
     output_dir.mkdir(parents=True, exist_ok=True)
     return cli_params, output_dir
@@ -351,36 +309,6 @@ def _write_quadtree_tsv(debug_dir: Path) -> Path:
 
 
 @asset(
-    deps={AssetKey(("floors_estimation", "save_cjfiles"))},
-    code_version=tool_versions.get_version("tyler"),
-    pool="tyler",
-)
-def reconstruction_output_gpkg(
-    config: TylerConfig,
-    metadata: Path,
-    tyler: TylerResource,
-    file_store: FileStoreResource,
-    version: ReleaseVersionResource,
-    specs: Specs3DBAGResource,
-    tiles_dir: TilesDirResource,
-) -> Output[Path]:
-    """Tiles for distribution in GPKG format.
-    Generated with tyler."""
-    return reconstruction_output_tiles_func(
-        data_format=TylerOutputFormat.GPKG,
-        file_store=file_store,
-        version=version,
-        specs=specs,
-        tyler=tyler,
-        tiles_dir=tiles_dir,
-        version_3dbag=read_export_edition(metadata),
-        rayon_num_threads=config.concurrency,
-        locations=(),
-        verbose=config.verbose,
-    )
-
-
-@asset(
     ins={
         "reconstruction_output_cityjson": AssetIn(
             key=AssetKey(("export", "reconstruction_output_cityjson"))
@@ -392,96 +320,6 @@ def merged_quadtree(reconstruction_output_cityjson: Path) -> Output[Path]:
     quadtree_path = _write_quadtree_tsv(reconstruction_output_cityjson / "debug")
     return Output(
         quadtree_path, metadata={"artifact path": MetadataValue.path(quadtree_path)}
-    )
-
-
-@asset(
-    deps={AssetKey(("floors_estimation", "save_cjfiles"))},
-    code_version=tool_versions.get_version("tyler"),
-    pool="tyler",
-)
-def reconstruction_output_obj_lod12(
-    config: TylerConfig,
-    metadata: Path,
-    tyler: TylerResource,
-    file_store: FileStoreResource,
-    version: ReleaseVersionResource,
-    specs: Specs3DBAGResource,
-    tiles_dir: TilesDirResource,
-) -> Output[Path]:
-    """Tiles for distribution, in OBJ format, LoD1.2 BuildingPart.
-    Generated with tyler."""
-    return reconstruction_output_tiles_func(
-        data_format=TylerOutputFormat.OBJ,
-        file_store=file_store,
-        version=version,
-        specs=specs,
-        tyler=tyler,
-        tiles_dir=tiles_dir,
-        version_3dbag=read_export_edition(metadata),
-        rayon_num_threads=config.concurrency,
-        locations=(LevelOfDetail.lod12,),
-        verbose=config.verbose,
-    )
-
-
-@asset(
-    deps={AssetKey(("floors_estimation", "save_cjfiles"))},
-    code_version=tool_versions.get_version("tyler"),
-    pool="tyler",
-)
-def reconstruction_output_obj_lod13(
-    config: TylerConfig,
-    metadata: Path,
-    tyler: TylerResource,
-    file_store: FileStoreResource,
-    version: ReleaseVersionResource,
-    specs: Specs3DBAGResource,
-    tiles_dir: TilesDirResource,
-) -> Output[Path]:
-    """Tiles for distribution, in OBJ format, LoD1.3 BuildingPart.
-    Generated with tyler."""
-    return reconstruction_output_tiles_func(
-        data_format=TylerOutputFormat.OBJ,
-        file_store=file_store,
-        version=version,
-        specs=specs,
-        tyler=tyler,
-        tiles_dir=tiles_dir,
-        version_3dbag=read_export_edition(metadata),
-        rayon_num_threads=config.concurrency,
-        locations=(LevelOfDetail.lod13,),
-        verbose=config.verbose,
-    )
-
-
-@asset(
-    deps={AssetKey(("floors_estimation", "save_cjfiles"))},
-    code_version=tool_versions.get_version("tyler"),
-    pool="tyler",
-)
-def reconstruction_output_obj_lod22(
-    config: TylerConfig,
-    metadata: Path,
-    tyler: TylerResource,
-    file_store: FileStoreResource,
-    version: ReleaseVersionResource,
-    specs: Specs3DBAGResource,
-    tiles_dir: TilesDirResource,
-) -> Output[Path]:
-    """Tiles for distribution, in OBJ format, LoD2.2 BuildingPart.
-    Generated with tyler."""
-    return reconstruction_output_tiles_func(
-        data_format=TylerOutputFormat.OBJ,
-        file_store=file_store,
-        version=version,
-        specs=specs,
-        tyler=tyler,
-        tiles_dir=tiles_dir,
-        version_3dbag=read_export_edition(metadata),
-        rayon_num_threads=config.concurrency,
-        locations=(LevelOfDetail.lod22,),
-        verbose=config.verbose,
     )
 
 
