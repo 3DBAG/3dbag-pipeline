@@ -12,6 +12,7 @@ from bag3d.specs.projections.geopackage import (
     GeoPackageProjection,
     load_geopackage_projection,
 )
+from bag3d.specs.projections.ifc import IfcProjection, load_ifc_projection
 from bag3d.specs.projections.ogc3dtiles import (
     Ogc3DTilesProjection,
     Tileset,
@@ -50,6 +51,10 @@ class Specs3DBAGResource(ConfigurableResource):
     @cached_property
     def ogc3dtiles(self) -> Ogc3DTilesProjection:
         return load_ogc3dtiles_projection()
+
+    @cached_property
+    def ifc(self) -> IfcProjection:
+        return load_ifc_projection()
 
     def cityjson_attributes(
         self, object_type: str, *, surface: bool = False

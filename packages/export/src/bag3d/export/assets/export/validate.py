@@ -43,6 +43,7 @@ from bag3d.export.assets.export.attributes import (
     AttributeValidationResults,
     cityobject_validate_attributes,
     gpkg_validate_attributes,
+    ifc_validate_attributes,
     lod_error_codes,
 )
 from bag3d.export.assets.export.inspect_geopackage import inspect_geopackage
@@ -192,12 +193,17 @@ class IFCFileResults:
         zip_ok (bool): Whether the archive is valid and contains the expected
             number of IFC files (one per LoD).
         nr_ifc_files (int): Number of IFC files in the archive.
+        attributes_with_errors (AttributeValidationResults): Attribute names with
+            the error codes that they have.
         download (str): The URL of the file download.
         sha256 (str): The SHA256 of the zipfile.
     """
 
     zip_ok: bool | None = None
     nr_ifc_files: int | None = None
+    attributes_with_errors: AttributeValidationResults = field(
+        default_factory=AttributeValidationResults
+    )
     download: str | None = None
     sha256: str | None = None
 
@@ -676,12 +682,36 @@ def gpkg(
     return results
 
 
+def _read_ifc_property_sets(path: Path) -> dict[str, dict[str, str]]:
+    """Aggregate the property sets and value types of the IFC building entities."""
+    import ifcopenshell  # pyright: ignore[reportMissingImports]
+
+    model = ifcopenshell.open(path)
+    property_sets: dict[str, dict[str, str]] = {}
+    for building in model.by_type("IfcBuilding"):
+        for rel in building.IsDefinedBy:
+            if not rel.is_a("IfcRelDefinesByProperties"):
+                continue
+            definition = rel.RelatingPropertyDefinition
+            if not definition.is_a("IfcPropertySet"):
+                continue
+            properties = property_sets.setdefault(definition.Name, {})
+            for prop in definition.HasProperties:
+                if not prop.is_a("IfcPropertySingleValue"):
+                    continue
+                value = prop.NominalValue
+                if value is not None and prop.Name not in properties:
+                    properties[prop.Name] = value.is_a().upper()
+    return property_sets
+
+
 def ifc(
     system: CommandRunner,
     dirpath: Path,
     file_id: str,
     url_root: str,
     version: str,
+    specs: Specs3DBAGResource,
     *,
     tiles_dir_name: str = DEFAULT_TILES_DIR_NAME,
 ) -> IFCFileResults:
@@ -693,6 +723,7 @@ def ifc(
         file_id: File name without extension
         url_root: 3DBAG download page url root
         version: 3DBAG version
+        specs: 3DBAG specifications resource
 
     Returns: The aggregated validation results. See ``IFCFileResults`` for details.
     """
@@ -738,13 +769,31 @@ def ifc(
         )
         return results
 
-    # number of IFC files in the archive
+    # number of IFC files and property set validation
     try:
-        with zipfile.ZipFile(inputzipfile) as zf:
+        with (
+            zipfile.ZipFile(inputzipfile) as zf,
+            TemporaryDirectory(prefix=f".validate-ifc-{file_id}-", dir=dirpath) as temp,
+        ):
             results.nr_ifc_files = len(zf.namelist())
+            zf.extractall(temp)
+            property_sets: dict[str, dict[str, str]] = {}
+            for member in zf.namelist():
+                if not member.lower().endswith(".ifc"):
+                    continue
+                for name, properties in _read_ifc_property_sets(
+                    Path(temp) / member
+                ).items():
+                    aggregated = property_sets.setdefault(name, {})
+                    for prop_name, value_type in properties.items():
+                        aggregated.setdefault(prop_name, value_type)
+            for outcome in ifc_validate_attributes(specs, property_sets):
+                results.attributes_with_errors.add_error(outcome)
     except Exception as exc:  # noqa: BLE001
         logger.error(
-            "Could not list the files in IFC archive %s. %s", inputzipfile, exc
+            "Could not list or validate the files in IFC archive %s. %s",
+            inputzipfile,
+            exc,
         )
 
     return results
@@ -831,6 +880,7 @@ def _check_formats(inputs) -> TileResults:
         file_id,
         url_root=url_root,
         version=version,
+        specs=specs,
         tiles_dir_name=tiles_dir_name,
     )
     return TileResults(tile_id, cj_results, obj_results, gpkg_results, ifc_results)
@@ -988,7 +1038,14 @@ def compressed_tiles_validation(
                     ("CityJSON", (result.cityjson.zip_ok, result.cityjson.file_ok)),
                     ("OBJ", (result.obj.zip_ok, result.obj.file_ok)),
                     ("GeoPackage", (result.gpkg.zip_ok, result.gpkg.file_ok)),
-                    ("IFC", (result.ifc.zip_ok, result.ifc.nr_ifc_files == 4)),
+                    (
+                        "IFC",
+                        (
+                            result.ifc.zip_ok,
+                            result.ifc.nr_ifc_files == 4,
+                            result.ifc.attributes_with_errors.all_ok(),
+                        ),
+                    ),
                 ):
                     if not all(checks):
                         failed_formats[data_format] += 1
