@@ -8,6 +8,7 @@ import csv
 import json
 import shlex
 from pathlib import Path
+from shutil import copyfile
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
@@ -18,6 +19,7 @@ from bag3d.common.resources.executables import CommandResult
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.common.resources.version import ReleaseVersionResource
+from bag3d.common.utils.files import tile_basename
 from dagster import MetadataValue, Output, asset, materialize
 
 from bag3d.export.assets.export import metadata as metadata_module
@@ -32,6 +34,7 @@ from bag3d.export.assets.export.tile import (
     TylerOutputFormat,
     generate_tyler_config,
     merged_quadtree,
+    reconstruction_output_cityjson,
     reconstruction_output_gpkg,
     reconstruction_output_obj_lod12,
     reconstruction_output_obj_lod13,
@@ -357,11 +360,22 @@ def test_compressed_tiles(tmp_path):
     assert neighboring_obj_file.exists()
 
 
-def test_reconstruction_output_gpkg_exports_quadtree(tmp_path):
-    """The mocked Tyler runner produces both the export directory and quadtree asset."""
+def test_distribution_exports_use_cityjson_quadtree(tmp_path):
+    """CityJSON provides the tile cells for the index and national GeoPackage."""
     file_store = FileStoreResource(root_dir=str(tmp_path))
     version = ReleaseVersionResource(version=VERSION)
     tiles_resource = TilesDirResource(name="custom-tiles")
+    export_dir = file_store.stage_subdir("export", VERSION)
+    tiles_dir = export_dir / tiles_resource.name
+    debug_dir = export_dir / "debug"
+    debug_dir.mkdir()
+    stale_level = debug_dir / "quadtree_level-5.tsv"
+    stale_level.touch()
+    (debug_dir / "quadtree.tsv").write_text("old merge", encoding="utf-8")
+    fixture_dir = Path(__file__).resolve().parents[3] / "repro" / "issue-573"
+    leaf_ids = ["3/8/4", "4/16/8"]
+    empty_leaf = "4/18/8"
+    internal_node = "3/16/8"
     metadata_path = tmp_path / "metadata.json"
     metadata_path.write_text(
         json.dumps({"identificationInfo": {"citation": {"edition": VERSION}}})
@@ -371,56 +385,121 @@ def test_reconstruction_output_gpkg_exports_quadtree(tmp_path):
 
     def run(command, *, exe_name, cwd, logger):
         assert exe_name == "tyler"
-        assert "--debug-dump-grid" in command
         arguments = shlex.split(command)
         assert "RUST_LOG=debug" in arguments
         assert "--tiles-dir=custom-tiles" in arguments
-        assert f"--output={cwd}" in arguments
+        assert Path(cwd) == export_dir
+        assert f"--output={export_dir}" in arguments
         assert "--verbose" not in arguments
         assert not any(arg.startswith("--attribute-") for arg in arguments)
-        debug_dir = Path(cwd) / "debug"
-        debug_dir.mkdir()
-        (debug_dir / "quadtree_level-3.tsv").write_text(
-            "node_id\tnode_level\tnr_items\twkt\n3/434/716\t3\t10\tPOLYGON((0 0,1 0,1 1,0 1,0 0))\n"
-        )
-        _make_tile_files(Path(cwd) / tiles_resource.name / "3/434/3-434-716")
+        assert arguments[arguments.index("--lod-building") + 1] == "0"
+        assert [
+            arguments[i + 1]
+            for i, arg in enumerate(arguments)
+            if arg == "--lod-building-part"
+        ] == ["1.2", "1.3", "2.2"]
+        gpkg_flags = {
+            "--gpkg-split-lod",
+            "--gpkg-include-semantics",
+            "--gpkg-include-hierarchy",
+        }
+        if "--format=cityjson" in arguments:
+            assert "--debug-dump-grid" in arguments
+            assert gpkg_flags.isdisjoint(arguments)
+            assert not stale_level.exists()
+            for fixture in fixture_dir.glob("quadtree_level-*.tsv"):
+                copyfile(fixture, debug_dir / fixture.name)
+            with (debug_dir / "quadtree_level-4.tsv").open("a", encoding="utf-8") as f:
+                f.write(
+                    f"{empty_leaf}\t4\t0\tPOLYGON((120748.32449951171 484199.4384907532, "
+                    "121492.32449951171 484199.4384907532, 121492.32449951171 484943.4384907532, "
+                    "120748.32449951171 484943.4384907532, 120748.32449951171 484199.4384907532))\n"
+                )
+            suffix = ".city.json"
+        else:
+            assert "--format=gpkg" in arguments
+            assert "--debug-dump-grid" not in arguments
+            assert gpkg_flags <= set(arguments)
+            suffix = ".gpkg"
+        for tile_id in [*leaf_ids, internal_node, empty_leaf]:
+            path = tile_basename(tiles_dir, tile_id).with_suffix(suffix)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
         return CommandResult(0, "")
 
     runner.run.side_effect = run
     tyler = SimpleNamespace(runner=runner)
 
-    gpkg_output = cast(
-        Output[Path],
-        reconstruction_output_gpkg(
-            TylerConfig(concurrency=1, verbose=True),
-            metadata_path,
-            tyler,
-            file_store,
-            version,
-            Specs3DBAGResource(),
-            tiles_resource,
-        ),
-    )
-    assert gpkg_output.value == tmp_path / "stages" / "export" / VERSION
-    assert gpkg_output.metadata["artifact path"] == MetadataValue.path(
-        gpkg_output.value
-    )
+    for exporter in (reconstruction_output_gpkg, reconstruction_output_cityjson):
+        output = cast(
+            Output[Path],
+            exporter(
+                TylerConfig(concurrency=1, verbose=True),
+                metadata_path,
+                tyler,
+                file_store,
+                version,
+                Specs3DBAGResource(),
+                tiles_resource,
+            ),
+        )
+        assert output.value == export_dir
+        assert output.metadata["artifact path"] == MetadataValue.path(export_dir)
 
-    @asset(key_prefix="export", name="reconstruction_output_gpkg")
+    @asset(key_prefix="export", name="reconstruction_output_cityjson")
     def tyler_result() -> Path:
-        return gpkg_output.value
+        return export_dir
 
     result = materialize([tyler_result, merged_quadtree])
     quadtree_path = result.output_for_node("merged_quadtree")
-    assert quadtree_path == gpkg_output.value / "debug" / "quadtree.tsv"
-    assert quadtree_path.is_file()
+    assert quadtree_path == debug_dir / "quadtree.tsv"
+    with quadtree_path.open(encoding="utf-8", newline="") as f:
+        flags = {row["id"]: row["leaf"] for row in csv.DictReader(f, delimiter="\t")}
+    assert flags == {
+        **dict.fromkeys([*leaf_ids, empty_leaf], "true"),
+        internal_node: "false",
+    }
     event = result.asset_materializations_for_node("merged_quadtree")[0]
     assert event.metadata["artifact path"] == MetadataValue.path(quadtree_path)
     index = cast(
         Output[Path], export_index(file_store, version, quadtree_path, tiles_resource)
     )
-    assert index.value == gpkg_output.value / "export_index.csv"
-    assert index.metadata["indexed tiles"].value == 1
+    assert index.value == export_dir / "export_index.csv"
+    with index.value.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert [row["tile_id"] for row in rows] == leaf_ids
+    assert all(row["has_cityjson"] == row["has_gpkg"] == "True" for row in rows)
+
+    merge_runner = MagicMock()
+
+    def run_gdal(command, *, exe_name, logger):
+        args = shlex.split(command)
+        if exe_name == "ogr2ogr" or exe_name == "sozip":
+            Path(args[-2]).touch()
+        return CommandResult(0, "")
+
+    merge_runner.run.side_effect = run_gdal
+    national = cast(
+        Output[Path],
+        geopackage(
+            file_store,
+            SimpleNamespace(runner=merge_runner),
+            version,
+            quadtree_path,
+            tiles_resource,
+        ),
+    )
+    merge_inputs = [
+        shlex.split(call.args[0])[-1]
+        for call in merge_runner.run.call_args_list
+        if call.kwargs["exe_name"] == "ogr2ogr"
+    ]
+    assert merge_inputs == [
+        str(tile_basename(tiles_dir, tile_id).with_suffix(".gpkg"))
+        for tile_id in leaf_ids
+    ]
+    assert national.metadata["expected tiles"].value == len(leaf_ids)
+    assert national.metadata["nr_failed"].value == 0
 
 
 def test_reconstruction_output_obj_lods(tmp_path):

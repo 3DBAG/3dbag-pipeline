@@ -1,8 +1,10 @@
 import csv
 import shlex
+from collections import defaultdict
 from enum import StrEnum
 from os import getenv
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from bag3d.common.resources import tool_versions
 from bag3d.common.resources.executables import TylerResource
@@ -23,6 +25,7 @@ from dagster import (
     get_dagster_logger,
 )
 from pydantic import Field
+from shapely import STRtree, from_wkt
 
 from bag3d.export.assets.export.metadata import read_export_edition
 
@@ -114,7 +117,6 @@ def generate_tyler_config(
         cli_params.extend(
             [
                 f"--output={output_dir}",
-                "--debug-dump-grid",
                 "--gpkg-split-lod",
                 "--gpkg-include-semantics",
                 "--gpkg-include-hierarchy",
@@ -133,6 +135,7 @@ def generate_tyler_config(
         cli_params.extend(
             [
                 f"--output={output_dir}",
+                "--debug-dump-grid",
                 "--lod-building",
                 "0",
                 "--lod-building-part",
@@ -209,6 +212,10 @@ def reconstruction_output_tiles_func(
     )
     logger.info("Starting %s with %d threads", operation, rayon_num_threads)
     try:
+        if data_format == TylerOutputFormat.CITYJSON:
+            # Tyler only overwrites the levels it writes. Drop old levels before a rerun.
+            for path in (output_dir / "debug").glob("quadtree_level-*.tsv"):
+                path.unlink(missing_ok=True)
         result = tyler.runner.run(
             " ".join(cmd), exe_name="tyler", cwd=str(output_dir), logger=logger
         )
@@ -272,24 +279,18 @@ def reconstruction_output_cityjson(
 
 
 def _write_quadtree_tsv(debug_dir: Path) -> Path:
-    """Normalize Tyler level-specific quadtree TSVs to the pipeline schema."""
-    quadtree_path = debug_dir.joinpath("quadtree.tsv")
-    if quadtree_path.is_file():
-        logger.info("Using existing Tyler quadtree at %s", quadtree_path)
-        return quadtree_path
-
+    """Merge Tyler's quadtree cell polygons and identify the leaves."""
     level_paths = sorted(debug_dir.glob("quadtree_level-*.tsv"))
     if not level_paths:
         raise FileNotFoundError(
-            f"No quadtree.tsv or quadtree_level-*.tsv files in {debug_dir}. "
-            "Check the reconstruction_output_gpkg logs for Tyler's --debug-dump-grid output."
+            f"No quadtree_level-*.tsv files in {debug_dir}. "
+            "Check the reconstruction_output_cityjson logs for Tyler's --debug-dump-grid output."
         )
 
-    rows = []
-    node_ids = set()
+    rows_by_level: dict[int, list[dict[str, str]]] = defaultdict(list)
     required_fields = {"node_id", "node_level", "nr_items", "wkt"}
     for level_path in level_paths:
-        with level_path.open("r", newline="") as fo:
+        with level_path.open(encoding="utf-8", newline="") as fo:
             reader = csv.DictReader(fo, delimiter="\t")
             missing = required_fields.difference(reader.fieldnames or ())
             if missing:
@@ -299,37 +300,50 @@ def _write_quadtree_tsv(debug_dir: Path) -> Path:
                 )
             for row in reader:
                 try:
-                    node_id = row["node_id"]
-                    level, x, y = (int(part) for part in node_id.split("/"))
+                    level, _, _ = (int(part) for part in row["node_id"].split("/"))
                 except (AttributeError, ValueError) as exc:
                     raise ValueError(
                         f"Invalid node_id {row['node_id']!r} in {level_path} "
                         f"at line {reader.line_num}. Expected level/x/y as integers."
                     ) from exc
-                rows.append((row, level, x, y))
-                node_ids.add(node_id)
+                rows_by_level[level].append(row)
 
-    with quadtree_path.open("w", newline="") as fo:
-        writer = csv.writer(fo, delimiter="\t")
-        writer.writerow(["id", "level", "nr_items", "leaf", "wkt"])
-        for row, level, x, y in rows:
-            child_ids = {
-                f"{level + 1}/{2 * x + dx}/{2 * y + dy}"
-                for dx in (0, 1)
-                for dy in (0, 1)
-            }
-            writer.writerow(
-                [
-                    row["node_id"],
-                    row["node_level"],
-                    row["nr_items"],
-                    str(not child_ids.intersection(node_ids)).lower(),
-                    row["wkt"],
-                ]
+    cells_by_level = {
+        level: from_wkt([row["wkt"] for row in rows])
+        for level, rows in rows_by_level.items()
+    }
+    internal_ids: set[str] = set()
+    for level, parent_cells in cells_by_level.items():
+        if level + 1 in cells_by_level:
+            # Tyler child cells can share edges with their parent.
+            child_index = STRtree(cells_by_level[level + 1])
+            parent_indices, _ = child_index.query(parent_cells, predicate="covers")
+            internal_ids.update(
+                rows_by_level[level][index]["node_id"] for index in parent_indices
             )
+
+    quadtree_path = debug_dir / "quadtree.tsv"
+    with TemporaryDirectory(dir=debug_dir) as directory:
+        pending_path = Path(directory) / quadtree_path.name
+        with pending_path.open("w", encoding="utf-8", newline="") as fo:
+            writer = csv.writer(fo, delimiter="\t")
+            writer.writerow(["id", "level", "nr_items", "leaf", "wkt"])
+            for rows in rows_by_level.values():
+                for row in rows:
+                    node_id = row["node_id"]
+                    writer.writerow(
+                        [
+                            node_id,
+                            row["node_level"],
+                            row["nr_items"],
+                            str(node_id not in internal_ids).lower(),
+                            row["wkt"],
+                        ]
+                    )
+        pending_path.replace(quadtree_path)
     logger.info(
         "Merged %d quadtree nodes from %d TSV files into %s",
-        len(rows),
+        sum(len(rows) for rows in rows_by_level.values()),
         len(level_paths),
         quadtree_path,
     )
@@ -368,14 +382,14 @@ def reconstruction_output_gpkg(
 
 @asset(
     ins={
-        "reconstruction_output_gpkg": AssetIn(
-            key=AssetKey(("export", "reconstruction_output_gpkg"))
+        "reconstruction_output_cityjson": AssetIn(
+            key=AssetKey(("export", "reconstruction_output_cityjson"))
         )
     },
 )
-def merged_quadtree(reconstruction_output_gpkg: Path) -> Output[Path]:
-    """Merge Tyler quadtree level files into the pipeline quadtree TSV."""
-    quadtree_path = _write_quadtree_tsv(reconstruction_output_gpkg.joinpath("debug"))
+def merged_quadtree(reconstruction_output_cityjson: Path) -> Output[Path]:
+    """Merge Tyler's CityJSON quadtree level files into the distribution layout."""
+    quadtree_path = _write_quadtree_tsv(reconstruction_output_cityjson / "debug")
     return Output(
         quadtree_path, metadata={"artifact path": MetadataValue.path(quadtree_path)}
     )
