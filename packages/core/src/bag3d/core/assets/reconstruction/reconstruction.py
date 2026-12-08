@@ -301,6 +301,7 @@ def create_roofer_config(
     h_roof_ridge = "b3_z_nok"
     roof_n_ridgelines = "b3_n_nok"
     has_underpass = "b3_bevat_overbouw"
+    on_footprint_edge = "b3_op_bag_lijnstuk"
     """
     tile_id = context.partition_key
     query_laz_tiles = SQL("""
