@@ -9,8 +9,9 @@ uv run --project packages/export --locked python repro/issue-566/reproduce.py
 The reproduction reads the original issue attachment beside this directory. It compares
 the production compressor's 22-byte empty ZIP against the copy from staging tile
 `3/0/12`. It also builds a three-member OBJ archive using the fixture's current Tyler
-filenames, runs the production validator with a stand-in for val3dity, and verifies that
-a partial archive is flagged. The fixed validator preserves a pre-existing raw tile
+filenames and runs the production validator with a stand-in for val3dity.
+It then replaces two entries with legacy names and verifies that the archive
+fails validation. The fixed validator preserves a pre-existing raw tile
 file and leaves no extracted files behind.
 
 To reproduce the original validation failure with the same input, put the original export

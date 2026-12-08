@@ -33,10 +33,7 @@ def specs():
     return Specs3DBAGResource()
 
 
-@pytest.mark.parametrize("legacy_obj_names", [False, True])
-def test_compressed_tiles_validation_uses_configured_directory(
-    tmp_path, monkeypatch, legacy_obj_names
-):
+def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeypatch):
     file_store = FileStoreResource(root_dir=str(tmp_path))
     version = ReleaseVersionResource(version="local-run")
     tiles_dir = TilesDirResource(name="custom-tiles")
@@ -53,12 +50,9 @@ def test_compressed_tiles_validation_uses_configured_directory(
     tile.with_suffix(".gpkg.gz").write_bytes(gzip.compress(b"test geopackage"))
     with zipfile.ZipFile(tile.with_name("10-434-716-obj.zip"), "w") as archive:
         for lod in ("12", "13", "22"):
-            if legacy_obj_names:
-                name = f"{tile.name}-LoD{lod}-3D.obj"
-                archive.writestr(f"{name}.mtl", "")
-            else:
-                name = f"{tile.name}-lod{lod}.obj"
-            archive.writestr(name, "o NL.IMBAG.Pand.0000000000000001\n")
+            archive.writestr(
+                f"{tile.name}-lod{lod}.obj", "o NL.IMBAG.Pand.0000000000000001\n"
+            )
     raw_obj = tile.with_name(f"{tile.name}-lod12.obj")
     raw_obj.write_text("raw export\n", encoding="utf-8")
     with zipfile.ZipFile(tile.with_name("10-434-716-ifc.zip"), "w") as archive:

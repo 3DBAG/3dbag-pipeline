@@ -72,15 +72,19 @@ def reproduce_validation(root: Path, fixtures: ZipFile, baseline: bool) -> None:
 
         with ZipFile(target, "w") as archive:
             archive.writestr(f"{TILE}-lod22.obj", "")
-        result = validate.obj(
-            runner, runner, validation_root, TILE, "https://example.invalid", "mre"
-        )
+            archive.writestr(f"{TILE}-LoD12-3D.obj", "")
+            archive.writestr(f"{TILE}-LoD13-3D.obj", "")
+        with patch.object(validate, "_read_val3dity_report", fake_val3dity):
+            result = validate.obj(
+                runner, runner, validation_root, TILE, "https://example.invalid", "mre"
+            )
         assert result.zip_ok is False and result.file_ok is None
         assert result.sha256 and result.download
+        assert checked_names == expected
         assert sorted(p.name for p in validation_root.iterdir()) == sorted(
             (raw_obj.name, target.name)
         )
-        print("An incomplete archive is flagged and leaves existing files intact.")
+        print("Legacy names cannot satisfy the required OBJ filenames.")
 
 
 def main() -> None:

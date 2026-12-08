@@ -516,27 +516,23 @@ def obj(
         )
         return results
 
+    obj_names = {
+        "12": f"{file_id}-lod12.obj",
+        "13": f"{file_id}-lod13.obj",
+        "22": f"{file_id}-lod22.obj",
+    }
     with TemporaryDirectory(prefix=f".validate-{file_id}-", dir=dirpath) as temporary:
         workdir = Path(temporary)
         try:
             with zipfile.ZipFile(inputzipfile) as archive:
-                members = set(archive.namelist())
-                obj_names = {}
-                for lod in ("12", "13", "22"):
-                    for name in (
-                        f"{file_id}-lod{lod}.obj",
-                        f"{file_id}-LoD{lod}-3D.obj",
-                    ):
-                        if name in members:
-                            obj_names[lod] = name
-                            break
-
-                missing_lods = sorted({"12", "13", "22"} - obj_names.keys())
-                if missing_lods:
+                missing_names = sorted(
+                    set(obj_names.values()) - set(archive.namelist())
+                )
+                if missing_names:
                     logger.error(
-                        "OBJ archive %s is missing OBJ files for LoDs %s.",
+                        "OBJ archive %s is missing required files: %s.",
                         inputzipfile,
-                        ", ".join(missing_lods),
+                        ", ".join(missing_names),
                     )
                     return results
 
@@ -549,9 +545,6 @@ def obj(
 
                 for name in obj_names.values():
                     archive.extract(name, workdir)
-                    for material in (f"{name}.mtl", f"{Path(name).stem}.mtl"):
-                        if material in members:
-                            archive.extract(material, workdir)
         except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
             logger.error("Could not read OBJ archive %s. %s", inputzipfile, exc)
             return results
