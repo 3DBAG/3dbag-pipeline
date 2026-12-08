@@ -1,4 +1,4 @@
-"""Reproduce swapped leaf flags and a missing export index row."""
+"""Verify leaf flags and export index rows against Tyler's staging cells."""
 
 import csv
 import shutil
@@ -29,7 +29,7 @@ def main() -> None:
                 row["id"]: row["leaf"] for row in csv.DictReader(stream, delimiter="\t")
             }
         print("Observed leaf flags:", flags)
-        assert flags == {"3/8/4": "false", "3/16/8": "true", "4/16/8": "true"}
+        assert flags == {"3/8/4": "true", "3/16/8": "false", "4/16/8": "true"}
 
         for tile_id in ("3/8/4", "4/16/8"):
             path = tile_basename(output / tiles.name, tile_id).with_suffix(".gpkg")
@@ -41,7 +41,7 @@ def main() -> None:
         )
         print("Expected tile IDs: ['3/8/4', '4/16/8']")
         print("Observed tile IDs:", indexed)
-        assert indexed == ["4/16/8"]
+        assert indexed == ["3/8/4", "4/16/8"]
 
 
 if __name__ == "__main__":
