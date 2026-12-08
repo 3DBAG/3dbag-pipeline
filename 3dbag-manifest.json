@@ -1,10 +1,10 @@
 {
-  "version": "2026.11.03",
+  "version": "2026.12.08",
   "images": {
     "tools": {
       "repository": "3dgi/3dbag-pipeline-tools",
-      "version": "2026.11.24",
-      "digest": "sha256:ab119b03019460588e53080f6b407f45e50a49f0e8838ba3317ebec4db4651c5"
+      "version": "2026.12.08",
+      "digest": "sha256:0a175bf62d810f4f69029826df195192bd68be73f87df56ed9586bb9d8b93aa9"
     },
     "core": { "repository": "3dgi/3dbag-pipeline-core" },
     "floors-estimation": { "repository": "3dgi/3dbag-pipeline-floors-estimation" },
@@ -41,7 +41,7 @@
       "version": "develop",
       "image": {
         "repository": "docker.io/3dgi/roofer",
-        "digest": "sha256:a8698d19ca6e2653425d3d715f7022e440cc2f6b87b8df4779487aeebeac18ea"
+        "digest": "sha256:54d128462bb3d95cde27b9005f3df278487438d5ceabced1fc7948a00f10dc82"
       },
       "type": "docker",
       "display_name": "roofer",

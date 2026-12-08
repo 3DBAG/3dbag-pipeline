@@ -296,6 +296,17 @@ def feature_evaluation(
 
 @asset(
     ins={"merged_quadtree": AssetIn(key=AssetKey(("export", "merged_quadtree")))},
+    # Tyler writes tile files to shared storage. Wait for all Tyler exports before
+    # scanning that storage and handing the tile list to compression.
+    deps={
+        AssetKey(("export", "reconstruction_output_cityjson")),
+        AssetKey(("export", "reconstruction_output_obj_lod12")),
+        AssetKey(("export", "reconstruction_output_obj_lod13")),
+        AssetKey(("export", "reconstruction_output_obj_lod22")),
+        AssetKey(("export", "reconstruction_output_3dtiles_lod12")),
+        AssetKey(("export", "reconstruction_output_3dtiles_lod13")),
+        AssetKey(("export", "reconstruction_output_3dtiles_lod22")),
+    },
 )
 def export_index(
     file_store: FileStoreResource,

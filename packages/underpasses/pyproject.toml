@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bag3d-underpasses"
-version = "2026.11.03"
+version = "2026.12.08"
 description = "Underpass detection and lidar ceiling estimation for Roofer."
 readme = "README.md"
 requires-python = ">=3.12"
