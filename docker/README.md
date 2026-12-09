@@ -31,8 +31,8 @@ If you need to add a new tool to be used in the pipeline you can one of the foll
 To change any tools-image input, update the relevant manifest entry and assign a new
 `images.tools.version` (use `YYYY.MM.DD.N` when more than one tools image is released
 on a day). Dispatch **Build Tools Candidate** from `develop` with the full commit
-SHA and its same-repository branch ref. The workflow reuses a smoke-tested image
-when the build fingerprint already exists. Pin the digest from the run summary
+SHA and its same-repository branch ref. The workflow requires an unused candidate tag for the build fingerprint.
+Pin the digest from the successful run summary
 with `python3 scripts/manifest_versions.py set-tools-image-digest DIGEST --expected-version VERSION`
 and commit it in the tools-changing PR.
 
