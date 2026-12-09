@@ -26,6 +26,7 @@ def test_code_location_import_fresh_process():
             """
 from dagster import AssetKey, RunConfig, asset, materialize
 from bag3d.common.resources import resource_defs
+from bag3d.common.resources.executables import CjconvertResource
 from bag3d.export.code_location import defs
 from bag3d.common.resources.files import TilesDirResource
 
@@ -41,6 +42,8 @@ for conversion in (gpkg_key, obj_key, ifc_key):
     assert graph.get(conversion).parent_keys == {quadtree_key}
     assert defs.get_assets_def(conversion).op.pool == 'export_conversion'
 assert defs.get_assets_def(cityjson_key).op.pool == 'tyler'
+for conversion in (gpkg_key, obj_key):
+    assert 'cjconvert' in defs.get_assets_def(conversion).required_resource_keys
 lods = ('lod12', 'lod13', 'lod22')
 tilesets = {AssetKey(('export', f'reconstruction_output_3dtiles_{lod}')) for lod in lods}
 index_parents = graph.get(AssetKey(('export', 'export_index'))).parent_keys
@@ -63,6 +66,17 @@ result = materialize(
     run_config=RunConfig(resources={'tiles_dir': TilesDirResource(name='t')}),
 )
 assert result.output_for_node('directory_name') == 't'
+
+@asset
+def converter_path(cjconvert: CjconvertResource) -> str:
+    return cjconvert.exe_cjconvert
+
+result = materialize(
+    [converter_path],
+    resources={'cjconvert': resource_defs['cjconvert']},
+    run_config=RunConfig(resources={'cjconvert': CjconvertResource(exe_cjconvert='/custom/cjconvert')}),
+)
+assert result.output_for_node('converter_path') == '/custom/cjconvert'
 """,
         ],
         env={**os.environ, "DAGSTER_DEPLOYMENT": "default"},

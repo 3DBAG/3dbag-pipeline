@@ -10,6 +10,7 @@ from typing import cast
 from zipfile import ZipFile
 
 import pytest
+from bag3d.common.resources.executables import CjconvertResource
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.version import ReleaseVersionResource
 from bag3d.common.utils.files import tile_basename
@@ -94,9 +95,10 @@ def test_distribution_conversion_on_verified_leaves(tmp_path):
     stale_archive = stale_tile.with_name(f"{stale_tile.name}-obj.zip")
     with ZipFile(stale_archive, "w") as stale:
         stale.writestr(f"{stale_tile.name}-lod12.obj", "old mesh")
-    inputs = (quadtree, file_store, version, tiles_dir)
-    reconstruction_output_obj(OBJConfig(executable=cjconvert, concurrency=2), *inputs)
-    reconstruction_output_gpkg(GpkgConfig(executable=cjconvert, concurrency=2), *inputs)
+    converter = CjconvertResource(exe_cjconvert=cjconvert)
+    inputs = (quadtree, converter, file_store, version, tiles_dir)
+    reconstruction_output_obj(OBJConfig(concurrency=2), *inputs)
+    reconstruction_output_gpkg(GpkgConfig(concurrency=2), *inputs)
 
     index = cast(Output[Path], export_index(file_store, version, quadtree, tiles_dir))
     with index.value.open(encoding="utf-8", newline="") as stream:

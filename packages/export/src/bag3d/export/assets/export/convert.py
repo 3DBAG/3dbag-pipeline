@@ -1,7 +1,6 @@
 """Convert the authoritative CityJSON tiles to distribution formats."""
 
 import json
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from itertools import repeat
@@ -10,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from bag3d.common.resources import tool_versions
+from bag3d.common.resources.executables import CjconvertResource, CommandRunner
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.version import ReleaseVersionResource
 from bag3d.common.utils.files import read_nonempty_quadtree_leaves, tile_basename
@@ -37,14 +37,7 @@ def distribution_cityjson_tiles(quadtree: Path, tiles_dir: Path) -> list[Path]:
     return paths
 
 
-class CjconvertConfig(Config):
-    executable: str = Field(
-        default_factory=lambda: getenv("EXE_PATH_CJCONVERT", "cjconvert"),
-        description="Path or command name for the cjconvert executable",
-    )
-
-
-class OBJConfig(CjconvertConfig):
+class OBJConfig(Config):
     concurrency: int = Field(
         default_factory=lambda: int(getenv("BAG3D_CONCURRENCY_TOOL_OBJ", "2")),
         ge=1,
@@ -52,7 +45,7 @@ class OBJConfig(CjconvertConfig):
     )
 
 
-class GpkgConfig(CjconvertConfig):
+class GpkgConfig(Config):
     concurrency: int = Field(
         default_factory=lambda: int(getenv("BAG3D_CONCURRENCY_TOOL_GPKG", "2")),
         ge=1,
@@ -61,23 +54,21 @@ class GpkgConfig(CjconvertConfig):
 
 
 def _run_cjconvert(
-    executable: str,
+    runner: CommandRunner,
     args: list[str],
     *,
     operation: str,
     input_bytes: bytes | None = None,
 ) -> None:
     try:
-        subprocess.run(
-            [executable, *args], input=input_bytes, capture_output=True, check=True
-        )
-    except subprocess.CalledProcessError as exc:
-        detail = (exc.stderr or exc.stdout).decode("utf-8", errors="replace").strip()
-        raise RuntimeError(
-            f"cjconvert failed to {operation} (exit {exc.returncode}). {detail[-1000:]}"
-        ) from exc
+        result = runner.run_executable("cjconvert", args, input_bytes=input_bytes)
     except OSError as exc:
-        raise RuntimeError(f"Could not run {executable} to {operation}: {exc}") from exc
+        raise RuntimeError(f"Could not run cjconvert to {operation}: {exc}") from exc
+    if not result.success:
+        detail = result.stderr.strip() or result.stdout.strip()
+        raise RuntimeError(
+            f"cjconvert failed to {operation} (exit {result.returncode}). {detail[-1000:]}"
+        )
 
 
 def _obj_geometry_indices(data: bytes) -> dict[str, list[tuple[str, int]]]:
@@ -95,7 +86,7 @@ def _obj_geometry_indices(data: bytes) -> dict[str, list[tuple[str, int]]]:
     return selections
 
 
-def convert_obj_tile(cityjson_path: Path, executable: str) -> int:
+def convert_obj_tile(cityjson_path: Path, runner: CommandRunner) -> int:
     """Write one OBJ for each available BuildingPart LoD under the source tile ID."""
     data = cityjson_path.read_bytes()
     selections = _obj_geometry_indices(data)
@@ -121,7 +112,7 @@ def convert_obj_tile(cityjson_path: Path, executable: str) -> int:
                 filtered_data = filtered.serialize_document_bytes()
             pending = Path(directory) / name
             _run_cjconvert(
-                executable,
+                runner,
                 ["--format=obj", "--output", str(pending), "/dev/stdin"],
                 operation=f"convert {cityjson_path} to OBJ at LoD {lod.lod}",
                 input_bytes=filtered_data,
@@ -144,13 +135,13 @@ def convert_obj_tile(cityjson_path: Path, executable: str) -> int:
 
 @asset(
     ins={"merged_quadtree": AssetIn(key_prefix="export")},
-    # cjconvert is built from the same Tyler revision as the tiler image.
-    code_version=tool_versions.get_version("tyler"),
+    code_version=tool_versions.get_version("cjconvert"),
     pool="export_conversion",
 )
 def reconstruction_output_obj(
     config: OBJConfig,
     merged_quadtree: Path,
+    cjconvert: CjconvertResource,
     file_store: FileStoreResource,
     version: ReleaseVersionResource,
     tiles_dir: TilesDirResource,
@@ -164,7 +155,7 @@ def reconstruction_output_obj(
         config.concurrency,
     )
     with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
-        produced = sum(executor.map(convert_obj_tile, paths, repeat(config.executable)))
+        produced = sum(executor.map(convert_obj_tile, paths, repeat(cjconvert.runner)))
     return Output(
         path_tiles_dir,
         metadata={
@@ -176,13 +167,13 @@ def reconstruction_output_obj(
     )
 
 
-def convert_gpkg_tile(cityjson_path: Path, executable: str) -> None:
+def convert_gpkg_tile(cityjson_path: Path, runner: CommandRunner) -> None:
     """Convert all LoDs and preserve CityObject and semantic hierarchy."""
     gpkg_name = cityjson_path.name.removesuffix(".city.json") + ".gpkg"
     with TemporaryDirectory(dir=cityjson_path.parent) as directory:
         pending = Path(directory) / gpkg_name
         _run_cjconvert(
-            executable,
+            runner,
             [
                 "--format=gpkg",
                 "--gpkg-split-lod",
@@ -201,12 +192,13 @@ def convert_gpkg_tile(cityjson_path: Path, executable: str) -> None:
 
 @asset(
     ins={"merged_quadtree": AssetIn(key_prefix="export")},
-    code_version=tool_versions.get_version("tyler"),
+    code_version=tool_versions.get_version("cjconvert"),
     pool="export_conversion",
 )
 def reconstruction_output_gpkg(
     config: GpkgConfig,
     merged_quadtree: Path,
+    cjconvert: CjconvertResource,
     file_store: FileStoreResource,
     version: ReleaseVersionResource,
     tiles_dir: TilesDirResource,
@@ -221,7 +213,7 @@ def reconstruction_output_gpkg(
         config.concurrency,
     )
     with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
-        for _ in executor.map(convert_gpkg_tile, paths, repeat(config.executable)):
+        for _ in executor.map(convert_gpkg_tile, paths, repeat(cjconvert.runner)):
             pass
     return Output(
         export_dir,

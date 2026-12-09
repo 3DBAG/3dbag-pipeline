@@ -29,6 +29,7 @@ class ToolVersionsResource(ConfigurableResource):
     # Tool executable paths (same env vars as other resources)
     exe_tyler: str | None = None
     exe_tyler_db: str | None = None
+    exe_cjconvert: str | None = None
     exe_roofer: str | None = None
     exe_ogr2ogr: str | None = None
     exe_pdal: str | None = None
@@ -69,6 +70,8 @@ class ToolVersionsResource(ConfigurableResource):
             version = self._extract_version(self.exe_tyler)
         elif tool_name == "tyler-db":
             version = self._extract_version(self.exe_tyler_db)
+        elif tool_name == "cjconvert":
+            version = self._extract_version(self.exe_cjconvert)
         elif tool_name == "roofer":
             version = self._extract_version(self.exe_roofer)
         elif tool_name == "ogr2ogr":

@@ -12,6 +12,7 @@ from bag3d.common.resources.cjindex import (
 )
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.executables import (
+    CjconvertResource,
     GDALResource,
     LASToolsResource,
     PDALResource,
@@ -68,6 +69,7 @@ nl_transform = NlTransform()
 tool_versions = ToolVersionsResource(
     exe_tyler=os.getenv("EXE_PATH_TYLER"),
     exe_tyler_db=os.getenv("EXE_PATH_TYLER_DB"),
+    exe_cjconvert=os.getenv("EXE_PATH_CJCONVERT"),
     exe_roofer=os.getenv("EXE_PATH_ROOFER"),
     exe_ogr2ogr=os.getenv("EXE_PATH_OGR2OGR"),
     exe_pdal=os.getenv("EXE_PATH_PDAL"),
@@ -102,6 +104,7 @@ def resources_by_deployment(dagster_deployment: str) -> dict:
             "pdal": PDALResource.configure_at_launch(),
             "lastools": LASToolsResource.configure_at_launch(),
             "tyler": TylerResource.configure_at_launch(),
+            "cjconvert": CjconvertResource.configure_at_launch(),
             "tiles_dir": TilesDirResource.configure_at_launch(),
             "validation": ValidationResource.configure_at_launch(),
             "roofer": RooferResource.configure_at_launch(),
@@ -149,6 +152,7 @@ def resources_by_deployment(dagster_deployment: str) -> dict:
                 exe_tyler=os.getenv("EXE_PATH_TYLER"),
                 exe_tyler_db=os.getenv("EXE_PATH_TYLER_DB"),
             ),
+            "cjconvert": CjconvertResource(),
             "tiles_dir": TilesDirResource(
                 name=os.getenv("BAG3D_TILES_DIR", DEFAULT_TILES_DIR_NAME)
             ),

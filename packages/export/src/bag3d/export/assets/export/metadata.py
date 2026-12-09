@@ -78,6 +78,7 @@ _SOFTWARE_TOOLS = [
     ("roofer", "roofer", "roofer", None),
     ("tyler", "tyler", "tyler", None),
     ("tyler-db", "tyler", "tyler-db", None),
+    ("cjconvert", "cjconvert", "cjconvert", None),
     ("gdal", "gdal", "ogr2ogr", None),
     ("pdal", "pdal", "pdal", None),
     ("lastools", "lastools", "lasindex", "-version"),

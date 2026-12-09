@@ -3,7 +3,7 @@ import signal
 from dataclasses import dataclass
 from logging import Logger
 from pathlib import Path
-from subprocess import PIPE, Popen
+from subprocess import PIPE, CalledProcessError, CompletedProcess, Popen, run
 
 import docker
 from dagster import (
@@ -12,6 +12,7 @@ from dagster import (
     get_dagster_logger,
 )
 from docker.errors import ImageNotFound
+from pydantic import Field
 
 DOCKER_PDAL_IMAGE = "pdal/pdal:sha-cfa827b6"  # PDAL 2.4.3
 DOCKER_GDAL_IMAGE = "ghcr.io/osgeo/gdal:ubuntu-small-latest"
@@ -246,6 +247,28 @@ class CommandRunner:
         result = self.run(f"{{exe}} {version_cmd}", exe_name=exe)
         return format_version_stdout(result.stdout)
 
+    def run_executable(
+        self, exe_name: str, args: list[str], *, input_bytes: bytes | None = None
+    ) -> CommandResult:
+        """Run a local executable with literal arguments and optional binary stdin."""
+        if self.with_docker:
+            raise ValueError("Argument-vector execution requires a local executable")
+        result: CompletedProcess[bytes] | CalledProcessError
+        try:
+            result = run(
+                [self.exes[exe_name], *args],
+                input=input_bytes,
+                capture_output=True,
+                check=True,
+            )
+        except CalledProcessError as exc:
+            result = exc
+        return CommandResult(
+            returncode=result.returncode,
+            stdout=result.stdout.decode("utf-8", errors="replace"),
+            stderr=result.stderr.decode("utf-8", errors="replace"),
+        )
+
 
 class GDALResource(ConfigurableResource):
     """
@@ -434,6 +457,18 @@ class TylerResource(ConfigurableResource):
     @property
     def runner(self) -> CommandRunner:
         return CommandRunner(exes=self.exes, with_docker=self.with_docker)
+
+
+class CjconvertResource(ConfigurableResource):
+    """Local cjconvert executable supplied by the shared tools image."""
+
+    exe_cjconvert: str = Field(
+        default_factory=lambda: os.getenv("EXE_PATH_CJCONVERT", "cjconvert")
+    )
+
+    @property
+    def runner(self) -> CommandRunner:
+        return CommandRunner(exes={"cjconvert": self.exe_cjconvert})
 
 
 class ValidationResource(ConfigurableResource):

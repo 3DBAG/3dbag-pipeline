@@ -389,9 +389,9 @@ The `export_conversion` pool has three slots shared across runs. To cap the
 total number of concurrent Dagster steps in one export run, set
 `execution.config.multiprocess.max_concurrent` in its run config.
 
-The export container includes `cjconvert` built from the source revision of
-the pinned Tyler image. For local runs, set `EXE_PATH_CJCONVERT` or put
-`cjconvert` on `PATH`.
+The shared tools image supplies `cjconvert`. Docker deployments configure the
+resource through `EXE_PATH_CJCONVERT`. In a local Launchpad run, set
+`resources.cjconvert.config.exe_cjconvert` if `cjconvert` is outside `PATH`.
 
 #### When to Add Pools to Assets
 
