@@ -3,14 +3,16 @@ import json
 import zipfile
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from fcntl import LOCK_EX, flock
 from os import getenv
 from pathlib import Path
 from shutil import copyfile, copyfileobj
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from bag3d.common.resources.executables import CommandRunner, GDALResource
+from bag3d.common.resources.executables import GDALResource
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
+from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.common.resources.version import write_json_atomic
 from bag3d.common.utils.lineage import (
     TOOLS,
@@ -41,6 +43,10 @@ from dagster import (
 from pydantic import Field
 
 from bag3d.export.assets.export.metadata import read_indexed_tile_ids
+from bag3d.export.assets.export.national_geopackage import (
+    GEOPACKAGE_MEMBER,
+    build_national_geopackage,
+)
 from bag3d.export.lineage import (
     CITYJSON,
     GPKG,
@@ -49,7 +55,6 @@ from bag3d.export.lineage import (
     NATIONAL,
     OBJ,
     QUADTREE,
-    export_inputs,
     export_key,
     quadtree_export_dir,
 )
@@ -57,20 +62,22 @@ from bag3d.export.lineage import (
 logger = get_dagster_logger("export.archive")
 
 
-def _run_geopackage_command(
-    runner: CommandRunner, executable: str, command: list[str], operation: str
-) -> None:
-    try:
-        result = runner.run(" ".join(command), exe_name=executable, logger=logger)
-    except Exception as exc:
-        raise RuntimeError(f"Could not run {executable} to {operation}. {exc}") from exc
-    if not result.success:
-        detail = (
-            result.stderr.strip() or result.stdout.strip() or "no diagnostic output"
-        )
-        raise RuntimeError(
-            f"{executable} could not {operation} (exit {result.returncode}). {detail[-1000:]}"
-        )
+def _national_tile_paths(
+    quadtree: Path, tile_directory: Path
+) -> list[tuple[str, Path]]:
+    tiles = {}
+    for tile_id, _ in read_nonempty_quadtree_leaves(quadtree):
+        if tile_id in tiles:
+            raise ValueError(f"Duplicate nonempty leaf {tile_id} in {quadtree}")
+        path = tile_basename(tile_directory, tile_id).with_suffix(".gpkg")
+        if not path.is_file():
+            raise ValueError(
+                f"Missing GeoPackage for tile {tile_id} in {quadtree}: {path}"
+            )
+        tiles[tile_id] = path.absolute()
+    if not tiles:
+        raise ValueError(f"No nonempty GeoPackage tiles in {quadtree}")
+    return sorted(tiles.items())
 
 
 @asset(
@@ -82,157 +89,61 @@ def geopackage(
     gdal: GDALResource,
     merged_quadtree: Path,
     tiles_dir: TilesDirResource,
+    specs: Specs3DBAGResource,
 ) -> Output[Path]:
-    """GeoPackage of the whole Netherlands, containing all 3D BAG layers."""
-    path_export_dir = quadtree_export_dir(merged_quadtree)
-    with export_inputs(context, GPKG, **{QUADTREE: merged_quadtree}) as refs:
-        path_tiles_dir = path_export_dir / tiles_dir.name
-        path_nl = path_export_dir.joinpath("3dbag_nl.gpkg")
-
-        # Remove existing
-        path_nl.unlink(missing_ok=True)
-
-        leaf_ids = [
-            tile_id for tile_id, _ in read_nonempty_quadtree_leaves(merged_quadtree)
-        ]
-        logger.info(
-            "Building %s from %d nonempty leaves in %s using tiles under %s",
-            path_nl,
-            len(leaf_ids),
-            merged_quadtree,
-            path_tiles_dir,
-        )
-        # Find the first leaf that actually has exported data
-        first_i_with_data = None
-        for i, lid in enumerate(leaf_ids):
-            path_first = tile_basename(path_tiles_dir, lid).with_suffix(".gpkg")
-            if path_first.is_file():
-                first_i_with_data = i
-                break
-        if first_i_with_data is None:
-            raise ValueError(
-                f"Did not find any .gpkg file under {path_tiles_dir} for the "
-                f"{len(leaf_ids)} nonempty leaves in {merged_quadtree}. "
-                "Check export/reconstruction_output_gpkg and verify the tile paths "
-                "before running compression."
-            )
-
-        # Init the gpkg-s so that we can append to them later
-        lid = leaf_ids[first_i_with_data]
-        first_path_with_data = tile_basename(path_tiles_dir, lid).with_suffix(".gpkg")
-        cmd = [
-            "OGR_SQLITE_SYNCHRONOUS=OFF",
-            "{exe}",
-            "-gt",
-            "65536",
-            "-lco",
-            "SPATIAL_INDEX=NO",
-            "-f",
-            "GPKG",
-            str(path_nl),
-            str(first_path_with_data),
-        ]
-        runner = gdal.runner
-        _run_geopackage_command(
-            runner, "ogr2ogr", cmd, f"initialize {path_nl} from {first_path_with_data}"
-        )
-
-        nr_failed = first_i_with_data
-        failed_sample = leaf_ids[: min(first_i_with_data, 10)]
-        failure_details = [
-            f"{lid}: {tile_basename(path_tiles_dir, lid).with_suffix('.gpkg')} was missing"
-            for lid in failed_sample
-        ]
-        for lid in leaf_ids[first_i_with_data + 1 :]:
-            path_with_data = tile_basename(path_tiles_dir, lid).with_suffix(".gpkg")
-            cmd = [
-                "OGR_SQLITE_SYNCHRONOUS=OFF",
-                "{exe}",
-                "-gt",
-                "65536",
-                "-lco",
-                "SPATIAL_INDEX=NO",
-                "-append",
-                "-f",
-                "GPKG",
-                str(path_nl),
-                str(path_with_data),
-            ]
-            try:
-                _run_geopackage_command(
-                    runner,
-                    "ogr2ogr",
-                    cmd,
-                    f"append tile {lid} ({path_with_data}) to {path_nl}",
+    """Build the national archive from the selected, complete tile export."""
+    export_dir = quadtree_export_dir(merged_quadtree)
+    archive = export_dir / f"{GEOPACKAGE_MEMBER}.zip"
+    lock_path = export_dir / f".{GEOPACKAGE_MEMBER}.lock"
+    refs = []
+    with lock_path.open("a", encoding="utf-8") as lock:
+        flock(lock, LOCK_EX)
+        if executing(context):
+            quadtree_ref = select_input(context, export_key(QUADTREE))
+            tiles_ref = select_input(context, export_key(GPKG))
+            refs = [quadtree_ref, tiles_ref]
+            verify_artifact(context, quadtree_ref, merged_quadtree)
+        tiles = _national_tile_paths(merged_quadtree, export_dir / tiles_dir.name)
+        if refs:
+            _, tiles_ref = refs
+            selected = verify_artifact(context, tiles_ref)
+            expected = {path for _, path in tiles}
+            supplied = set(selected)
+            if supplied != expected or len(supplied) != len(selected):
+                raise handoff_error(
+                    context,
+                    f"Selected GeoPackage event {tiles_ref.storage_id} has {len(selected)} "
+                    f"files for {len(expected)} nonempty leaves in {merged_quadtree}. "
+                    f"Missing: {sorted(map(str, expected - supplied))[:10]}. "
+                    f"Unexpected: {sorted(map(str, supplied - expected))[:10]}. "
+                    f"Duplicate file entries: {len(selected) - len(supplied)}.",
                 )
-            except RuntimeError as exc:
-                nr_failed += 1
-                if len(failed_sample) < 10:
-                    failed_sample.append(lid)
-                    failure_details.append(str(exc)[:500])
 
-        if nr_failed:
-            logger.warning(
-                "%s is missing %d of %d GeoPackage tiles. Check "
-                "export/reconstruction_output_gpkg and the ogr2ogr logs before publishing. "
-                "Up to 10 failures: %s",
-                path_nl,
-                nr_failed,
-                len(leaf_ids),
-                " | ".join(failure_details),
+        logger.info("Building %s from %d selected tiles", archive, len(tiles))
+        runner = gdal.runner
+        with TemporaryDirectory(prefix=".national-gpkg-", dir=export_dir) as work_dir:
+            work_dir = Path(work_dir)
+            gpkg = work_dir / GEOPACKAGE_MEMBER
+            staged_archive = work_dir / archive.name
+            totals = build_national_geopackage(
+                gpkg, staged_archive, tiles, specs, runner
             )
-
-        layers = [
-            "pand",
-            "lod12_2d",
-            "lod12_3d",
-            "lod13_2d",
-            "lod13_3d",
-            "lod22_2d",
-            "lod22_3d",
-        ]
-        for name_layer in layers:
-            cmd = [
-                "OGR_SQLITE_SYNCHRONOUS=OFF",
-                "{exe}",
-                "-sql",
-                f"\"SELECT CreateSpatialIndex('{name_layer}','geom')\"",
-                str(path_nl),
-            ]
-            _run_geopackage_command(
-                runner,
-                "ogrinfo",
-                cmd,
-                f"create the spatial index for {name_layer} in {path_nl}",
-            )
-
-        path_nl_zip = path_nl.with_suffix(".gpkg.zip")
-        # Remove existing
-        path_nl_zip.unlink(missing_ok=True)
-        cmd = ["{exe}", "--junk-paths", str(path_nl_zip), str(path_nl)]
-        _run_geopackage_command(
-            runner, "sozip", cmd, f"compress {path_nl} into {path_nl_zip}"
-        )
-
-        metadata = {
-            "artifact path": MetadataValue.path(path_nl_zip),
-            "quadtree": MetadataValue.path(merged_quadtree),
-            "expected tiles": len(leaf_ids),
-            "nr_failed": nr_failed,
-            "sample of failed tile IDs": MetadataValue.json(failed_sample),
-        }
-        metadata["size uncompressed [Gb]"] = path_nl.stat().st_size * 1e-9
-        metadata["size compressed [Gb]"] = path_nl_zip.stat().st_size * 1e-9
-        path_nl.unlink(missing_ok=True)
-
-    metadata.update(
-        {
-            **artifact_metadata(path_nl_zip),
-            **references_metadata(refs),
-            TOOLS: MetadataValue.json({"gdal": tool_version(gdal.runner, "ogr2ogr")}),
-        }
-    )
-    return Output(path_nl_zip, metadata=metadata)
+            metadata = {
+                "artifact path": MetadataValue.path(archive),
+                "quadtree": MetadataValue.path(merged_quadtree),
+                "expected tiles": len(tiles),
+                "merged tiles": len(tiles),
+                "layer row counts": MetadataValue.json(totals),
+                "size uncompressed [Gb]": gpkg.stat().st_size * 1e-9,
+                "size compressed [Gb]": staged_archive.stat().st_size * 1e-9,
+                **references_metadata(refs),
+                TOOLS: MetadataValue.json({"gdal": tool_version(runner, "ogr2ogr")}),
+            }
+            for ref in refs:
+                verify_artifact(context, ref)
+            staged_archive.replace(archive)
+            metadata.update(artifact_metadata(archive))
+    return Output(archive, metadata=metadata)
 
 
 def compress_files(input_tile_path: tuple[str, Path]) -> dict[str, Path]:
