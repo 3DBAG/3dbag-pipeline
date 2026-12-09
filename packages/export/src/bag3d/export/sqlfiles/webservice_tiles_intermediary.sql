@@ -54,6 +54,8 @@ CREATE TABLE ${validate_compressed_files}
     gpkg_sha256                       text,
     ifc_zip_ok                        text,
     ifc_nr_ifc_files                   text,
+    ifc_nr_building                    text,
+    ifc_nr_buildingpart                text,
     ifc_attributes_with_errors         text,
     ifc_download                       text,
     ifc_sha256                         text
