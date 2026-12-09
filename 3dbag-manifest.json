@@ -3,7 +3,7 @@
   "images": {
     "tools": {
       "repository": "3dgi/3dbag-pipeline-tools",
-      "version": "2026.12.08",
+      "version": "2026.12.09",
       "digest": "sha256:0a175bf62d810f4f69029826df195192bd68be73f87df56ed9586bb9d8b93aa9"
     },
     "core": { "repository": "3dgi/3dbag-pipeline-core" },
@@ -19,12 +19,23 @@
       "version": "latest",
       "image": {
         "repository": "docker.io/3dgi/tyler",
-        "digest": "sha256:cf0858cdb4d0facb2c13007a1c24997a0567ca5021d5044f08155b638ae07192"
+        "digest": "sha256:69c68e274d32d55ed7d3f05ed9407840532190647e587360a1894db693c24a01"
       },
       "type": "docker",
       "display_name": "tyler",
       "repository": "https://github.com/3DGI/tyler",
       "description": "Generating 3DTiles, GeoPackage, OBJ, CityJSON, TSV tiles"
+    },
+    "cjconvert": {
+      "version": "v1.0.0-alpha6",
+      "image": {
+        "repository": "docker.io/3dgi/cjconvert",
+        "digest": "sha256:1958e3de32321cf545ac287b529bf4f381b52f9a069943e2bbd68b6ac6706cb8"
+      },
+      "type": "docker",
+      "display_name": "cjconvert",
+      "repository": "https://github.com/3DGI/tyler",
+      "description": "Converting CityJSON to GLB, OBJ, GeoPackage, TSV, and other formats"
     },
     "tyler-db": {
       "version": "0.3.4-db-alpha5",
