@@ -267,8 +267,8 @@ def test_export_index_reads_quadtree(tmp_path, tiles_resource, directory_name):
     tiles_dir = export_dir / directory_name
 
     _make_quadtree_tsv(export_dir / "quadtree.tsv", tile_ids)
-    _make_tile_files(tiles_dir / "10/434/10-434-716")
-    _make_tile_files(tiles_dir / "10/435/10-435-717")
+    _make_tile_files(tiles_dir / "10/434/716/10-434-716")
+    _make_tile_files(tiles_dir / "10/435/717/10-435-717")
 
     output = cast(
         Output[Path],
@@ -308,7 +308,7 @@ def test_compressed_tiles(tmp_path):
 
     export_dir = tmp_path / "stages" / "export" / VERSION
     tiles_dir = export_dir / tiles_resource.name
-    basename = tiles_dir / "10/434/10-434-71"
+    basename = tiles_dir / "10/434/71/10-434-71"
     basename.parent.mkdir(parents=True, exist_ok=True)
 
     # Create tile files
@@ -636,8 +636,8 @@ def test_tyler_failure_reports_export_and_command_error(tmp_path):
 @pytest.mark.parametrize(
     ("tiles_dir_name", "tile_id", "tile_file"),
     [
-        ("t", "0/0/0", "0/0/0-0-0.gpkg"),
-        ("custom-tiles", "10/434/716", "10/434/10-434-716.gpkg"),
+        ("t", "0/0/0", "0/0/0/0-0-0.gpkg"),
+        ("custom-tiles", "10/434/716", "10/434/716/10-434-716.gpkg"),
     ],
 )
 def test_geopackage_index_failure_reports_layer_and_command_error(

@@ -2,12 +2,14 @@
 # `scratch` keeps the Dockerfile valid for static checks when they are omitted.
 ARG UV_IMAGE=scratch
 ARG TYLER_IMAGE=scratch
+ARG CJCONVERT_IMAGE=scratch
 ARG TYLER_DB_IMAGE=scratch
 ARG ROOFER_IMAGE=scratch
 ARG CJVAL_IMAGE=scratch
 
 FROM ${UV_IMAGE} AS uv-source
 FROM ${TYLER_IMAGE} AS tyler-source
+FROM ${CJCONVERT_IMAGE} AS cjconvert-source
 FROM ${TYLER_DB_IMAGE} AS tyler-db-source
 FROM ${ROOFER_IMAGE} AS roofer-source
 FROM ${CJVAL_IMAGE} AS cjval-source
@@ -154,7 +156,18 @@ ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
 
 COPY --from=cjval-source /usr/local/bin/cjval $BAG3D_PIPELINE_LOCATION/tools/bin/cjval
 
-FROM cjval AS test-tools
+FROM cjval AS cjconvert
+
+ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
+
+COPY --from=cjconvert-source /usr/local/bin/cjconvert $BAG3D_PIPELINE_LOCATION/tools/libexec/cjconvert
+COPY --from=cjconvert-source /usr/local/share/proj/ $BAG3D_PIPELINE_LOCATION/tools/share/cjconvert/proj/
+
+RUN printf '%s\n' '#!/bin/sh' 'tools_dir=$(dirname "$0")/..' \
+      'unset PROJ_LIB' 'export PROJ_DATA="$tools_dir/share/cjconvert/proj"' 'exec "$tools_dir/libexec/cjconvert" "$@"' \
+      > "$BAG3D_PIPELINE_LOCATION/tools/bin/cjconvert" && chmod +x "$BAG3D_PIPELINE_LOCATION/tools/bin/cjconvert"
+
+FROM cjconvert AS test-tools
 # Clean up the image
 RUN rm -rf $HOME/.cache/*; \
     apt-get -y remove \

@@ -37,7 +37,7 @@ def _convert_tile(args: tuple[Path, bool]) -> list[Path]:
 
 
 def _cityjson_tiles(tiles_dir: Path, suffix: str) -> Iterator[Path]:
-    for path in tiles_dir.glob(f"*/*/*-*-*{suffix}"):
+    for path in tiles_dir.glob(f"*/*/*/*-*-*{suffix}"):
         file_id = path.name.removesuffix(suffix)
         if re.fullmatch(r"[0-9]+-[0-9]+-[0-9]+", file_id):
             tile_id = file_id.replace("-", "/")

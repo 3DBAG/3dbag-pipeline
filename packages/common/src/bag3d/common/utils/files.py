@@ -16,9 +16,9 @@ class BadArchiveError(OSError):
 
 
 def tile_basename(tiles_dir: Path, tile_id: str) -> Path:
-    """Return the Tyler basename, for example `0/0/0-0-0` for tile `0/0/0`."""
+    """Return the Tyler basename, for example `0/0/0/0-0-0` for tile `0/0/0`."""
     level, x, y = tile_id.split("/")
-    return tiles_dir / level / x / f"{level}-{x}-{y}"
+    return tiles_dir / level / x / y / f"{level}-{x}-{y}"
 
 
 def tile_sidecars(basename: Path, *suffixes: str) -> tuple[Path, ...]:

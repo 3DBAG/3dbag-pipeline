@@ -38,6 +38,7 @@ LOCKFILE_PACKAGES = {
 DOCKER_TOOL_ARGS = {
     "uv": "UV_IMAGE",
     "tyler": "TYLER_IMAGE",
+    "cjconvert": "CJCONVERT_IMAGE",
     "tyler-db": "TYLER_DB_IMAGE",
     "roofer": "ROOFER_IMAGE",
     "cjval": "CJVAL_IMAGE",

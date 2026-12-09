@@ -147,7 +147,7 @@ def test_compress_files_zips_ifc(tmp_path):
     export_dir = tmp_path / "export"
     tile_id = "10/434/716"
     tiles_dir = export_dir / "tiles"
-    base = tiles_dir / "10/434/10-434-716"
+    base = tiles_dir / "10/434/716/10-434-716"
     base.parent.mkdir(parents=True, exist_ok=True)
 
     (base.with_suffix(".city.json")).write_text("{}")
@@ -192,7 +192,7 @@ def test_reconstruction_output_ifc(tmp_path):
     tiles_resource = TilesDirResource(name="custom-tiles")
 
     export_dir = tmp_path / "stages" / "export" / VERSION
-    base = export_dir / tiles_resource.name / "10/434/10-434-716"
+    base = export_dir / tiles_resource.name / "10/434/716/10-434-716"
     base.parent.mkdir(parents=True, exist_ok=True)
     (base.with_suffix(".city.json")).write_text(json.dumps(_minimal_cityjson()))
     base.with_name("716.city.json").write_text(json.dumps(_minimal_cityjson()))
