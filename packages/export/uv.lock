@@ -143,6 +143,7 @@ dependencies = [
     { name = "pgutils" },
     { name = "psycopg", extra = ["binary"] },
     { name = "rich" },
+    { name = "shapely" },
     { name = "sqlalchemy" },
 ]
 
@@ -170,6 +171,7 @@ requires-dist = [
     { name = "pgutils", git = "https://github.com/balazsdukai/pgutils.git?rev=2026.1017" },
     { name = "psycopg", extras = ["binary"], specifier = "~=3.3.2" },
     { name = "rich", specifier = "<14" },
+    { name = "shapely", specifier = ">=2" },
     { name = "sqlalchemy", specifier = "<2.1" },
 ]
 

@@ -46,6 +46,7 @@ def _run_geopackage_command(
 
 @asset(
     ins={"merged_quadtree": AssetIn(key=AssetKey(("export", "merged_quadtree")))},
+    deps={AssetKey(("export", "reconstruction_output_gpkg"))},
 )
 def geopackage(
     file_store: FileStoreResource,

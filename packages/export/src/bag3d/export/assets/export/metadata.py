@@ -300,6 +300,7 @@ def feature_evaluation(
     # scanning that storage and handing the tile list to compression.
     deps={
         AssetKey(("export", "reconstruction_output_cityjson")),
+        AssetKey(("export", "reconstruction_output_gpkg")),
         AssetKey(("export", "reconstruction_output_obj_lod12")),
         AssetKey(("export", "reconstruction_output_obj_lod13")),
         AssetKey(("export", "reconstruction_output_obj_lod22")),
@@ -316,8 +317,7 @@ def export_index(
 ) -> Output[Path]:
     """Index of the distribution tiles.
 
-    Parses the quadtree.tsv file output by *tyler* and checks if all formats exist for
-    a tile. If a tile does not have any features in the quadtree, it is not included.
+    Checks format availability for nonempty leaves in the merged CityJSON quadtree.
     The index is written to export_index.csv.
     """
     path_export_dir = file_store.stage_subdir("export", version.version)
