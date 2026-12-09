@@ -136,18 +136,6 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
     assert raw_obj.read_text(encoding="utf-8") == "raw export\n"
 
 
-def _write_ifc(path, entities):
-    import ifcopenshell
-
-    model = ifcopenshell.file(schema="IFC4")
-    for name, composition in entities:
-        data = {"GlobalId": ifcopenshell.guid.new(), "Name": name}
-        if composition is not None:
-            data["CompositionType"] = composition
-        model.create_entity("IfcBuilding", **data)
-    model.write(path)
-
-
 def test_ifc_counts_buildings_and_buildingparts_across_lods(tmp_path, specs):
     """IFC counts are distinct objects over all LoD files, not per file."""
     members = {
