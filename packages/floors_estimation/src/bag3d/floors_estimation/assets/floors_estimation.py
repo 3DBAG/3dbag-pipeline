@@ -36,6 +36,7 @@ from bag3d.common.utils.lineage import (
     handoff_error,
     references_metadata,
     select_input,
+    selected_tables,
     sha256_file,
     table_inputs,
     table_output,
@@ -238,6 +239,9 @@ def _bag3d_features(
     deps=[
         AssetKey(["cbs", "cbs_key_figures"]),
         AssetKey(["cbs", "cbs_buurten"]),
+        AssetKey(["bag", "bag_pandactueelbestaand"]),
+        AssetKey(["bag", "bag_verblijfsobjectactueelbestaand"]),
+        AssetKey(["input", "intermediary", "bag_building_type"]),
     ],
 )
 def external_features(
@@ -250,24 +254,37 @@ def external_features(
     create_schema(computation_db, SCHEMA, logger)
     table_name = "building_features_external"
     external_features_table = PostgresTableIdentifier(SCHEMA, table_name)
-    cbs_schema = "cbs"
-    reconstructed_schema = "reconstruction_input"
+    cbs_key_figures = PostgresTableIdentifier(
+        "cbs", "key_figures_districts_neighbourhoods"
+    )
+    cbs_buurten = PostgresTableIdentifier("cbs", "buurten")
+    building_type = PostgresTableIdentifier("reconstruction_input", "woningtypen")
     query = load_sql(
         query_params={
             "external_features": external_features_table,
-            "cbs_key_figures": PostgresTableIdentifier(
-                cbs_schema, "key_figures_districts_neighbourhoods"
-            ),
-            "cbs_buurten": PostgresTableIdentifier(cbs_schema, "buurten"),
-            "building_type": PostgresTableIdentifier(
-                reconstructed_schema, "woningtypen"
-            ),
+            "cbs_key_figures": cbs_key_figures,
+            "cbs_buurten": cbs_buurten,
+            "building_type": building_type,
         }
     )
-    metadata = postgrestable_from_query(
-        computation_db, query, external_features_table, logger
+    inputs = {
+        AssetKey(["cbs", "cbs_key_figures"]): cbs_key_figures,
+        AssetKey(["cbs", "cbs_buurten"]): cbs_buurten,
+        AssetKey(["bag", "bag_pandactueelbestaand"]): PostgresTableIdentifier(
+            "lvbag", "pandactueelbestaand"
+        ),
+        AssetKey(
+            ["bag", "bag_verblijfsobjectactueelbestaand"]
+        ): PostgresTableIdentifier("lvbag", "verblijfsobjectactueelbestaand"),
+        AssetKey(["input", "intermediary", "bag_building_type"]): building_type,
+    }
+    with selected_tables(context, computation_db, inputs) as refs:
+        metadata = postgrestable_from_query(
+            computation_db, query, external_features_table, logger
+        )
+    metadata.update(
+        table_output(context, computation_db, external_features_table, refs)
     )
-    metadata.update(table_output(context, computation_db, external_features_table, []))
     return Output(external_features_table, metadata=metadata)
 
 

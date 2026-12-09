@@ -246,6 +246,7 @@ def bag_bgt_join(
         context,
         computation_db,
         bag_pandactueelbestaand=bag_pandactueelbestaand,
+        bgt_pandactueelbestaand=bgt_pandactueelbestaand,
     ) as refs:
         metadata = postgrestable_from_query(
             computation_db, query, new_table, logger=logger

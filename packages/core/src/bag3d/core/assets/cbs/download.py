@@ -7,14 +7,17 @@ and CBS address-to-neighbourhood mapping as CSV.
 
 import re
 from pathlib import Path
+from uuid import uuid4
 
 import requests
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.utils.files import unzip
+from bag3d.common.utils.lineage import files_metadata, json_fingerprint
 from bag3d.common.utils.requests import download_file
 from dagster import (
     AutomationCondition,
     Config,
+    DataVersion,
     Output,
     asset,
     get_dagster_logger,
@@ -127,9 +130,13 @@ def extract_cbs_key_figures(
 
     metadata = {
         "Records": len(cleaned),
+        "Table ID": config.table_id,
+        "output value": json_fingerprint(cleaned),
         "Year": config.year,
     }
-    return Output(cleaned, metadata=metadata)
+    return Output(
+        cleaned, metadata=metadata, data_version=DataVersion(metadata["output value"])
+    )
 
 
 @asset(automation_condition=AutomationCondition.eager())
@@ -144,7 +151,7 @@ def extract_cbs_buurtkaart(
 
     Source: https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data
     """
-    cbs_dir = file_store.create_subdir("cbs")
+    cbs_dir = file_store.create_subdir(f"cbs/{uuid4().hex}")
     zip_filename = f"WijkBuurtkaart_{config.year}_{config.version}.zip"
     url = f"https://geodata.cbs.nl/files/Wijkenbuurtkaart/{zip_filename}"
 
@@ -169,9 +176,16 @@ def extract_cbs_buurtkaart(
 
     metadata = {
         "GeoPackage": str(gpkg_path),
+        "Year": config.year,
+        "Version": config.version,
+        **files_metadata([gpkg_path]),
         "Size [Mb]": round(gpkg_path.stat().st_size / 1e6, 2),
     }
     logger.debug(
         f"Downloaded CBS Wijk- en buurtkaart: {gpkg_path.name} ({metadata['Size [Mb]']} Mb)"
     )
-    return Output(gpkg_path, metadata=metadata)
+    return Output(
+        gpkg_path,
+        metadata=metadata,
+        data_version=DataVersion(f"{config.year}-{config.version}"),
+    )

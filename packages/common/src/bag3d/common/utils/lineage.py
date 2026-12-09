@@ -194,6 +194,13 @@ def walk_references(
     return [resolved[key] for key in sorted(resolved)]
 
 
+def json_fingerprint(value: object) -> str:
+    payload = json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    return sha256(payload.encode("utf-8")).hexdigest()
+
+
 def sha256_file(path: Path) -> str:
     with path.open("rb") as stream:
         return file_digest(stream, "sha256").hexdigest()
@@ -418,6 +425,9 @@ def selected_tables(
     db: DatabaseResource,
     tables: dict[AssetKey, PostgresTableIdentifier],
 ) -> Iterator[list[MaterializationRef]]:
+    if not executing(context):
+        yield []
+        return
     refs = [select_input(context, key) for key in tables]
     for ref, table in zip(refs, tables.values(), strict=True):
         verify_table(context, ref, db, table)

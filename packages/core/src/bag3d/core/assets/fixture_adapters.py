@@ -31,7 +31,7 @@ from bag3d.core.assets.ahn.core import (
 from bag3d.core.assets.ahn.download import BatchLAZDownload, LAZDownload
 from bag3d.core.fixture_contract import VECTOR_PROCESSING, validate_dataset_extents
 from bag3d.core.utils import sha256_file
-from bag3d.common.utils.lineage import files_metadata
+from bag3d.common.utils.lineage import files_metadata, json_fingerprint
 
 
 @dataclass(frozen=True)
@@ -309,7 +309,12 @@ def fixture_extract_bag(
 
 @_fixture_asset(name="extract_bgt", key_prefix="bgt", group_name="bgt")
 def fixture_extract_bgt(integration_data_store: FileStoreResource):
-    return _path(_m(integration_data_store), "bgt")
+    manifest = _m(integration_data_store)
+    source = _src(manifest, "bgt")
+    path = _path(manifest, "bgt")
+    return Output(
+        path, metadata={**source.get("metadata", {}), **files_metadata([path])}
+    )
 
 
 @_fixture_asset(name="extract_top10nl", key_prefix="top10nl", group_name="top10nl")
@@ -327,17 +332,29 @@ def fixture_extract_top10nl(integration_data_store: FileStoreResource):
 
 @_fixture_asset(name="extract_cbs_key_figures", key_prefix="cbs", group_name="cbs")
 def fixture_extract_cbs_key_figures(integration_data_store: FileStoreResource):
-    value = json.loads(
-        _path(_m(integration_data_store), "cbs_key_figures").read_text(encoding="utf-8")
-    )
+    manifest = _m(integration_data_store)
+    source = _src(manifest, "cbs_key_figures")
+    value = json.loads(_path(manifest, "cbs_key_figures").read_text(encoding="utf-8"))
     if not isinstance(value, list):
         raise TypeError("Fixture CBS key figures must be a JSON list")
-    return value
+    return Output(
+        value,
+        metadata={
+            **source.get("metadata", {}),
+            "Records": len(value),
+            "output value": json_fingerprint(value),
+        },
+    )
 
 
 @_fixture_asset(name="extract_cbs_buurtkaart", key_prefix="cbs", group_name="cbs")
 def fixture_extract_cbs_buurtkaart(integration_data_store: FileStoreResource):
-    return _path(_m(integration_data_store), "cbs_buurtkaart")
+    manifest = _m(integration_data_store)
+    source = _src(manifest, "cbs_buurtkaart")
+    path = _path(manifest, "cbs_buurtkaart")
+    return Output(
+        path, metadata={**source.get("metadata", {}), **files_metadata([path])}
+    )
 
 
 def _ahn(store, version):

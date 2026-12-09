@@ -203,7 +203,7 @@ def test_feature_evaluation_reads_reconstruction(tmp_path):
         row["id"] for row in rows if row["reconstruction_status"] == "not_reconstructed"
     } == {extra_input_id}
     assert not (result_csv.parent / "not_reconstructed_buildings.txt").exists()
-    assert output.metadata["point cloud sources"].value == ["AHN4"]
+    assert output.metadata["point cloud sources"].value == ["AHN3", "AHN4", "AHN6"]
 
 
 def _make_quadtree_tsv(path: Path, tile_ids: list[str]) -> None:
@@ -680,21 +680,46 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             return MaterializationRef.from_record(event)
 
         bag_key = AssetKey(["bag", "extract_bag"])
-        bag = record(bag_key, Rows=11)
-        top10nl = record(AssetKey(["top10nl", "extract_top10nl"]))
-        reconstruction_input = record(RECONSTRUCTION_INPUT, [bag, top10nl])
+        bag = record(bag_key, Rows=11, Timeliness="2026-11-08")
+        top10nl = record(
+            AssetKey(["top10nl", "extract_top10nl"]),
+            **{"Timeliness [gebouw]": "2026-11-09"},
+        )
+        bgt_key = AssetKey(["bgt", "extract_bgt"])
+        bgt = record(bgt_key, **{"Timeliness [pand]": "2026-10-09"})
+        join = record(AssetKey(["input", "intermediary", "bag_bgt_join"]), [bag, bgt])
+        reconstruction_input = record(RECONSTRUCTION_INPUT, [bag, top10nl, join])
+        key_figures_key = AssetKey(["cbs", "extract_cbs_key_figures"])
+        key_figures = record(key_figures_key, Year="2024", **{"Table ID": "85984NED"})
+        boundaries = record(
+            AssetKey(["cbs", "extract_cbs_buurtkaart"]), Year="2025", Version="v1"
+        )
+        external = record(
+            AssetKey(["floors_estimation", "external_features"]),
+            [key_figures, boundaries],
+        )
+        height_sources = (
+            ["AHN 5 m DTM", "Street LiDAR"] if point_cloud == "AHN6" else []
+        )
         partitions = [
             record(
                 RECONSTRUCTION,
                 [reconstruction_input],
                 partition=partition,
-                **{TOOLS: {"roofer": "old-roofer"}},
+                **{
+                    TOOLS: {"roofer": "old-roofer"},
+                    "underpass height sources": height_sources,
+                },
             )
             for partition in ("10/434/716", "10/434/717")
         ]
         party = record(PARTY_WALLS, partitions)
-        floors = record(FLOORS, [party])
-        latest_bag = record(bag_key, Rows=22)
+        floors = record(FLOORS, [party, external])
+        latest_bag = record(bag_key, Rows=22, Timeliness="2026-12-08")
+        latest_bgt = record(bgt_key, **{"Timeliness [pand]": "2026-11-09"})
+        latest_key_figures = record(
+            key_figures_key, Year="2025", **{"Table ID": "86165NED"}
+        )
         record(
             RECONSTRUCTION,
             [reconstruction_input],
@@ -770,17 +795,36 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
         lineage = document["dataQualityInfo"]["lineage"]
         event_ids = {step["eventId"] for step in lineage["processStep"]}
         assert {bag.storage_id, *(ref.storage_id for ref in partitions)} <= event_ids
-        assert latest_bag.storage_id not in event_ids
+        assert {
+            latest_bag.storage_id,
+            latest_bgt.storage_id,
+            latest_key_figures.storage_id,
+        }.isdisjoint(event_ids)
         assert {
             step["softwareVersions"]["roofer"]
             for step in lineage["processStep"]
             if "roofer" in step.get("softwareVersions", {})
         } == {"old-roofer"}
-        assert {
-            source["source"]["name"]
-            for source in lineage["source"]
-            if source["source"]["name"].startswith("AHN")
-        } == {point_cloud}
+        sources = {item["source"]["name"]: item["source"] for item in lineage["source"]}
+        assert set(sources) == {
+            "BAG 2.0 Extract",
+            "BGT",
+            "TOP10NL",
+            "CBS Kerncijfers wijken en buurten",
+            "CBS Wijk- en buurtkaart",
+            point_cloud,
+            *height_sources,
+        }
+        assert sources["BAG 2.0 Extract"]["date"] == "2026-11-08"
+        assert sources["BGT"]["date"] == "2026-10-09"
+        assert sources["TOP10NL"]["date"] == "2026-11-09"
+        assert sources["CBS Kerncijfers wijken en buurten"]["date"] == "2024"
+        assert sources["CBS Kerncijfers wijken en buurten"]["website"].endswith(
+            "/85984NED"
+        )
+        assert sources["CBS Wijk- en buurtkaart"]["date"] == "2025"
+        if point_cloud == "AHN6":
+            assert sources["AHN6"]["date"] == ["2025", "2027"]
         assert (
             result.asset_materializations_for_node("metadata")[0]
             .metadata["reconstruction partitions"]

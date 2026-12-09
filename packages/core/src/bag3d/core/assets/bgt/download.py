@@ -1,9 +1,19 @@
+from uuid import uuid4
+
 from bag3d.common.resources.executables import GDALResource
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.types import Path
 from bag3d.common.utils.geodata import add_info, ogrinfo
+from bag3d.common.utils.lineage import files_metadata
 from bag3d.common.utils.requests import download_extract
-from dagster import AutomationCondition, Config, Output, asset, get_dagster_logger
+from dagster import (
+    AutomationCondition,
+    Config,
+    DataVersion,
+    Output,
+    asset,
+    get_dagster_logger,
+)
 from pydantic import Field
 
 logger = get_dagster_logger("bgt.download")
@@ -33,7 +43,7 @@ def extract_bgt(
         featuretypes=config.featuretypes,
         data_format="gmllight",
         geofilter=config.geofilter,
-        download_dir=file_store.path,
+        download_dir=file_store.create_subdir(f"bgt-extract/{uuid4().hex}"),
     )
     extract_path = Path(metadata["Extract Path"].value)
     logger.info(f"Downloaded {extract_path}")
@@ -52,4 +62,9 @@ def extract_bgt(
         )
     )
     add_info(metadata, info)
-    return Output(extract_path, metadata=metadata)
+    timeliness = metadata.get("Timeliness [pand]")
+    return Output(
+        extract_path,
+        metadata={**metadata, **files_metadata([extract_path])},
+        data_version=DataVersion(timeliness) if timeliness else None,
+    )

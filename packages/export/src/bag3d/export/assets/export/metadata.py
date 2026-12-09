@@ -1,6 +1,7 @@
 import csv
 import json
-from collections.abc import Iterable
+import re
+from collections.abc import Collection, Iterable
 from contextlib import nullcontext
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -21,6 +22,7 @@ from bag3d.common.utils.lineage import (
     FLOORS,
     RECONSTRUCTION,
     RECONSTRUCTION_INPUT,
+    MaterializationRef,
     TOOLS,
     artifact_metadata,
     executing,
@@ -332,6 +334,10 @@ def _evaluate_features(
                 source = attributes.get("b3_pw_bron")
                 if isinstance(source, str):
                     point_clouds.add(source.strip().upper())
+                for generation in range(3, 7):
+                    density = attributes.get(f"b3_puntdichtheid_ahn{generation}")
+                    if isinstance(density, (int, float)) and density > 0:
+                        point_clouds.add(f"AHN{generation}")
                 cityobjects.update(codata)
     finally:
         idx.close()
@@ -447,6 +453,137 @@ def export_index(
     )
 
 
+_CC_BY = "https://creativecommons.org/licenses/by/4.0/"
+_CC0 = "https://creativecommons.org/publicdomain/zero/1.0/"
+
+_EXTRACT_SOURCES = {
+    ("bag", "extract_bag"): {
+        "name": "BAG 2.0 Extract",
+        "description": "Basisregistratie Adressen en Gebouwen (BAG) 2.0 Extract. Gebruikt voor pandgeometrie, bouwjaar, gebruiksfuncties en woningtypering.",
+        "author": "Het Kadaster",
+        "website": "https://www.kadaster.nl/zakelijk/producten/adressen-en-gebouwen/bag-2.0-extract",
+        "dateType": "creation",
+        "licence": "https://creativecommons.org/publicdomain/mark/1.0/deed.nl",
+    },
+    ("bgt", "extract_bgt"): {
+        "name": "BGT",
+        "description": "Basisregistratie Grootschalige Topografie, pandlaag. Gebruikt om BAG-pandgeometrieën te controleren en overbouwingen te bepalen.",
+        "author": "Kadaster en BGT-bronhouders",
+        "website": "https://www.pdok.nl/downloadviewer/-/article/basisregistratie-grootschalige-topografie-bgt-",
+        "dateType": "creation",
+        "licence": _CC0,
+    },
+    ("top10nl", "extract_top10nl"): {
+        "name": "TOP10NL",
+        "description": "Gebouwenlaag uit de Basisregistratie Topografie (BRT). Gebruikt om kassen en warenhuizen te herkennen.",
+        "author": "Het Kadaster",
+        "website": "https://www.kadaster.nl/zakelijk/producten/geo-informatie/topnl",
+        "dateType": "access",
+        "licence": _CC_BY,
+    },
+    ("cbs", "extract_cbs_key_figures"): {
+        "name": "CBS Kerncijfers wijken en buurten",
+        "description": "Buurtstatistieken, waaronder bevolkingsdichtheid, woningvoorraad en nabijheid van voorzieningen, gebruikt voor de schatting van het aantal bouwlagen.",
+        "author": "Centraal Bureau voor de Statistiek (CBS)",
+        "website": "https://opendata.cbs.nl",
+        "dateType": "creation",
+        "licence": _CC_BY,
+    },
+    ("cbs", "extract_cbs_buurtkaart"): {
+        "name": "CBS Wijk- en buurtkaart",
+        "description": "Buurtgrenzen waarmee CBS-buurtstatistieken aan panden worden gekoppeld voor de schatting van het aantal bouwlagen.",
+        "author": "CBS en Kadaster",
+        "website": "https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data/wijk-en-buurtkaart",
+        "dateType": "creation",
+        "licence": "https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data/wijk-en-buurtkaart",
+    },
+}
+_EXTRACT_DATE_FIELDS = {
+    ("bag", "extract_bag"): "Timeliness",
+    ("bgt", "extract_bgt"): "Timeliness [pand]",
+    ("top10nl", "extract_top10nl"): "Timeliness [gebouw]",
+    ("cbs", "extract_cbs_key_figures"): "Year",
+    ("cbs", "extract_cbs_buurtkaart"): "Year",
+}
+_AHN_PERIODS = {
+    "AHN3": ["2014", "2019"],
+    "AHN4": ["2020", "2022"],
+    "AHN5": ["2023", "2025"],
+    "AHN6": ["2025", "2027"],
+}
+_UNDERPASS_SOURCES = {
+    "AHN 5 m DTM": {
+        "name": "AHN 5 m DTM",
+        "description": "Maaiveldmodel uit de AHN5- en AHN6-collecties. Gebruikt voor de maaiveldhoogte bij het bepalen van doorgangshoogten.",
+        "author": "Het Waterschapshuis",
+        "website": "https://www.ahn.nl/dataroom",
+        "dateType": "creation",
+        "date": None,
+        "licence": _CC_BY,
+    },
+    "Street LiDAR": {
+        "name": "Street LiDAR",
+        "description": "Mobiel ingewonnen puntenwolken op straatniveau, gebruikt voor gemeten plafondhoogten van overbouwingen.",
+        "author": None,
+        "website": "https://innovation.3dbag.nl/3dbag-pipeline/streetlidar/",
+        "dateType": "creation",
+        "date": None,
+        "licence": None,
+    },
+}
+
+
+def _build_sources(
+    by_asset: dict[
+        tuple[str, ...], list[tuple[MaterializationRef, dict[str, Any], dict[str, Any]]]
+    ],
+    point_clouds: Collection[str],
+    underpass_sources: Collection[str],
+) -> list[dict]:
+    sources = []
+    for key, fields in _EXTRACT_SOURCES.items():
+        for _, values, step in by_asset.get(key, []):
+            source_date = values.get(_EXTRACT_DATE_FIELDS[key])
+            version = step.get("dataVersion")
+            if (
+                source_date is None
+                and isinstance(version, str)
+                and re.fullmatch(r"\d{4}(?:-\d{2}-\d{2})?", version)
+            ):
+                source_date = version
+            source = {**fields, "date": source_date}
+            if key == ("cbs", "extract_cbs_key_figures") and values.get("Table ID"):
+                source["website"] = (
+                    f"https://dataportal.cbs.nl/detail/CBS/{values['Table ID']}"
+                )
+            if {"source": source} not in sources:
+                sources.append({"source": source})
+
+    sources.extend(
+        {
+            "source": {
+                "name": name,
+                "description": f"Actueel Hoogtebestand Nederland ({name}), puntenwolk (LAZ). Gebruikt voor de reconstructie of vergelijking van gebouwhoogten.",
+                "author": "Het Waterschapshuis",
+                "website": "https://www.ahn.nl/eerste-deel-ahn-6-beschikbaar"
+                if name == "AHN6"
+                else "https://www.ahn.nl/dataroom",
+                "dateType": "creation",
+                "date": period,
+                "licence": _CC0 if name in {"AHN3", "AHN4"} else _CC_BY,
+            }
+        }
+        for name, period in _AHN_PERIODS.items()
+        if name in point_clouds
+    )
+    sources.extend(
+        {"source": source}
+        for name, source in _UNDERPASS_SOURCES.items()
+        if name in underpass_sources
+    )
+    return sources
+
+
 @asset(deps=[export_key(name) for name in PUBLISHED_ASSETS])
 def metadata(
     context: AssetExecutionContext,
@@ -479,6 +616,8 @@ def metadata(
                 for key in (
                     "Rows",
                     "Feature Count [gebouw]",
+                    "Feature Count [pand]",
+                    "Records",
                     "buildings",
                     "Nr. features",
                     "CSV rows",
@@ -528,7 +667,10 @@ def metadata(
         tuple(FLOORS.path),
     ):
         items = by_asset.get(required, [])
-        if not items or (required != tuple(RECONSTRUCTION.path) and len(items) != 1):
+        if not items or (
+            required not in {tuple(RECONSTRUCTION.path), ("bag", "extract_bag")}
+            and len(items) != 1
+        ):
             raise handoff_error(
                 context, f"Expected unambiguous lineage for {'/'.join(required)}"
             )
@@ -547,9 +689,26 @@ def metadata(
             context, "Validation edition differs from the release identity"
         )
 
-    bagdate = by_asset[("bag", "extract_bag")][0][2]["dataVersion"]
-    top10NLdate = by_asset[("top10nl", "extract_top10nl")][0][2]["dataVersion"]
+    for consumer, required_sources in {
+        ("input", "intermediary", "bag_bgt_join"): [("bgt", "extract_bgt")],
+        ("floors_estimation", "external_features"): [
+            ("cbs", "extract_cbs_key_figures"),
+            ("cbs", "extract_cbs_buurtkaart"),
+        ],
+    }.items():
+        if consumer in by_asset:
+            for source_key in required_sources:
+                if source_key not in by_asset:
+                    raise handoff_error(
+                        context,
+                        f"{'/'.join(consumer)} is missing lineage for {'/'.join(source_key)}",
+                    )
     point_clouds = by_asset[("export", FEATURES)][0][1].get("point cloud sources", [])
+    underpass_sources = {
+        source
+        for _, values, _ in by_asset[tuple(RECONSTRUCTION.path)]
+        for source in values.get("underpass height sources", [])
+    }
 
     metadata = {
         "identificationInfo": {
@@ -591,85 +750,11 @@ def metadata(
         "dataQualityInfo": {
             "lineage": {
                 "processStep": process_step_list,
-                "source": [
-                    {
-                        "source": {
-                            "name": "BAG 2.0 Extract",
-                            "description": "Basisregistratie Adressen en Gebouwen (BAG) 2.0 Extract.",
-                            "author": "Het Kadaster",
-                            "website": "https://www.kadaster.nl/zakelijk/producten/adressen-en-gebouwen/bag-2.0-extract",
-                            "dateType": "creation",
-                            "date": bagdate,
-                            "licence": "http://creativecommons.org/publicdomain/mark/1.0/deed.nl",
-                        },
-                    },
-                    {
-                        "source": {
-                            "name": "TOP10NL",
-                            "description": "Basisregistratie Topografie (BRT) TOP10NL gebouwen laag, gedownload van de PDOK download API, gebruikt voor informatie over kassen en warenhuizen.",
-                            "author": "Het Kadaster",
-                            "website": "https://www.kadaster.nl/zakelijk/producten/geo-informatie/topnl",
-                            "dateType": "access",
-                            "date": top10NLdate,
-                            "licence": "http://creativecommons.org/licenses/by/4.0/deed.nl",
-                        },
-                    },
-                    {
-                        "source": {
-                            "name": "AHN3",
-                            "description": "Actueel Hoogtebestaand Nederland (AHN) 3 puntenwolk (LAZ), gebruikt voor de hoogte-informatie voor de gebouwmodellen.",
-                            "author": "Het Waterschapshuis",
-                            "website": "https://www.ahn.nl",
-                            "date": ["2014", "2019"],
-                            "dateType": "creation",
-                            "licence": "https://creativecommons.org/publicdomain/zero/1.0/deed.nl",
-                        },
-                    },
-                    {
-                        "source": {
-                            "name": "AHN4",
-                            "description": "Actueel Hoogtebestaand Nederland (AHN) 4 puntenwolk (LAZ), gebruikt voor de hoogte-informatie voor de gebouwmodellen.",
-                            "author": "Het Waterschapshuis",
-                            "website": "https://www.ahn.nl",
-                            "date": ["2020", "2022"],
-                            "dateType": "creation",
-                            "licence": "https://creativecommons.org/publicdomain/zero/1.0/deed.nl",
-                        },
-                    },
-                    {
-                        "source": {
-                            "name": "AHN5",
-                            "description": "Actueel Hoogtebestaand Nederland (AHN) 5 puntenwolk (LAZ), gebruikt voor de hoogte-informatie voor de gebouwmodellen.",
-                            "author": "Het Waterschapshuis",
-                            "website": "https://www.ahn.nl",
-                            "date": ["2023", "2025"],
-                            "dateType": "creation",
-                            "licence": "http://creativecommons.org/licenses/by/4.0/deed.nl",
-                        },
-                    },
-                ],
+                "source": _build_sources(by_asset, point_clouds, underpass_sources),
                 "software": _build_software_list(measurements),
             },
         },
     }
-    sources = metadata["dataQualityInfo"]["lineage"]["source"]
-    sources.append(
-        {
-            "source": {
-                **sources[-1]["source"],
-                "name": "AHN6",
-                "description": "Actueel Hoogtebestand Nederland (AHN) 6 puntenwolk (LAZ), gebruikt voor de hoogte-informatie voor de gebouwmodellen.",
-                "date": None,
-            }
-        }
-    )
-    metadata["dataQualityInfo"]["lineage"]["source"] = [
-        item
-        for item in sources
-        if not item["source"]["name"].startswith("AHN")
-        or item["source"]["name"] in point_clouds
-    ]
-
     outfile = output_dir / "metadata.json"
     # Persist the selected archive inputs independently of the public record.
     state = file_store.create_subdir("release-state")

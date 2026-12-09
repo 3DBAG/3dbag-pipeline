@@ -14,6 +14,7 @@ from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.dagster import format_date
 from bag3d.common.utils.lineage import (
     TOOLS,
+    executing,
     files_metadata,
     references_metadata,
     table_inputs,
@@ -129,6 +130,7 @@ def reconstructed_building_models(
             reconstruction_input=reconstruction_input,
             tiles=tiles,
             index=index,
+            underpass_heights=underpass_heights,
         ) as refs:
             roofer_toml, output_dir, tile_view = create_roofer_config(
                 context,
@@ -173,11 +175,17 @@ def reconstructed_building_models(
                 validation.exe_val3dity,
                 target,
             )
+            height_sources = (
+                _underpass_height_sources(computation_db, underpass_view)
+                if executing(context)
+                else []
+            )
         context.add_output_metadata(
             {
                 "buildings": counts.buildings,
                 "buildings_with_validation_errors": counts.buildings_with_errors,
                 "cityjsonseq": str(target),
+                "underpass height sources": MetadataValue.json(height_sources),
                 **files_metadata([target]),
                 **references_metadata(refs),
                 TOOLS: MetadataValue.json(
@@ -195,6 +203,26 @@ def reconstructed_building_models(
                 SQL("DROP VIEW IF EXISTS {underpass_view}, {tile_view}"),
                 query_params={"underpass_view": underpass_view, "tile_view": tile_view},
             )
+
+
+def _underpass_height_sources(
+    computation_db: DatabaseResource, view: PostgresTableIdentifier
+) -> list[str]:
+    """Record which inputs supplied measured ceiling estimates in this partition."""
+    row = computation_db.connection.get_query(
+        SQL("""
+            SELECT
+                COALESCE(bool_or(b3_overbouw_hoogtebron = 'straatlidar'), false),
+                COALESCE(bool_or(underpass_terrain_elevation IS NOT NULL), false)
+            FROM {}
+            WHERE underpass_candidate_elevations IS NOT NULL
+        """).format(view.id)
+    )[0]
+    return [
+        source
+        for source, used in zip(("Street LiDAR", "AHN 5 m DTM"), row, strict=True)
+        if used
+    ]
 
 
 def roofer_environment(database):

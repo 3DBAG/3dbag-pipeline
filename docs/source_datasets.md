@@ -1,12 +1,12 @@
 # Source datasets
 
-The pipeline uses four source datasets:
+The release source inventory records the extracts and measurements that contributed to its building models.
 
-- **BAG** — downloaded by the `source_input` job
-- **AHN** — downloaded by the `ahn3`, `ahn4`, and `ahn5` jobs (one per AHN version, partitioned by tile)
-- **BGT** ([xsd](https://register.geostandaarden.nl/gmlapplicatieschema/imgeo/2.1.1/imgeo-simple.xsd)|[Code Lists](https://register.geostandaarden.nl/waardelijst/imgeo/)) — downloaded by the `bgt` job
-- **TOP10NL** ([xsd](https://register.geostandaarden.nl/gmlapplicatieschema/top10nl/1.2.0/top10nl.xsd)|[Code Lists](https://register.geostandaarden.nl/waardelijst/top10nl/20190708)) — downloaded by the `source_input` job
-
+- **BAG** and **TOP10NL** supply building records and building use information.
+- **BGT** supplies detailed geometry for footprint checks and underpass detection.
+- **AHN3–6** supply airborne point clouds for reconstruction and comparison.
+- **CBS Kerncijfers wijken en buurten** and **CBS Wijk- en buurtkaart** supply neighbourhood statistics and boundaries for the floor estimation model.
+- **AHN 5 m DTM** and **Street LiDAR** supply terrain and ceiling measurements where measured underpass heights are available.
 
 ## BAG
 
@@ -62,3 +62,12 @@ The TOP10NL is part of the [TOPNL data sets](https://www.kadaster.nl/zakelijk/pr
 
 From the TOP10NL we only use the buildings in order to identify the greenhouses and large warehouses among the BAG objects. Due to their glass roof, greenhouses are problematic for our reconstruction algorithm. Therefore we only model these with a simplified shape.
 
+
+
+## CBS
+
+[**Kerncijfers wijken en buurten**](https://opendata.cbs.nl) supplies population density, housing type and proximity to facilities. The [**Wijk- en buurtkaart**](https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data/wijk-en-buurtkaart) provides the neighbourhood boundaries used to join those figures to BAG buildings for estimating the number of storeys.
+
+## Underpass elevation
+
+Measured ceiling heights use [Street LiDAR](streetlidar.md) and may use a terrain elevation from the [AHN5 and AHN6 5 m digital terrain models](https://www.ahn.nl/dataroom). The release inventory includes these sources when the selected reconstruction partition handoffs contain measured heights from them.
