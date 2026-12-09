@@ -10,7 +10,6 @@ from enum import Enum
 from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.specs.semantic import ArrayItemDefinition, Attribute, BaseType
 
-
 _LOD_ERROR_FIELDS = frozenset(
     {"b3_val3dity_lod12", "b3_val3dity_lod13", "b3_val3dity_lod22"}
 )
@@ -245,6 +244,7 @@ def cityobject_validate_attributes(
             specs, co.get("attributes", {}), specs.cityjson_attributes(object_type)
         )
     for geometry in co.get("geometry", []):
+        lod = geometry.get("lod")
         for surface in geometry.get("semantics", {}).get("surfaces", []):
             surface_type = surface["type"]
             if surface_type not in specs.cityjson.semantic_surfaces:
@@ -257,12 +257,13 @@ def cityobject_validate_attributes(
                 for key, value in surface.items()
                 if key not in {"type", "parent", "children"}
             }
-            yield from _cityjson_values(
-                specs,
-                observed,
-                specs.cityjson_attributes(surface_type, surface=True),
-                surface=True,
-            )
+            projected = specs.cityjson_attributes(surface_type, surface=True)
+            applicable = {
+                name: entry
+                for name, entry in projected.items()
+                if entry.lods is None or lod in entry.lods
+            }
+            yield from _cityjson_values(specs, observed, applicable, surface=True)
 
 
 def gpkg_validate_attributes(
