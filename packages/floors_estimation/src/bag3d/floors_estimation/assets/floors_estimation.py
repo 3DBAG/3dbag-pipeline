@@ -190,7 +190,10 @@ def _bag3d_features(
     table_name = "building_features_bag3d"
     bag3d_features_table = PostgresTableIdentifier(SCHEMA, table_name)
     logger.info(f"Creating the {table_name} table.")
-    query = load_sql(query_params={"bag3d_features": bag3d_features_table})
+    query = load_sql(
+        filename="bag3d_features.sql",
+        query_params={"bag3d_features": bag3d_features_table},
+    )
     metadata = postgrestable_from_query(
         computation_db, query, bag3d_features_table, logger
     )
