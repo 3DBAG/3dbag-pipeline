@@ -701,6 +701,9 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
         height_sources = (
             ["AHN 5 m DTM", "Street LiDAR"] if point_cloud == "AHN6" else []
         )
+        supplied_point_clouds = (
+            (["AHN3", "AHN4"], ["AHN5", "AHN6"]) if height_sources else (["AHN5"], [])
+        )
         reconstruction_refs = [reconstruction_input]
         if height_sources:
             reconstruction_refs.append(
@@ -714,12 +717,14 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
                 **{
                     TOOLS: {"roofer": "old-roofer"},
                     "underpass height sources": height_sources,
+                    "point cloud sources": supplied,
                     "buildings": count,
                 },
             )
-            for partition, count in zip(
+            for partition, count, supplied in zip(
                 ("10/434/716", "10/434/717"),
                 (3, 5 if height_sources else None),
+                supplied_point_clouds,
                 strict=True,
             )
         ]
@@ -858,7 +863,7 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             "TOP10NL",
             "CBS Kerncijfers wijken en buurten",
             "CBS Wijk- en buurtkaart",
-            point_cloud,
+            *set().union(*supplied_point_clouds, {point_cloud}),
             *height_sources,
         }
         assert sources["BAG 2.0 Extract"]["date"] == "2026-11-08"
@@ -869,8 +874,17 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             "/85984NED"
         )
         assert sources["CBS Wijk- en buurtkaart"]["date"] == "2025"
-        if point_cloud == "AHN6":
-            assert sources["AHN6"]["date"] == ["2025", "2027"]
+        assert sources["AHN5"]["date"] == ["2023", "2024"]
+        if height_sources:
+            assert sources["AHN3"]["date"] == ["2014", "2019"]
+            assert sources["AHN4"]["date"] == ["2020", "2022"]
+            assert sources["AHN6"]["date"] == ["2025", "2026"]
+            street_lidar = sources["Street LiDAR"]
+            assert street_lidar["author"] == "Gemeente Amsterdam"
+            assert "Niet-openbare" in street_lidar["description"]
+            assert "3DBAG-innovatieplatform" in street_lidar["description"]
+            assert street_lidar["licence"] is None
+            assert street_lidar["website"] is None
         assert (
             result.asset_materializations_for_node("metadata")[0]
             .metadata["reconstruction partitions"]

@@ -5,6 +5,7 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from hashlib import sha1
 from os import getenv
+from pathlib import Path
 
 from bag3d.common.resources import NlTransform
 from bag3d.common.resources.database import DatabaseResource
@@ -13,6 +14,7 @@ from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.dagster import format_date
 from bag3d.common.utils.lineage import (
+    POINT_CLOUD_SOURCES,
     TOOLS,
     executing,
     files_metadata,
@@ -132,19 +134,21 @@ def reconstructed_building_models(
             index=index,
             underpass_heights=underpass_heights,
         ) as refs:
-            roofer_toml, output_dir, tile_view = create_roofer_config(
-                context,
-                computation_db=computation_db,
-                file_store=file_store,
-                nl_transform=nl_transform,
-                reconstruction_input=reconstruction_input,
-                index=index,
-                tiles=tiles,
-                metadata_ahn3=metadata_ahn3_index,
-                metadata_ahn4=metadata_ahn4_index,
-                metadata_ahn5=metadata_ahn5_index,
-                metadata_ahn6=metadata_ahn6_index,
-                underpass_heights=underpass_heights,
+            roofer_toml, output_dir, tile_view, point_cloud_sources = (
+                create_roofer_config(
+                    context,
+                    computation_db=computation_db,
+                    file_store=file_store,
+                    nl_transform=nl_transform,
+                    reconstruction_input=reconstruction_input,
+                    index=index,
+                    tiles=tiles,
+                    metadata_ahn3=metadata_ahn3_index,
+                    metadata_ahn4=metadata_ahn4_index,
+                    metadata_ahn5=metadata_ahn5_index,
+                    metadata_ahn6=metadata_ahn6_index,
+                    underpass_heights=underpass_heights,
+                )
             )
             # Reuse a legacy coordinate-named tile on reruns so cjindex sees one copy.
             existing = list(output_dir.glob("*.city.jsonl"))
@@ -185,6 +189,7 @@ def reconstructed_building_models(
                 "buildings": counts.buildings,
                 "buildings_with_validation_errors": counts.buildings_with_errors,
                 "cityjsonseq": str(target),
+                POINT_CLOUD_SOURCES: MetadataValue.json(point_cloud_sources),
                 "underpass height sources": MetadataValue.json(height_sources),
                 **files_metadata([target]),
                 **references_metadata(refs),
@@ -262,7 +267,7 @@ def create_roofer_config(
     metadata_ahn5,
     metadata_ahn6,
     underpass_heights: PostgresTableIdentifier,
-):
+) -> tuple[Path, Path, PostgresTableIdentifier, list[str]]:
     toml_template = """
     [input]
     polygon-source = {footprint_file}
@@ -458,4 +463,14 @@ def create_roofer_config(
     with path_toml.open("w") as of:
         of.write(output_toml)
 
-    return path_toml, output_dir, tile_view
+    point_cloud_sources = [
+        name
+        for name, files in (
+            ("AHN3", laz_files_ahn3),
+            ("AHN4", laz_files_ahn4),
+            ("AHN5", laz_files_ahn5),
+            ("AHN6", laz_files_ahn6),
+        )
+        if files
+    ]
+    return path_toml, output_dir, tile_view, point_cloud_sources

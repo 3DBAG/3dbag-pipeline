@@ -42,7 +42,21 @@ The `oorspronkelijkbouwjaar` is not an indicator of a change in the geometry.
 
 The [National Height Model of the Netherlands (AHN)](https://www.ahn.nl/) is the openly available elevation data set of the Netherlands. This is acquired through airborne laser scanning (LiDAR), with an average point density of 8 points per square meter for the current version.
 
-For the 3DBAG we use a smart combination of AHN3, AHN4, AHN5 and AHN6. AHN3 was acquired between 2014 and 2019, AHN4 between 2020 and 2022, AHN5 between 2023 and 2025, while AHN6 started being acquired in 2025. [Here](https://www.ahn.nl/dataroom) you can find the API for downloading the AHN data. **Be aware that if a building was constructed or changed at a later date than AHN was collected in that area, it can happen that this building has not been captured in the pointcloud and, subsequently, is not correctly reconstructed or even present in the 3DBAG.**
+3DBAG uses AHN3, AHN4, AHN5 and AHN6 where available. Release metadata lists
+the published acquisition seasons for each contributing edition. A season can
+include flights from the preceding calendar year. [Official AHN flight-line downloads](https://www.ahn.nl/dataroom)
+
+| Edition | Published acquisition seasons | Dates in the published flight lines |
+| --- | --- | --- |
+| AHN3 | 2014–2019 | 2013-12-20 to 2019-03-28. [AHN development timeline](https://www.ahn.nl/ontwikkeling-van-ahn) |
+| AHN4 | 2020–2022 | 2019-11-22 to 2022-03-25. [AHN4 acquisition](https://www.ahn.nl/ahn-4) |
+| AHN5 | 2023–2024 | 2022-12-13 to 2024-03-26. [AHN5 acquisition map](https://services.arcgis.com/nSZVuSZjHpEZZbRo/ArcGIS/rest/services/Inwinning_AHN/FeatureServer/3) |
+| AHN6 | 2025–2026 | 2025-01-13 to 2026-04-07. [AHN Dataroom](https://www.ahn.nl/dataroom) |
+
+The AHN programme schedules further AHN6 acquisition for 2027. The published
+flight lines and seasons above were checked on 9 December 2026. A building
+constructed or altered after the local AHN flight may be missing from the
+point cloud and from the reconstructed models. [Het Waterschapshuis acquisition programme](https://rapportage.hetwaterschapshuis.nl/wp-content/uploads/2026/03/hWh-begroting-2027-V1.0.pdf#page=29)
 
 For the latest versions of the 3DBAG we use all AHN versions when available. This is to guarantee the best possible 3D reconstruction for each building. If a building has no mutation since the earliest acquisition (AHN3), we pick the pointcloud with the best point coverage. This reduces the odds that a building contains small errors due to large no data gaps (occlusions) in the point cloud.
 
@@ -70,4 +84,8 @@ From the TOP10NL we only use the buildings in order to identify the greenhouses 
 
 ## Underpass elevation
 
-Measured ceiling heights use [Street LiDAR](streetlidar.md) and may use a terrain elevation from the [AHN5 and AHN6 5 m digital terrain models](https://www.ahn.nl/dataroom). The release inventory includes these sources when the selected reconstruction partition handoffs contain measured heights from them.
+The Municipality of Amsterdam contributed private street LiDAR to the 3DBAG
+innovation platform. It supplies measured ceiling heights for underpasses, and
+its licence is unknown. The height estimation can also use terrain elevations
+from the AHN5 and AHN6 5 m digital terrain models. The release inventory credits
+these sources when they contribute to measured heights. [Street LiDAR processing](streetlidar.md) · [AHN Dataroom](https://www.ahn.nl/dataroom)

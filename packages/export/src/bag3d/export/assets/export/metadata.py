@@ -20,6 +20,7 @@ from bag3d.common.resources.version import read_release_identity, write_json_ato
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.lineage import (
     FLOORS,
+    POINT_CLOUD_SOURCES,
     RECONSTRUCTION,
     RECONSTRUCTION_INPUT,
     MaterializationRef,
@@ -364,7 +365,7 @@ def _evaluate_features(
             "reconstructed buildings": len(reconstructed_buildings),
             "unreconstructed buildings": len(not_reconstructed),
             "CSV rows": len(cityobjects),
-            "point cloud sources": MetadataValue.json(sorted(point_clouds)),
+            POINT_CLOUD_SOURCES: MetadataValue.json(sorted(point_clouds)),
             **artifact_metadata(output_csv),
         },
     )
@@ -505,11 +506,15 @@ _EXTRACT_DATE_FIELDS = {
     ("cbs", "extract_cbs_key_figures"): "Year",
     ("cbs", "extract_cbs_buurtkaart"): "Year",
 }
-_AHN_PERIODS = {
-    "AHN3": ["2014", "2019"],
-    "AHN4": ["2020", "2022"],
-    "AHN5": ["2023", "2025"],
-    "AHN6": ["2025", "2027"],
+# Published acquisition seasons in the AHN acquisition maps and dated flight lines.
+_AHN_ACQUISITION = {
+    "AHN3": (["2014", "2019"], "https://www.ahn.nl/ontwikkeling-van-ahn"),
+    "AHN4": (["2020", "2022"], "https://www.ahn.nl/ahn-4"),
+    "AHN5": (
+        ["2023", "2024"],
+        "https://services.arcgis.com/nSZVuSZjHpEZZbRo/ArcGIS/rest/services/Inwinning_AHN/FeatureServer/3",
+    ),
+    "AHN6": (["2025", "2026"], "https://www.ahn.nl/dataroom"),
 }
 _UNDERPASS_SOURCES = {
     "AHN 5 m DTM": {
@@ -523,9 +528,9 @@ _UNDERPASS_SOURCES = {
     },
     "Street LiDAR": {
         "name": "Street LiDAR",
-        "description": "Mobiel ingewonnen puntenwolken op straatniveau, gebruikt voor gemeten plafondhoogten van overbouwingen.",
-        "author": None,
-        "website": "https://innovation.3dbag.nl/3dbag-pipeline/streetlidar/",
+        "description": "Niet-openbare puntenwolken op straatniveau, door de gemeente Amsterdam beschikbaar gesteld aan het 3DBAG-innovatieplatform. Gebruikt om plafondhoogten van overbouwingen te schatten.",
+        "author": "Gemeente Amsterdam",
+        "website": None,
         "dateType": "creation",
         "date": None,
         "licence": None,
@@ -628,15 +633,13 @@ def _build_sources(
                 "name": name,
                 "description": f"Actueel Hoogtebestand Nederland ({name}), puntenwolk (LAZ). Gebruikt voor de reconstructie of vergelijking van gebouwhoogten.",
                 "author": "Het Waterschapshuis",
-                "website": "https://www.ahn.nl/eerste-deel-ahn-6-beschikbaar"
-                if name == "AHN6"
-                else "https://www.ahn.nl/dataroom",
+                "website": website,
                 "dateType": "creation",
                 "date": period,
                 "licence": _CC0 if name in {"AHN3", "AHN4"} else _CC_BY,
             }
         }
-        for name, period in _AHN_PERIODS.items()
+        for name, (period, website) in _AHN_ACQUISITION.items()
         if name in point_clouds
     )
     sources.extend(
@@ -765,10 +768,18 @@ def metadata(
                         context,
                         f"{'/'.join(consumer)} is missing lineage for {'/'.join(source_key)}",
                     )
-    point_clouds = by_asset[("export", FEATURES)][0][1].get("point cloud sources", [])
+    reconstruction_events = by_asset[tuple(RECONSTRUCTION.path)]
+    point_clouds = set(
+        by_asset[("export", FEATURES)][0][1].get(POINT_CLOUD_SOURCES, [])
+    )
+    point_clouds.update(
+        source
+        for _, values, _ in reconstruction_events
+        for source in values.get(POINT_CLOUD_SOURCES, [])
+    )
     underpass_sources = {
         source
-        for _, values, _ in by_asset[tuple(RECONSTRUCTION.path)]
+        for _, values, _ in reconstruction_events
         for source in values.get("underpass height sources", [])
     }
 
