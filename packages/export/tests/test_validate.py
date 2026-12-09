@@ -293,6 +293,94 @@ class TestCityobjectValidateAttributes:
             for r in results
         )
 
+    @pytest.mark.parametrize(
+        ("lod", "angles", "expected"),
+        [
+            pytest.param(
+                "2.2", {"b3_azimut": 180, "b3_hellingshoek": 35.5}, [], id="numeric"
+            ),
+            pytest.param(
+                "2.2", {"b3_azimut": None, "b3_hellingshoek": None}, [], id="null"
+            ),
+            pytest.param(
+                "1.2",
+                {"b3_azimut": 180},
+                [
+                    AttributeValidationResultOne(
+                        "b3_azimut", AttributeValidationOutcome.SURFACE_EXTRA_ATTRIBUTES
+                    )
+                ],
+                id="extra-lod12",
+            ),
+            pytest.param(
+                "1.3",
+                {"b3_hellingshoek": 35.5},
+                [
+                    AttributeValidationResultOne(
+                        "b3_hellingshoek",
+                        AttributeValidationOutcome.SURFACE_EXTRA_ATTRIBUTES,
+                    )
+                ],
+                id="extra-lod13",
+            ),
+            pytest.param(
+                "2.2",
+                {"b3_hellingshoek": 35.5},
+                [
+                    AttributeValidationResultOne(
+                        "b3_azimut",
+                        AttributeValidationOutcome.SURFACE_MISSING_ATTRIBUTES,
+                    )
+                ],
+                id="missing-azimuth",
+            ),
+            pytest.param(
+                "2.2",
+                {"b3_azimut": 180},
+                [
+                    AttributeValidationResultOne(
+                        "b3_hellingshoek",
+                        AttributeValidationOutcome.SURFACE_MISSING_ATTRIBUTES,
+                    )
+                ],
+                id="missing-slope",
+            ),
+            pytest.param(
+                "2.2",
+                {"b3_azimut": "180", "b3_hellingshoek": 35.5},
+                [
+                    AttributeValidationResultOne(
+                        "b3_azimut", AttributeValidationOutcome.INCORRECT_DATA_TYPE
+                    )
+                ],
+                id="string-angle",
+            ),
+        ],
+    )
+    def test_roof_orientation_in_mixed_lods(self, specs, lod, angles, expected):
+        roof = {
+            "type": "RoofSurface",
+            "b3_z_dak_50p": 10.5,
+            "b3_z_dak_70p": 11.5,
+            "b3_z_dak_min": 9.5,
+            "b3_z_max": 12.5,
+        }
+        angles_by_lod = {
+            "1.2": {},
+            "1.3": {},
+            "2.2": {"b3_azimut": 180, "b3_hellingshoek": 35.5},
+        }
+        angles_by_lod[lod] = angles
+        building_part = {
+            "type": "BuildingPart",
+            "geometry": [
+                {"lod": geometry_lod, "semantics": {"surfaces": [roof | roof_angles]}}
+                for geometry_lod, roof_angles in angles_by_lod.items()
+            ],
+        }
+
+        assert list(cityobject_validate_attributes(specs, building_part)) == expected
+
 
 class TestGpkgValidateAttributes:
     """Test gpkg_validate_attributes function."""
@@ -307,9 +395,9 @@ class TestGpkgValidateAttributes:
                     "fields": [
                         {"name": "fid", "type": "Integer64", "nullable": False},
                         {
-                            "name": "attributes__b3_bag_bag_overlap",
+                            "name": "attribute__b3_bag_bag_overlap",
                             "type": "Real",
-                            "nullable": True,
+                            "nullable": False,
                         },
                     ],
                 }
@@ -320,6 +408,9 @@ class TestGpkgValidateAttributes:
         assert any(
             r.outcome == AttributeValidationOutcome.BUILDING_MISSING_ATTRIBUTES
             for r in results
+        )
+        assert all(
+            "attribute__b3_bag_bag_overlap" not in r.attribute_name for r in results
         )
 
         # GPKG with extra fields
@@ -372,12 +463,12 @@ class TestGpkgValidateAttributes:
                     "name": "building_multisurface_lod0",
                     "fields": [
                         {
-                            "name": "attributes__b3_val3dity_lod22",
+                            "name": "attribute__b3_val3dity_lod22",
                             "type": "StringList",
                             "nullable": True,
                         },  # Wrong type
                         {
-                            "name": "attributes__identificatie",
+                            "name": "attribute__identificatie",
                             "type": "String",
                             "nullable": True,
                         },  # Wrong nullable
