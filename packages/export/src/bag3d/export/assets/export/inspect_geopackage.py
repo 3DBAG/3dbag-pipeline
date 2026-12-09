@@ -13,15 +13,32 @@ def _identifier(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-def _ogr_json(runner: CommandRunner, path: Path, *, sql: str | None = None) -> dict:
+def gdal_directory(runner: CommandRunner, directory: Path) -> Path:
+    if runner.with_docker:
+        assert runner.container_mount_point is not None
+        return runner.container_mount_point
+    return directory.absolute()
+
+
+def _ogr_json(
+    runner: CommandRunner,
+    path: Path,
+    *,
+    sql: str | None = None,
+    member: str | None = None,
+) -> dict:
     options = (
         "-ro -al -so -json"
         if sql is None
         else f"-ro -json -features -dialect SQLite -sql {shlex.quote(sql)}"
     )
+    dataset = str(gdal_directory(runner, path.parent) / path.name)
+    if member is not None:
+        dataset = f"/vsizip/{{{dataset}}}/{member}"
     result = runner.run(
-        f"{{exe}} {options} '{{local_path}}/{path.name}'",
+        "{exe} {options} {dataset}",
         exe_name="ogrinfo",
+        kwargs={"options": options, "dataset": shlex.quote(dataset)},
         local_path=path.parent,
     )
     if not result.success:
@@ -39,6 +56,17 @@ def _ogr_json(runner: CommandRunner, path: Path, *, sql: str | None = None) -> d
             f"ogrinfo returned invalid JSON for {path} while reading "
             f"{sql or 'the layer schema'}. {exc}"
         ) from exc
+
+
+def ogr_sql_rows(
+    runner: CommandRunner, path: Path, sql: str, *, member: str | None = None
+) -> list[dict]:
+    result = _ogr_json(runner, path, sql=sql, member=member)
+    return [
+        feature["properties"]
+        for layer in result["layers"]
+        for feature in layer.get("features", [])
+    ]
 
 
 def inspect_geopackage(
@@ -108,12 +136,7 @@ def inspect_geopackage(
             ):
                 continue
             sql = f"SELECT COUNT(DISTINCT cityobject_id) AS invalid_count FROM {_identifier(name)} WHERE ST_IsValid(geom) = 0"
-            query = _ogr_json(runner, path, sql=sql)
-            rows = [
-                feature["properties"]
-                for result_layer in query.get("layers", [])
-                for feature in result_layer.get("features", [])
-            ]
+            rows = ogr_sql_rows(runner, path, sql)
             if len(rows) != 1 or type(rows[0].get("invalid_count")) is not int:
                 failures.append(
                     f"{path.name}: empty or invalid aggregate for query {sql!r}; observed layers: {sorted(observed)}"
