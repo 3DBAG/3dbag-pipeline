@@ -201,6 +201,13 @@ class IFCFileResults:
         zip_ok (bool): Whether the archive is valid and contains the expected
             number of IFC files (one per LoD).
         nr_ifc_files (int): Number of IFC files in the archive.
+        nr_building (int): Number of building features. Counted as the distinct
+            IfcBuilding entities without a PARTIAL composition across the IFC
+            files, because each LoD file only contains the objects with geometry
+            for that LoD.
+        nr_buildingpart (int): Number of building part features. Counted as the
+            distinct IfcBuilding entities with a PARTIAL composition across the
+            IFC files.
         attributes_with_errors (AttributeValidationResults): Attribute names with
             the error codes that they have.
         download (str): The URL of the file download.
@@ -209,6 +216,8 @@ class IFCFileResults:
 
     zip_ok: bool | None = None
     nr_ifc_files: int | None = None
+    nr_building: int | None = None
+    nr_buildingpart: int | None = None
     attributes_with_errors: AttributeValidationResults = field(
         default_factory=AttributeValidationResults
     )
@@ -690,27 +699,54 @@ def gpkg(
     return results
 
 
-def _read_ifc_property_sets(path: Path) -> dict[str, dict[str, str]]:
-    """Aggregate the property sets and value types of the IFC building entities."""
+@dataclass
+class _IFCFileContents:
+    """Property sets and building object names read from one IFC file.
+
+    Attributes:
+        property_sets (dict[str, dict[str, str]]): Property set name mapped to
+            property name and value type.
+        buildings (set[str]): Names of the IfcBuilding entities that are not a
+            building part.
+        buildingparts (set[str]): Names of the IfcBuilding entities with a
+            PARTIAL composition, i.e. the building parts.
+    """
+
+    property_sets: dict[str, dict[str, str]] = field(default_factory=dict)
+    buildings: set[str] = field(default_factory=set)
+    buildingparts: set[str] = field(default_factory=set)
+
+
+def _read_ifc_contents(path: Path) -> _IFCFileContents:
+    """Aggregate the property sets, buildings and building parts of an IFC file."""
     import ifcopenshell
 
     model = ifcopenshell.open(path)
-    property_sets: dict[str, dict[str, str]] = {}
+    contents = _IFCFileContents()
     for building in model.by_type("IfcBuilding"):
+        if building.Name is not None:
+            # Building parts are exported as IfcBuilding with CompositionType
+            # PARTIAL, regular buildings as IfcBuilding without it.
+            names = (
+                contents.buildingparts
+                if building.CompositionType == "PARTIAL"
+                else contents.buildings
+            )
+            names.add(building.Name)
         for rel in building.IsDefinedBy:
             if not rel.is_a("IfcRelDefinesByProperties"):
                 continue
             definition = rel.RelatingPropertyDefinition
             if not definition.is_a("IfcPropertySet"):
                 continue
-            properties = property_sets.setdefault(definition.Name, {})
+            properties = contents.property_sets.setdefault(definition.Name, {})
             for prop in definition.HasProperties:
                 if not prop.is_a("IfcPropertySingleValue"):
                     continue
                 value = prop.NominalValue
                 if value is not None and prop.Name not in properties:
                     properties[prop.Name] = value.is_a().upper()
-    return property_sets
+    return contents
 
 
 def ifc(
@@ -786,15 +822,20 @@ def ifc(
             results.nr_ifc_files = len(zf.namelist())
             zf.extractall(temp)
             property_sets: dict[str, dict[str, str]] = {}
+            buildings: set[str] = set()
+            buildingparts: set[str] = set()
             for member in zf.namelist():
                 if not member.lower().endswith(".ifc"):
                     continue
-                for name, properties in _read_ifc_property_sets(
-                    Path(temp) / member
-                ).items():
+                contents = _read_ifc_contents(Path(temp) / member)
+                buildings |= contents.buildings
+                buildingparts |= contents.buildingparts
+                for name, properties in contents.property_sets.items():
                     aggregated = property_sets.setdefault(name, {})
                     for prop_name, value_type in properties.items():
                         aggregated.setdefault(prop_name, value_type)
+            results.nr_building = len(buildings)
+            results.nr_buildingpart = len(buildingparts)
             for outcome in ifc_validate_attributes(specs, property_sets):
                 results.attributes_with_errors.add_error(outcome)
     except Exception as exc:  # noqa: BLE001

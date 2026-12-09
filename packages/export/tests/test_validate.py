@@ -34,6 +34,19 @@ def specs():
     return Specs3DBAGResource()
 
 
+def _write_ifc(path, entities):
+    """Write a minimal IFC file with the given (Name, CompositionType) buildings."""
+    import ifcopenshell
+
+    model = ifcopenshell.file(schema="IFC4")
+    for name, composition in entities:
+        data = {"GlobalId": ifcopenshell.guid.new(), "Name": name}
+        if composition is not None:
+            data["CompositionType"] = composition
+        model.create_entity("IfcBuilding", **data)
+    model.write(path)
+
+
 def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeypatch):
     file_store = FileStoreResource(root_dir=str(tmp_path))
     _, identity = initialize_release_identity(
@@ -56,9 +69,19 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
             )
     raw_obj = tile.with_name(f"{tile.name}-lod12.obj")
     raw_obj.write_text("raw export\n", encoding="utf-8")
+    ifc_dir = tmp_path / "ifc"
+    ifc_dir.mkdir()
+    ifc_members = {
+        "0": [("NL.IMBAG.Pand.0000000000000001", None)],
+        "1.2": [("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL")],
+        "1.3": [("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL")],
+        "2.2": [("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL")],
+    }
     with zipfile.ZipFile(tile.with_name("10-434-716-ifc.zip"), "w") as archive:
-        for lod in ("0", "1.2", "1.3", "2.2"):
-            archive.writestr(f"{tile.name}-{lod}.ifc", "")
+        for lod, entities in ifc_members.items():
+            member = ifc_dir / f"{tile.name}-{lod}.ifc"
+            _write_ifc(member, entities)
+            archive.write(member, member.name)
 
     def fake_val3dity(runner, path, report_path):
         assert path.is_file()
@@ -105,8 +128,51 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
     assert row["obj_nr_building"] == "1"
     for lod in ("12", "13", "22"):
         assert row[f"obj_nr_invalid_buildingpart_lod{lod}"] == "0"
+    assert row["ifc_zip_ok"] == "True"
+    assert row["ifc_nr_ifc_files"] == "4"
+    assert row["ifc_nr_building"] == "1"
+    assert row["ifc_nr_buildingpart"] == "1"
     assert list(tile.parent.glob("*.obj*")) == [raw_obj]
     assert raw_obj.read_text(encoding="utf-8") == "raw export\n"
+
+
+def test_ifc_counts_buildings_and_buildingparts_across_lods(tmp_path, specs):
+    """IFC counts are distinct objects over all LoD files, not per file."""
+    members = {
+        "tile-0.ifc": [("NL.IMBAG.Pand.0000000000000001", None)],
+        "tile-1.2.ifc": [
+            ("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL"),
+            ("NL.IMBAG.Pand.0000000000000001-1", "PARTIAL"),
+            # Repeated entity for the same object, must not be counted twice.
+            ("NL.IMBAG.Pand.0000000000000001-1", "PARTIAL"),
+        ],
+        "tile-1.3.ifc": [("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL")],
+        "tile-2.2.ifc": [("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL")],
+    }
+    with zipfile.ZipFile(tmp_path / "10-434-716-ifc.zip", "w") as archive:
+        for name, entities in members.items():
+            member = tmp_path / name
+            _write_ifc(member, entities)
+            archive.write(member, name)
+
+    system = MagicMock()
+    system.run.side_effect = [
+        CommandResult(0, "OK\nOK\nOK\nOK"),
+        CommandResult(0, "abc123  10-434-716-ifc.zip"),
+    ]
+    results = validate.ifc(
+        system,
+        tmp_path,
+        "10-434-716",
+        url_root="https://data.3dbag.nl",
+        version="2026.11.25",
+        specs=specs,
+    )
+
+    assert results.zip_ok is True
+    assert results.nr_ifc_files == 4
+    assert results.nr_building == 1
+    assert results.nr_buildingpart == 2
 
 
 class TestAttributeValidationOutcome:
