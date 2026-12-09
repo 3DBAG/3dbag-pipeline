@@ -26,23 +26,18 @@ stages/party_walls/{tile_id}/{tile_leaf}.city.jsonl          <-- adds shared_wal
         v
 stages/floors_estimation/{tile_id}/{tile_leaf}.city.jsonl    <-- adds b3_bouwlagen attribute
         |
-        |  4x tyler export assets (multi, 3dtiles lod12/13/22)
+        |  Tyler CityJSON and 3D Tiles export assets
         v
 stages/export/{version}/
-    +-- t/{tile_id}.<suffix>  (.city.json, .gpkg, .obj, .mtl)
+    +-- tiles/{level}/{x}/{y}/                          <-- CityJSON and converted tiles
     +-- ogc3dtiles/lod{12,13,22}/                        <-- Tyler
     +-- debug/quadtree.tsv                               <-- merged Tyler output
-    +-- sequence_header.json                             <-- generated before Tyler
         |
         |  archive, compression, validation assets
         v
 stages/export/{version}/
-    +-- t/{tile_id}.*.gz, *-obj.zip                    <-- compressed_tiles
-    +-- 3dbag_nl.gpkg, .gpkg.zip                           <-- geopackage_nl
-    +-- export_index.csv                                   <-- export_index
-    +-- reconstructed_features.csv                         <-- feature_evaluation
-    +-- metadata.json                                      <-- metadata (from DB)
-    +-- validate_compressed_files.csv                      <-- validate_compressed_files
+    +-- tiles/{level}/{x}/{y}/                          <-- distribution archives
+    +-- 3dbag_nl.gpkg.zip                                <-- national GeoPackage
 ```
 
 ## Stage details
@@ -79,7 +74,26 @@ convert those leaves in parallel. The export index records their availability
 before compression, and the national GeoPackage merges the per-tile
 GeoPackages from the same leaves.
 
-`feature_evaluation` is a side branch that enumerates features from the `reconstruction_index` (backed by `cityjson-index`) instead of walking `stages/reconstruction/` directly. It produces a CSV summary of reconstruction quality. Stage outputs are unchanged in shape and location.
+`feature_evaluation` reads the `reconstruction_index` and compares its building IDs with the reconstruction input table. It reports CityObject coverage, including which LoDs are present.
+
+#### Export artifact inventory
+
+Paths below are relative to the versioned export directory. The inventory explains what each file contains and which steps read it. For the actual path from a run, open the producer's materialization in Dagster.
+
+| File | Dagster producer | Contents and consumers | Dagster materialization metadata key |
+| --- | --- | --- | --- |
+| `debug/quadtree.tsv` | `export/merged_quadtree` | Merged Tyler grid and leaf flags. Tile conversions, the national GeoPackage, and the export index use the nonempty leaves. | `artifact path` |
+| `export_index.csv` | `export/export_index` | Distribution tile IDs, footprints, and format availability before compression. Used by compression, archive validation, and the webservice loader. Supplies footprints for the FlatGeobuf index. | `artifact path` |
+| `validate_compressed_files.csv` | `export/compressed_tiles_validation` | Per-tile archive checks, hashes, and download URLs after compression. Used by webservice publication and quality dashboard preparation. Supplies download information for the FlatGeobuf index. | `artifact path` |
+| `validate_3dtiles.csv` | `export/compressed_tiles_validation` | 3D Tiles metadata findings by LoD and attribute. Used to investigate export validation findings. | `3D Tiles report` |
+| `reconstructed_features.csv` | `export/feature_evaluation` | Reconstruction coverage, LoDs, and selected attributes by CityObject. Used by quality dashboard preparation. | `artifact path` |
+| `not_reconstructed_buildings.txt` | `export/feature_evaluation` | Input building IDs absent from the reconstruction output. Scheduled for removal once the feature CSV records `reconstruction_status` and can supply the same IDs. | `unreconstructed building IDs` |
+| `metadata.json` | `export/metadata` | Published dataset record. Tiling and validation currently read its edition, and deployment uses it to identify the release. [ADR 0006](adr/0006-release-identity-and-lineage.md) moves generation after validation. | `artifact path` |
+| `tile_index.fgb` | `deploy/tile_index` on `deploy-publish` | Public spatial download index used by the viewer and GIS clients. [Issue #584](https://github.com/3DBAG/3dbag-pipeline/issues/584) moves generation to export and combines footprints with validated download information. | `artifact path` |
+
+Older Tyler GeoPackage exports also produced `metadata.gpkg` as a spatial tile overview. See [issue #578](https://github.com/3DBAG/3dbag-pipeline/issues/578).
+
+For files written by an asset, record the absolute path with `MetadataValue.path()` in its output metadata. Use `artifact path` for the primary file and a descriptive key for each additional file. For example, `export/compressed_tiles_validation` lists both `/data/volume/stages/export/<version>/validate_compressed_files.csv` and `/data/volume/stages/export/<version>/validate_3dtiles.csv` when `/data/volume` is the configured file store. Keep run-specific counts next to those paths when they help explain the result. Add a URL separately when an artifact is served over HTTP. [Dagster asset metadata](https://docs.dagster.io/guides/build/assets/metadata-and-tags)
 
 ## Database as side channel
 
@@ -104,23 +118,14 @@ stages/
 |       +-- {tile_leaf}.city.jsonl
 +-- export/
     +-- {version}/
-        +-- t/
-        |   +-- {tile_id}.<suffix>
-        |       +-- {tile_id}.city.json[.gz]
-        |       +-- {tile_id}.gpkg[.gz]
-        |       +-- {tile_id}.obj
-        |       +-- {tile_id}.mtl
-        |       +-- {tile_id}-obj.zip
+        +-- tiles/{level}/{x}/{y}/
+        |   +-- {level}-{x}-{y}.city.json.gz
+        |   +-- {level}-{x}-{y}.gpkg.gz
+        |   +-- {level}-{x}-{y}-obj.zip
+        |   +-- {level}-{x}-{y}-ifc.zip
         +-- ogc3dtiles/
         |   +-- lod12/
         |   +-- lod13/
         |   +-- lod22/
-        +-- debug/quadtree.tsv
-        +-- sequence_header.json
-        +-- export_index.csv
-        +-- reconstructed_features.csv
-        +-- metadata.json
-        +-- 3dbag_nl.gpkg
         +-- 3dbag_nl.gpkg.zip
-        +-- validate_compressed_files.csv
 ```

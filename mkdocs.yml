@@ -70,4 +70,5 @@ nav:
     - adr/0003-building-surfaces-performance.md
     - adr/0004-cjindex-stage-interface-and-cityjsonseq.md
     - adr/0005-manifest-owned-versioning.md
+    - adr/0006-release-identity-and-lineage.md
   - API Reference: reference/
