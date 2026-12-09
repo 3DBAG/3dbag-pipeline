@@ -16,7 +16,7 @@
   },
   "tools": {
     "tyler": {
-      "version": "latest",
+      "version": "v1.0.0-alpha6",
       "image": {
         "repository": "docker.io/3dgi/tyler",
         "digest": "sha256:69c68e274d32d55ed7d3f05ed9407840532190647e587360a1894db693c24a01"
