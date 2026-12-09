@@ -1,0 +1,134 @@
+name: Build Tools Candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      pipeline_sha:
+        description: Full pipeline commit SHA
+        required: true
+        type: string
+      pipeline_ref:
+        description: Same-repository branch or develop merge queue ref at that SHA
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    outputs:
+      candidate: ${{ steps.config.outputs.candidate }}
+      fingerprint: ${{ steps.config.outputs.fingerprint }}
+      args: ${{ steps.config.outputs.args }}
+      contexts: ${{ steps.config.outputs.contexts }}
+      platform: ${{ steps.config.outputs.platform }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate source
+        env:
+          SHA: ${{ inputs.pipeline_sha }}
+          SOURCE_REF: ${{ inputs.pipeline_ref }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$SOURCE_REF" == refs/heads/* ]]
+          git check-ref-format "$SOURCE_REF"
+          git fetch --depth=1 origin "$SOURCE_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$SHA"
+          git worktree add --detach "$RUNNER_TEMP/tools-source" "$SHA"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - name: Resolve build inputs
+        id: config
+        run: |
+          set -euo pipefail
+          config=$(python3 scripts/manifest_versions.py tools-build-config --source "$RUNNER_TEMP/tools-source")
+          candidate=$(jq -er '.candidate' <<< "$config")
+          release=$(python3 scripts/manifest_versions.py env --format build-args | sed -n 's/^BAG3D_TOOLS_IMAGE_TAG=//p')
+          [[ "$candidate" == "${release%:*}":candidate-* ]]
+          {
+            echo "candidate=$candidate"
+            jq -r '"fingerprint=\(.fingerprint)", "platform=\(.platform)"' <<< "$config"
+            echo 'args<<BUILD_ARGS'
+            jq -r '.arguments | to_entries[] | "\(.key)=\(.value)"' <<< "$config"
+            echo BUILD_ARGS
+            echo 'contexts<<BUILD_CONTEXTS'
+            jq -r '.contexts | to_entries[] | "\(.key)=\(.value)"' <<< "$config"
+            echo BUILD_CONTEXTS
+          } >> "$GITHUB_OUTPUT"
+
+  candidate:
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: tools-candidate
+    concurrency:
+      group: tools-candidate-${{ needs.prepare.outputs.fingerprint }}
+      cancel-in-progress: false
+    outputs:
+      fingerprint: ${{ needs.prepare.outputs.fingerprint }}
+      digest: ${{ steps.result.outputs.digest }}
+    env:
+      CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+      FINGERPRINT: ${{ needs.prepare.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+        id: buildx
+      - name: Recheck candidate under the build lock
+        id: lookup
+        run: |
+          digest=$(python3 scripts/manifest_versions.py registry-digest "$CANDIDATE")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: steps.lookup.outputs.digest == ''
+        with:
+          ref: ${{ inputs.pipeline_sha }}
+          path: candidate-source
+          persist-credentials: false
+      - name: Build candidate locally
+        if: steps.lookup.outputs.digest == ''
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: ./candidate-source
+          file: ./candidate-source/docker/tools/Dockerfile
+          builder: ${{ steps.buildx.outputs.name }}
+          platforms: ${{ needs.prepare.outputs.platform }}
+          build-args: ${{ needs.prepare.outputs.args }}
+          build-contexts: ${{ needs.prepare.outputs.contexts }}
+          load: true
+          tags: ${{ env.CANDIDATE }}
+          cache-from: type=gha,scope=tools-candidate
+          cache-to: type=gha,scope=tools-candidate,mode=max
+      - name: Smoke-test candidate
+        if: steps.lookup.outputs.digest == ''
+        run: |
+          docker run --rm --network none --entrypoint /bin/bash "$CANDIDATE" \
+            /opt/3dbag-pipeline/tools-test.sh --dir /opt/3dbag-pipeline/tools
+      - name: Login to Docker Hub
+        if: steps.lookup.outputs.digest == ''
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          username: ${{ secrets.TOOLS_CANDIDATE_DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.TOOLS_CANDIDATE_DOCKER_HUB_ACCESS_TOKEN }}
+      - name: Publish smoke-tested candidate
+        if: steps.lookup.outputs.digest == ''
+        run: docker push "$CANDIDATE"
+      - name: Report candidate
+        id: result
+        env:
+          EXISTING_DIGEST: ${{ steps.lookup.outputs.digest }}
+          SHA: ${{ inputs.pipeline_sha }}
+        run: |
+          digest="$EXISTING_DIGEST"
+          if [[ -z "$digest" ]]; then
+            digest=$(python3 scripts/manifest_versions.py registry-digest "$CANDIDATE")
+          fi
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          printf 'Pipeline SHA: `%s`\n\nFingerprint: `%s`\n\nTools digest: `%s`\n' \
+            "$SHA" "$FINGERPRINT" "$digest" >> "$GITHUB_STEP_SUMMARY"

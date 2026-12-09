@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shlex
@@ -74,9 +75,9 @@ def manifest_path() -> Path:
     return repo_root() / "3dbag-manifest.json"
 
 
-def load_manifest() -> dict[str, Any]:
+def load_manifest(path: Path | None = None) -> dict[str, Any]:
     """Load the manifest after confirming that it exists."""
-    path = manifest_path()
+    path = manifest_path() if path is None else path
     if not path.exists():
         raise ValueError(f"Manifest not found: {path}")
     content = path.read_text(encoding="utf-8")
@@ -153,10 +154,8 @@ def environment_values(manifest: dict[str, Any]) -> dict[str, str]:
             require_string(tools_image["repository"], "images.tools.repository"),
             require_string(tools_image["version"], "images.tools.version"),
         ),
-        "BAG3D_TOOLS_IMAGE": image_reference(
-            require_string(tools_image["repository"], "images.tools.repository"),
-            require_string(tools_image["version"], "images.tools.version"),
-            require_string(tools_image["digest"], "images.tools.digest"),
+        "BAG3D_TOOLS_IMAGE": (
+            f"{tools_image['repository']}@{tools_image['digest']}"
         ),
     }
     for image_name, variable_name in PIPELINE_IMAGES.items():
@@ -204,52 +203,137 @@ def manifest_at_revision(revision: str) -> dict[str, Any]:
     return manifest
 
 
-def changed_tools_build_paths(base_revision: str) -> set[str]:
-    """Return tracked tools-image build paths changed since a Git revision."""
+def tools_build_files(dockerfile: str) -> set[str]:
+    """Collect context files used by the tools Dockerfile."""
+    paths = {".dockerignore", "docker/tools/Dockerfile"}
+    for line in dockerfile.splitlines():
+        if not re.match(r"^(COPY|ADD)\s", line, re.IGNORECASE):
+            continue
+        tokens = shlex.split(line)
+        if any(token.startswith("--from=") for token in tokens):
+            continue
+        if any(token.startswith("--") for token in tokens[1:]) or "[" in line:
+            raise ValueError(f"Unsupported tools Dockerfile context instruction: {line}")
+        paths.update(tokens[1:-1])
+    normalized = {Path(path) for path in paths}
+    if any(path.is_absolute() or ".." in path.parts for path in normalized):
+        raise ValueError("Tools Dockerfile context paths must be relative to the build context")
+    return {path.as_posix() for path in normalized}
+
+
+def tools_build_args(manifest: dict[str, Any]) -> dict[str, str]:
+    """Return all explicitly supplied CI tools build arguments."""
+    return {
+        "JOBS": "2",
+        "VERSION": manifest["images"]["tools"]["version"],
+        **docker_build_args(manifest),
+    }
+
+
+def registry_digest(reference: str) -> str:
+    """Resolve a registry reference, allowing only a confirmed manifest miss."""
     try:
         result = subprocess.run(
-            [
-                "git",
-                "diff",
-                "--name-only",
-                base_revision,
-                "HEAD",
-                "--",
-                "docker/tools",
-                "tools-build.sh",
-                "tools-test.sh",
-                "scripts/manifest_versions.py",
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            cwd=repo_root(),
+            ["docker", "buildx", "imagetools", "inspect", "--format",
+             "{{.Manifest.Digest}}", reference],
+            check=True, capture_output=True, text=True,
         )
     except subprocess.CalledProcessError as error:
-        message = error.stderr.strip() or "git diff failed"
-        raise ValueError(f"Cannot compare tools-image inputs with {base_revision}: {message}") from error
-    return {path for path in result.stdout.splitlines() if path}
+        message = error.stderr.strip()
+        # Buildx canonicalizes Docker Hub names before reporting a missing manifest.
+        references = {reference, f"docker.io/{reference}"}
+        if "/" not in reference:
+            references.add(f"docker.io/library/{reference}")
+        if message in {
+            f"ERROR: {name}: {reason}"
+            for name in references
+            for reason in ("not found", "manifest unknown")
+        }:
+            return ""
+        raise ValueError(f"Cannot resolve {reference}: {message}") from error
+    digest = result.stdout.strip()
+    if DIGEST_PATTERN.fullmatch(digest) is None:
+        raise ValueError(f"Registry returned an invalid digest for {reference}")
+    return digest
+
+
+def tools_build_config(manifest: dict[str, Any], source: Path) -> dict[str, Any]:
+    """Resolve and fingerprint the exact inputs used by the candidate build."""
+    dockerfile = (source / "docker/tools/Dockerfile").read_text(encoding="utf-8")
+    arguments = tools_build_args(manifest)
+    if any(re.search(r"[\s,]", value) for value in arguments.values()):
+        raise ValueError("Tools build arguments must be single values")
+    contexts: dict[str, str] = {}
+    stages = {"scratch"}
+    from_lines = [line for line in dockerfile.splitlines() if re.match(r"^FROM\s", line, re.IGNORECASE)]
+    for line in from_lines:
+        match = re.fullmatch(r"FROM\s+(\S+)(?:\s+AS\s+(\S+))?", line.strip(), re.IGNORECASE)
+        if match is None:
+            raise ValueError(f"Unsupported tools Dockerfile base instruction: {line}")
+        image, stage = match.groups()
+        if image.startswith("${") and image.endswith("}"):
+            reference = arguments.get(image[2:-1], "")
+            if DIGEST_PATTERN.fullmatch(reference.partition("@")[2]) is None:
+                raise ValueError(f"Source image must be pinned: {image}")
+        elif image not in stages:
+            digest = registry_digest(image)
+            if not digest:
+                raise ValueError(f"Base image does not exist: {image}")
+            contexts[image] = f"docker-image://{image.split('@')[0]}@{digest}"
+        if stage is not None:
+            stages.add(stage)
+    config = {
+        "platform": "linux/amd64",
+        "arguments": arguments,
+        "contexts": contexts,
+        "files": {
+            path: hashlib.sha256((source / path).read_bytes()).hexdigest()
+            for path in tools_build_files(dockerfile)
+        },
+    }
+    fingerprint = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
+    repository = manifest["images"]["tools"]["repository"]
+    return {
+        **config,
+        "fingerprint": fingerprint,
+        "candidate": f"{repository}:candidate-{fingerprint}",
+    }
 
 
 def tools_image_publish_required(manifest: dict[str, Any], base_revision: str) -> bool:
-    """Return whether a change requires publishing a new tools image."""
+    """Detect changes to effective build inputs without consulting the registry."""
     previous = manifest_at_revision(base_revision)
-    current_tools = require_mapping(manifest["tools"], "tools")
-    previous_tools = require_mapping(previous.get("tools"), "previous tools")
-    current_tools_image = require_mapping(manifest["images"]["tools"], "images.tools")
-    previous_images = require_mapping(previous.get("images"), "previous images")
-    previous_tools_image = require_mapping(previous_images.get("tools"), "previous images.tools")
-
-    tools_changed = current_tools != previous_tools or bool(changed_tools_build_paths(base_revision))
-    publish_reference_changed = any(
-        current_tools_image.get(field) != previous_tools_image.get(field)
-        for field in ("repository", "version")
-    )
-    if tools_changed and current_tools_image["version"] == previous_tools_image.get("version"):
-        raise ValueError(
-            "Tools-image inputs changed but images.tools.version was not bumped"
+    current_image = manifest["images"]["tools"]
+    previous_image = previous["images"]["tools"]
+    dockerfile = (repo_root() / "docker/tools/Dockerfile").read_text(encoding="utf-8")
+    try:
+        result = subprocess.run(
+            ["git", "diff", "--name-only", base_revision, "HEAD", "--",
+             *sorted(tools_build_files(dockerfile))],
+            check=True, capture_output=True, text=True, cwd=repo_root(),
         )
-    return tools_changed or publish_reference_changed
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"Cannot compare tools-image inputs: {error.stderr.strip()}") from error
+    changed = bool(result.stdout) or tools_build_args(manifest) != tools_build_args(previous)
+    changed |= current_image["repository"] != previous_image["repository"]
+    if changed and current_image["version"] == previous_image["version"]:
+        raise ValueError("Tools-image inputs changed but images.tools.version was not bumped")
+    return changed
+
+
+def verify_tools_candidate(manifest: dict[str, Any]) -> str:
+    """Require the committed tools pin to match a smoke-tested candidate."""
+    config = tools_build_config(manifest, repo_root())
+    candidate = config["candidate"]
+    digest = registry_digest(candidate)
+    if not digest or digest != manifest["images"]["tools"]["digest"]:
+        version = manifest["images"]["tools"]["version"]
+        raise ValueError(
+            f"Expected a matching tools pin for {candidate}. Dispatch Build Tools Candidate "
+            "on develop for this exact revision, then commit the tested digest with "
+            f"set-tools-image-digest DIGEST --expected-version {version}."
+        )
+    return digest
 
 
 def set_tools_image_digest(manifest: dict[str, Any], digest: str, expected_version: str) -> None:
@@ -374,6 +458,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="report whether changes since a Git revision require publishing a tools image",
     )
     publish_check_parser.add_argument("base_revision")
+    config_parser = subparsers.add_parser("tools-build-config")
+    config_parser.add_argument("--source", type=Path, default=repo_root())
+    lookup_parser = subparsers.add_parser("registry-digest")
+    lookup_parser.add_argument("reference")
+    subparsers.add_parser("verify-tools-candidate")
     digest_parser = subparsers.add_parser(
         "set-tools-image-digest", help="set the digest produced by a tools-image publication"
     )
@@ -386,6 +475,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run(args: argparse.Namespace) -> None:
     """Run the requested manifest operation."""
+    if args.command == "registry-digest":
+        print(registry_digest(args.reference))
+        return
+    if args.command == "tools-build-config":
+        manifest = load_manifest(args.source / "3dbag-manifest.json")
+        validate_manifest(manifest)
+        print(json.dumps(tools_build_config(manifest, args.source)))
+        return
     manifest = load_manifest()
     validate_manifest(manifest)
     if args.command == "validate":
@@ -409,6 +506,8 @@ def run(args: argparse.Namespace) -> None:
         emit_values(docker_build_args(manifest), "build-args")
     elif args.command == "tools-image-publish-required":
         print(str(tools_image_publish_required(manifest, args.base_revision)).lower())
+    elif args.command == "verify-tools-candidate":
+        print(verify_tools_candidate(manifest))
     elif args.command == "set-tools-image-digest":
         set_tools_image_digest(manifest, args.digest, args.expected_version)
         print("Updated images.tools.digest.")

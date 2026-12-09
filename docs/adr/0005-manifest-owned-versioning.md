@@ -76,15 +76,15 @@ Every command first loads and validates the manifest, so malformed versions, mis
 | `sync`                           | Writes the manifest pipeline version to the repository's `pyproject.toml` files and updates local-package versions in `uv.lock` using uv's normalized PEP 440 form. Run it after changing `version`; it does not resolve or upgrade third-party dependencies.                         |
 | `env`                            | Produces the complete tools and pipeline image references derived from the manifest. `make` consumes its default format, Compose receives the exported values, `--format shell` supports direct Compose use, and CI uses `--format build-args` for downstream pipeline Docker builds. |
 | `build-args`                     | Produces the tools-image build arguments: immutable `repository:version@digest` references for Docker-delivered tools and version arguments for source-built tools. This is the only path used by Make and CI to supply those values before Docker evaluates `FROM`.                  |
-| `tools-image-publish-required`   | Compares the current commit with a supplied Git revision. It detects tools-image inputs and fails when they changed without a new `images.tools.version`; the tools workflow uses its `true`/`false` output to avoid rebuilding on its digest-only follow-up commit.                   |
+| `tools-image-publish-required`   | Compares the current commit with a supplied Git revision. It detects tools-image inputs and fails when they changed without a new `images.tools.version`; integration and promotion use its `true`/`false` output to detect tools changes.                   |
 | `set-tools-image-digest`         | Changes only `images.tools.digest` after CI has pushed a new tools tag. It requires the expected tools version, preventing a delayed workflow from pinning a digest to a newer version.                                                                        |
 | `value pipeline` / `value tools` | Returns the one version needed where a scalar is required: respectively the release-tagged pipeline image version or independently versioned tools-image tag. Release and publishing workflows use this instead of parsing JSON themselves.                                           |
 
 ### CI and release behavior
 
-- The tools-image workflow runs on changes to its build context merged to `develop`, or on manual dispatch. For automatic runs, it requires a new tools version whenever tools-image inputs change;
-  it also rejects an already published tag. It publishes `BAG3D_TOOLS_IMAGE_TAG`, receives the pushed digest from Buildx, and commits that digest to `images.tools.digest`. The digest-only commit
-  does not rebuild the image. Release tags do not rebuild the tools image.
+- Maintainers build a smoke-tested candidate for the exact pipeline revision and
+  commit its digest in the tools-changing PR. Integration checks the pin before
+  deployment. Promotion attaches the version tag to the tested digest after merge.
 - The pipeline-image workflow accepts only vYYYY.MM.DD tags, requires the tag to match manifest.version, and publishes core, floors-estimation, party-walls, export, and Dagster images using their
   complete
   `BAG3D_*_IMAGE` resolver outputs.
@@ -98,13 +98,13 @@ Every command first loads and validates the manifest, so malformed versions, mis
 1. Edit its tools entry in the manifest.
 2. Set a new `images.tools.version`, using a new `YYYY.MM.DD.N` tag when needed.
 3. Run `make sync_versions`, `python3 scripts/manifest_versions.py check`, and `make docker_build_tools`.
-4. Merge to `develop`. CI publishes the new tag and commits the returned digest; do not start a pipeline release until that digest commit has landed.
+4. Build and pin the candidate, then pass integration and merge to `develop`.
 
 ### Update a Docker-delivered tool
 
 1. Update version, image.repository, and image.digest together.
 2. Set a new `images.tools.version`, using a new `YYYY.MM.DD.N` tag when needed.
-3. Merge to `develop`. CI publishes the tag once and updates `images.tools.digest` with the returned digest. Later pipeline releases use the resulting `tag@digest` base-image reference.
+3. Build and pin the candidate, then pass integration and merge to `develop`.
 
 ### Release the pipeline
 

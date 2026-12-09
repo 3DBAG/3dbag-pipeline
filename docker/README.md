@@ -30,12 +30,35 @@ If you need to add a new tool to be used in the pipeline you can one of the foll
 
 To change any tools-image input, update the relevant manifest entry and assign a new
 `images.tools.version` (use `YYYY.MM.DD.N` when more than one tools image is released
-on a day). CI rejects a changed tools input without a new version and rejects any tag
-that already exists. It publishes the tag once, then commits the resulting
-`images.tools.digest` to `develop`. Compose and pipeline image builds consume the
-resulting `repository:version@digest` reference; only the publication job uses the
-tag-only reference. Pipeline release images are all tagged with the top-level manifest
-version.
+on a day). Dispatch **Build Tools Candidate** from `develop` with the full commit
+SHA and its same-repository branch ref. The workflow reuses a smoke-tested image
+when the build fingerprint already exists. Pin the digest from the run summary
+with `python3 scripts/manifest_versions.py set-tools-image-digest DIGEST --expected-version VERSION`
+and commit it in the tools-changing PR.
+
+Integration validates the exact develop merge-queue SHA and reports the tools
+image it deploys. If a queue combination changes the tools inputs, dispatch the
+candidate workflow with that queue ref and SHA, then update the PR pin. To rerun
+integration manually before promotion, dispatch **Test Integration** with the
+current queue ref and its exact SHA. Compose and pipeline builds pull by
+`repository@digest`.
+
+For rollout, configure the GitHub `tools-candidate` environment for deployments
+from protected `develop` only. Put the candidate repository's write credentials
+in the environment as `TOOLS_CANDIDATE_DOCKER_HUB_USERNAME` and
+`TOOLS_CANDIDATE_DOCKER_HUB_ACCESS_TOKEN`. Restrict registry writers and make
+candidate and release tags immutable. After the candidate passes Gilfoyle
+integration against freshly generated tiles, enable `TOOLS_IMAGE_PROMOTION=true`.
+Use **Publish Images Tools** on `develop` to promote a tested pin that merged
+while promotion was disabled. Keep previous digests available and revert
+coupled pipeline changes and their tools pins together.
+
+The build fingerprint includes the tools Dockerfile, its local copy sources
+(including the embedded smoke-test script), the context ignore rules, effective
+build arguments, the target platform, and base and source image digests.
+Integration's deployment trigger also includes Python code, manifests, and
+other Docker configuration because those changes can affect the deployed
+pipeline. Those triggers can schedule an integration run without a tools build.
 
 
 [`3dgi/3dbag-pipeline-core`](https://hub.docker.com/r/3dgi/3dbag-pipeline-core) 
