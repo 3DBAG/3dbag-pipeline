@@ -3,6 +3,7 @@ CREATE TABLE ${export_index}
     tile_id      text,
     has_cityjson boolean,
     has_gpkg     boolean,
+    has_ifc      boolean,
     has_obj      boolean,
     wkt          geometry(Polygon, 28992)
 );
@@ -50,5 +51,10 @@ CREATE TABLE ${validate_compressed_files}
     gpkg_nr_invalid_2d_geom           text,
     gpkg_attributes_with_errors       text,
     gpkg_download                     text,
-    gpkg_sha256                       text
+    gpkg_sha256                       text,
+    ifc_zip_ok                        text,
+    ifc_nr_ifc_files                   text,
+    ifc_attributes_with_errors         text,
+    ifc_download                       text,
+    ifc_sha256                         text
 );

@@ -1,6 +1,9 @@
+from uuid import uuid4
+
 from bag3d.common.resources.executables import GDALResource
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.types import Path
+from bag3d.common.utils.lineage import TOOLS, files_metadata, tool_version
 from bag3d.common.utils.geodata import add_info, ogrinfo
 from bag3d.common.utils.requests import download_extract
 from dagster import (
@@ -8,6 +11,7 @@ from dagster import (
     Config,
     DataVersion,
     Output,
+    MetadataValue,
     asset,
     get_dagster_logger,
 )
@@ -40,7 +44,7 @@ def extract_top10nl(
         featuretypes=config.featuretypes,
         data_format="gml",
         geofilter=config.geofilter,
-        download_dir=file_store.path,
+        download_dir=file_store.create_subdir(f"top10nl-extract/{uuid4().hex}"),
     )
     extract_path = Path(metadata["Extract Path"].value)
     logger.info(f"Downloaded {extract_path}")
@@ -55,6 +59,8 @@ def extract_top10nl(
         xsd=metadata["XSD"],
     )
     add_info(metadata, info)
+    metadata.update(files_metadata([extract_path]))
+    metadata[TOOLS] = MetadataValue.json({"gdal": tool_version(gdal.runner, "ogr2ogr")})
     return Output(
         extract_path,
         metadata=metadata,

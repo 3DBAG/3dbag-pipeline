@@ -59,7 +59,11 @@ class DagsterDeployment(StrEnum):
         )
 
 
-version = ReleaseVersionResource(version=os.getenv("BAG3D_RELEASE_VERSION"))  # type: ignore[arg-type]
+version = ReleaseVersionResource(
+    version=os.getenv("BAG3D_RELEASE_VERSION"),
+    release_key=os.getenv("BAG3D_RELEASE_KEY"),
+    edition=os.getenv("BAG3D_RELEASE_EDITION"),
+)
 
 specs = Specs3DBAGResource()
 

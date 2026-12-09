@@ -36,9 +36,7 @@ def main() -> None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
 
-        indexed = read_indexed_tile_ids(
-            export_index(file_store, release, merged, tiles).value
-        )
+        indexed = read_indexed_tile_ids(export_index(None, merged, tiles).value)
         print("Expected tile IDs: ['3/8/4', '4/16/8']")
         print("Observed tile IDs:", indexed)
         assert indexed == ["3/8/4", "4/16/8"]

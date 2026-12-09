@@ -1,17 +1,33 @@
 """IFC tile export."""
 
 from concurrent.futures import ProcessPoolExecutor
+from importlib.metadata import version as package_version
 from itertools import islice
 from os import getenv
 from pathlib import Path
 
-from bag3d.common.resources.files import FileStoreResource, TilesDirResource
-from bag3d.common.resources.version import ReleaseVersionResource
-from dagster import AssetIn, Config, MetadataValue, Output, asset, get_dagster_logger
+from bag3d.common.resources.files import TilesDirResource
+from bag3d.common.utils.lineage import TOOLS, artifact_metadata, references_metadata
+from dagster import (
+    AssetExecutionContext,
+    AssetIn,
+    Config,
+    MetadataValue,
+    Output,
+    asset,
+    get_dagster_logger,
+)
 from pydantic import Field
 
 from bag3d.export.assets.export.convert import distribution_cityjson_tiles
 from bag3d.export.ifc.convert import LODS, convert_cityjson_to_ifc
+from bag3d.export.lineage import (
+    CITYJSON,
+    QUADTREE,
+    export_inputs,
+    export_key,
+    quadtree_export_dir,
+)
 
 logger = get_dagster_logger("export.ifc")
 
@@ -36,13 +52,13 @@ def _convert_tile(args: tuple[Path, bool]) -> list[Path]:
 
 @asset(
     ins={"merged_quadtree": AssetIn(key_prefix="export")},
+    deps={export_key(CITYJSON)},
     pool="export_conversion",
 )
 def reconstruction_output_ifc(
+    context: AssetExecutionContext,
     config: IFCConfig,
     merged_quadtree: Path,
-    file_store: FileStoreResource,
-    version: ReleaseVersionResource,
     tiles_dir: TilesDirResource,
 ) -> Output[None]:
     """Tiles for distribution in IFC format.
@@ -52,42 +68,51 @@ def reconstruction_output_ifc(
     by ``compressed_tiles``. Runs after the CityJSON tiles are generated and
     before they are gzipped by ``compressed_tiles``.
     """
-    export_dir = file_store.stage_subdir("export", version.version)
+    export_dir = quadtree_export_dir(merged_quadtree)
     path_tiles_dir = export_dir / tiles_dir.name
-    cityjson_files = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
+    with export_inputs(context, CITYJSON, **{QUADTREE: merged_quadtree}) as refs:
+        cityjson_files = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
 
-    logger.info(
-        "Converting %d CityJSON tiles under %s to IFC at LoDs %s with %d workers",
-        len(cityjson_files),
-        path_tiles_dir,
-        ", ".join(LODS),
-        config.concurrency,
-    )
-    args = [(path, config.ignore_duplicate_keys) for path in cityjson_files]
-    produced = 0
-    failed: list[Path] = []
-    with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
-        for cityjson_path, ifc_files in zip(
-            cityjson_files, executor.map(_convert_tile, args)
-        ):
-            if ifc_files:
-                produced += len(ifc_files)
-            else:
-                failed.append(cityjson_path)
-
-    if failed:
-        sample = ", ".join(str(path) for path in islice(failed, 10))
-        raise RuntimeError(
-            f"IFC conversion produced no files for {len(failed)} of {len(cityjson_files)} "
-            f"tiles under {path_tiles_dir}. Check the input CityJSON and write permissions. "
-            f"Example inputs: {sample}"
+        logger.info(
+            "Converting %d CityJSON tiles under %s to IFC at LoDs %s with %d workers",
+            len(cityjson_files),
+            path_tiles_dir,
+            ", ".join(LODS),
+            config.concurrency,
         )
+        args = [(path, config.ignore_duplicate_keys) for path in cityjson_files]
+        produced = []
+        failed: list[Path] = []
+        with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
+            for cityjson_path, ifc_files in zip(
+                cityjson_files, executor.map(_convert_tile, args)
+            ):
+                if ifc_files:
+                    produced.extend(ifc_files)
+                else:
+                    failed.append(cityjson_path)
+
+        if failed:
+            sample = ", ".join(str(path) for path in islice(failed, 10))
+            raise RuntimeError(
+                f"IFC conversion produced no files for {len(failed)} of {len(cityjson_files)} "
+                f"tiles under {path_tiles_dir}. Check the input CityJSON and write permissions. "
+                f"Example inputs: {sample}"
+            )
     return Output(
         None,
         metadata={
             "artifact path": MetadataValue.path(path_tiles_dir),
             "CityJSON tiles converted": len(cityjson_files),
-            "IFC files written": produced,
+            "IFC files written": len(produced),
+            **artifact_metadata(path_tiles_dir, produced),
+            **references_metadata(refs),
+            TOOLS: MetadataValue.json(
+                {
+                    "IfcOpenShell": package_version("ifcopenshell"),
+                    "cjio": package_version("cjio"),
+                }
+            ),
             "LoDs": ", ".join(LODS),
         },
     )

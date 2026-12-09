@@ -30,7 +30,7 @@ class FileStoreResource(ConfigurableResource):
         """Return the root directory as a Path, creating it if it does not exist."""
         p = Path(self.root_dir).resolve()
         if not p.is_dir():
-            p.mkdir(parents=True)
+            p.mkdir(parents=True, exist_ok=True)
             p.chmod(mode=0o777)
             logger.info(f"Created directory {p}")
         return p

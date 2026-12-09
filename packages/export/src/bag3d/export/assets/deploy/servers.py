@@ -1,73 +1,174 @@
 """Deploy 3D BAG to the publication server and perform the final steps of the release"""
 
+import csv
+import json
+import re
+import shlex
 import tarfile
+from tempfile import TemporaryDirectory
+from collections.abc import Callable
 from pathlib import Path
 
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.server_transfer import ServerTransferResource
-from bag3d.common.resources.version import ReleaseVersionResource
+from bag3d.common.resources.files import FileStoreResource
+from bag3d.common.resources.version import read_release_identity
+from bag3d.common.utils.lineage import (
+    INPUTS,
+    MaterializationRef,
+    artifact_metadata,
+    handoff_error,
+    select_input,
+    sha256_file,
+    verify_artifact,
+)
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.database import load_sql
-from dagster import AssetIn, AssetKey, MetadataValue, Output, asset, get_dagster_logger
+from dagster import (
+    AssetExecutionContext,
+    AssetIn,
+    AssetKey,
+    MetadataValue,
+    Output,
+    asset,
+    get_dagster_logger,
+)
 
-from bag3d.export.assets.export.metadata import read_export_edition
+from bag3d.export.assets.export.validate import TileResults
+from bag3d.export.lineage import PUBLISHED_ASSETS, RETIRED_FILES, export_key
 
 logger = get_dagster_logger("deploy")
 
 
 @asset(
-    ins={"metadata": AssetIn(key_prefix="export")},
-    deps=[
-        AssetKey(("export", "geopackage")),
-        AssetKey(("export", "export_index")),
-        AssetKey(("export", "compressed_tiles")),
-        AssetKey(("export", "compressed_tiles_validation")),
-        AssetKey(("export", "reconstruction_output_ifc")),
-        AssetKey(("export", "reconstruction_output_gpkg")),
-        AssetKey(("export", "reconstruction_output_3dtiles_lod12")),
-        AssetKey(("export", "reconstruction_output_3dtiles_lod13")),
-        AssetKey(("export", "reconstruction_output_3dtiles_lod22")),
-        AssetKey(("export", "reconstruction_output_obj")),
-    ],
+    ins={
+        "metadata": AssetIn(key_prefix="export"),
+        "release_identity": AssetIn(key_prefix="export"),
+    }
 )
-def compressed_export(metadata: Path, version: ReleaseVersionResource) -> Output[Path]:
-    """Create a compressed tar.gz archive containing the complete 3D BAG export.
-    The archive will be named `export_<version>.tar.gz`.
-
-    Args:
-        metadata: Path to the 3DBAG metadata file
-        version: Version resource
-
-    Returns:
-        Output: Path to the created export_{version}.tar.gz file with size metadata
-    """
-    export_dir = metadata.parent
-    version_str = version.version
-    output_tarfile = export_dir.parent / f"export_{version_str}.tar.gz"
-    logger.info(
-        "Archiving release %s from %s to %s", version_str, export_dir, output_tarfile
+def compressed_export(
+    context: AssetExecutionContext,
+    metadata: Path,
+    release_identity: Path,
+    file_store: FileStoreResource,
+) -> Output[Path]:
+    """Package the selected release outputs after checking the final publication record."""
+    identity = read_release_identity(release_identity)
+    export_dir = identity.export_dir(file_store)
+    if metadata != export_dir / "metadata.json":
+        raise handoff_error(
+            context, f"Metadata {metadata} does not belong to {export_dir}"
+        )
+    metadata_ref = select_input(context, export_key("metadata"))
+    verify_artifact(context, metadata_ref, metadata)
+    citation = json.loads(metadata.read_text(encoding="utf-8"))["identificationInfo"][
+        "citation"
+    ]
+    if (citation["edition"], citation["identifier"]) != (
+        identity.edition,
+        identity.uuid,
+    ):
+        raise handoff_error(
+            context, "Packaged metadata edition or UUID differs from release identity"
+        )
+    receipt_path = (
+        file_store.path / "release-state" / f"metadata-{identity.release_key}.json"
     )
+    if not receipt_path.is_file():
+        raise handoff_error(
+            context, f"Missing finalized release state at {receipt_path}"
+        )
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if receipt["metadata sha256"] != sha256_file(metadata):
+        raise handoff_error(
+            context, f"Final metadata differs from release state at {receipt_path}"
+        )
+    final_event = metadata_ref.resolve(context.instance).asset_materialization
+    assert final_event is not None
+    if final_event.metadata[INPUTS].value != receipt["references"]:
+        raise handoff_error(
+            context, f"Final metadata references differ from {receipt_path}"
+        )
+    refs = [MaterializationRef(**record) for record in receipt["references"]]
+    if {tuple(ref.asset_key) for ref in refs} != {
+        ("export", name) for name in PUBLISHED_ASSETS
+    }:
+        raise handoff_error(context, "Incomplete references in finalized release state")
+
+    # Package the exact selected archive files. The tiles directory can still contain
+    # artifacts from earlier exports of a different distribution grid.
+    files = set()
+    for ref in refs:
+        files.update(verify_artifact(context, ref))
+    files.update((export_dir / "debug").glob("quadtree_level-*.tsv"))
+    flatgeobuf = export_dir / "tile_index.fgb"
+    if flatgeobuf.is_file():
+        files.add(flatgeobuf)
+    files.difference_update(export_dir / filename for filename in RETIRED_FILES)
+    if not all(path.is_relative_to(export_dir) for path in files):
+        raise handoff_error(context, f"Selected files are outside {export_dir}")
+
+    archive_name = f"export_{identity.staging_key}"
+    output_tarfile = export_dir.parent / f"{archive_name}.tar.gz"
     try:
-        with tarfile.open(output_tarfile, "w:gz") as tar:
-            tar.add(export_dir, arcname=f"export_{version_str}")
+        with TemporaryDirectory(dir=export_dir.parent) as temp:
+            temporary = Path(temp) / output_tarfile.name
+            with tarfile.open(temporary, "w:gz") as tar:
+                tar.add(metadata, arcname=f"{archive_name}/metadata.json")
+                for path in sorted(files):
+                    tar.add(
+                        path,
+                        arcname=f"{archive_name}/{path.relative_to(export_dir)}",
+                        recursive=False,
+                    )
+            for ref in [metadata_ref, *refs]:
+                verify_artifact(context, ref)
+            temporary.replace(output_tarfile)
     except (OSError, tarfile.TarError) as exc:
         raise RuntimeError(
-            f"Could not archive {export_dir} to {output_tarfile}. "
-            f"Check that the export files are readable and the target has free space. {exc}"
+            f"Could not archive release {identity.release_key} from {export_dir}"
         ) from exc
-    metadata_output = {
-        "size [Gb]": output_tarfile.stat().st_size * 1e-9,
-        "artifact path": MetadataValue.path(output_tarfile),
-        "source directory": MetadataValue.path(export_dir),
-        "release": version_str,
-    }
-    return Output(output_tarfile, metadata=metadata_output)
+    return Output(
+        output_tarfile,
+        metadata={
+            "size [Gb]": output_tarfile.stat().st_size * 1e-9,
+            "artifact path": MetadataValue.path(output_tarfile),
+            **artifact_metadata(output_tarfile),
+            "source directory": MetadataValue.path(export_dir),
+            "release": identity.edition,
+            "UUID": identity.uuid,
+        },
+    )
+
+
+def _archived_edition(archive: Path) -> str:
+    with tarfile.open(archive, "r|gz") as tar:
+        for member in tar:
+            path = Path(member.name)
+            if (
+                member.isfile()
+                and len(path.parts) == 2
+                and path.name == "metadata.json"
+            ):
+                stream = tar.extractfile(member)
+                assert stream is not None
+                with stream:
+                    edition = json.load(stream)["identificationInfo"]["citation"][
+                        "edition"
+                    ]
+                if (
+                    not isinstance(edition, str)
+                    or edition in {".", ".."}
+                    or not re.fullmatch(r"[A-Za-z0-9._~-]+", edition)
+                ):
+                    raise ValueError(f"Invalid edition in {archive}: {edition!r}")
+                return edition
+    raise ValueError(f"Missing release metadata in {archive}")
 
 
 def transfer_to_server(
     server: ServerTransferResource,
     compressed_export: Path,
-    metadata: Path,
     target_dir: str,
 ) -> tuple[Path, Path]:
     """Transfer and extract export file to a remote server.
@@ -75,7 +176,6 @@ def transfer_to_server(
     Args:
         server: SSH connection resource for the target server
         compressed_export: Path to the compressed export file
-        metadata: Path to metadata file containing version information
         target_dir: Base directory on remote server for deployment
 
     Returns:
@@ -85,7 +185,7 @@ def transfer_to_server(
         RuntimeError: If the connection, transfer or extraction fails.
     """
 
-    version = read_export_edition(metadata)
+    version = _archived_edition(compressed_export)
     deploy_dir = Path(target_dir) / version
     compressed_file = Path(target_dir) / compressed_export.name
 
@@ -101,14 +201,14 @@ def transfer_to_server(
             c.put(compressed_export, remote=target_dir)
 
             operation = f"create deployment directory {deploy_dir}"
-            c.run(f"mkdir -p {deploy_dir}", warn=False)
+            c.run(f"mkdir -p {shlex.quote(str(deploy_dir))}", warn=False)
 
             operation = f"extract {compressed_file} into {deploy_dir}"
             logger.info(
                 "Extracting %s into %s on %s", compressed_file, deploy_dir, server.host
             )
             c.run(
-                f"tar --strip-components=1 -C {deploy_dir} -xzf {compressed_file}",
+                f"tar --strip-components=1 -C {shlex.quote(str(deploy_dir))} -xzf {shlex.quote(str(compressed_file))}",
                 warn=False,
             )
 
@@ -120,19 +220,15 @@ def transfer_to_server(
     return deploy_dir, compressed_file
 
 
-@asset(
-    ins={"metadata": AssetIn(key_prefix="export")},
-)
+@asset
 def transfer_to_publication(
     compressed_export: Path,
-    metadata: Path,
     publication_server: ServerTransferResource,
 ) -> Output[tuple[Path, Path]]:
     """Transfer the 3D BAG export to the publication server for public downloads and webservices."""
     deployment = transfer_to_server(
         publication_server,
         compressed_export,
-        metadata,
         publication_server.target_dir,
     )
     deploy_dir, compressed_file = deployment
@@ -144,6 +240,33 @@ def transfer_to_publication(
             "remote archive": MetadataValue.path(compressed_file),
         },
     )
+
+
+def _copy_columns(filename: str, header: str) -> list[str]:
+    columns = next(csv.reader([header]))
+    supported = {
+        "export_index.csv": {
+            "tile_id",
+            "has_cityjson",
+            "has_gpkg",
+            "has_ifc",
+            "has_obj",
+            "wkt",
+        },
+        "validate_compressed_files.csv": set(TileResults().fieldnames()),
+    }[filename]
+    legacy = {
+        key for key in supported if key != "has_ifc" and not key.startswith("ifc_")
+    }
+    if len(columns) != len(set(columns)) or set(columns) not in (supported, legacy):
+        raise ValueError(f"Unsupported CSV columns in {filename}: {columns}")
+    return columns
+
+
+def _copy_sql(table: PostgresTableIdentifier, filepath: Path, header: str) -> str:
+    columns = ", ".join(_copy_columns(filepath.name, header))
+    path_literal = str(filepath).replace("'", "''")
+    return rf"\copy {table} ({columns}) FROM '{path_literal}' CSV HEADER"
 
 
 @asset(
@@ -165,25 +288,38 @@ def webservice_publication(
     deploy_dir, _ = transfer_to_publication
     archive = deploy_dir / "3dbag_nl.gpkg.zip"
     database = f"{publication_db.host}:{publication_db.port}/{publication_db.dbname}"
-    psql = (
-        f"psql --dbname {publication_db.dbname} --port {publication_db.port} "
-        f"--host {publication_db.host} --user {publication_db.user}"
-    )
+    psql = [
+        "psql",
+        "-X",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "--dbname",
+        publication_db.dbname,
+        "--port",
+        str(publication_db.port),
+        "--host",
+        publication_db.host,
+        "--user",
+        publication_db.user,
+    ]
 
-    def run_remote(command: str, operation: str) -> None:
+    def run_remote(command: str, operation: str, *, hide: bool = False) -> str:
         logger.info(
             "%s on %s for database %s", operation, publication_server.host, database
         )
         try:
             with publication_server.connection as connection:
-                connection.run(command, warn=False)
+                return connection.run(command, warn=False, hide=hide).stdout
         except Exception as exc:
             raise RuntimeError(
                 f"{operation} failed on {publication_server.host} for database {database}. {exc}"
             ) from exc
 
+    def execute_sql(statement: str, operation: str) -> None:
+        run_remote(shlex.join([*psql, "-c", statement]), operation)
+
     sql = f"drop schema if exists {schema} cascade; create schema {schema};"
-    run_remote(f"{psql} -c '{sql}'", f"Recreate staging schema {schema}")
+    execute_sql(sql, f"Recreate staging schema {schema}")
 
     for layer in ["pand", "lod12_2d", "lod13_2d", "lod22_2d"]:
         cmd = " ".join(
@@ -228,55 +364,25 @@ def webservice_publication(
         },
     )
     sql = computation_db.connection.print_query(sql)
-    run_remote(f"{psql} -c '{sql}'", f"Build LoD tables in {schema}")
+    execute_sql(sql, f"Build LoD tables in {schema}")
 
-    # Create the intermediary export_index and validate_compressed_files tables so that they can be populated from the CSV files
-    export_index = PostgresTableIdentifier(schema, "export_index")
-    validate_compressed_files = PostgresTableIdentifier(
-        schema, "validate_compressed_files"
+    _load_webservice_tiles(
+        deploy_dir,
+        schema,
+        computation_db,
+        execute_sql,
+        lambda filepath: run_remote(
+            shlex.join(["head", "-n", "1", "--", str(filepath)]),
+            f"Read CSV header of {filepath}",
+            hide=True,
+        ).rstrip("\r\n"),
     )
-    sql = load_sql(
-        filename="webservice_tiles_intermediary.sql",
-        query_params={
-            "export_index": export_index,
-            "validate_compressed_files": validate_compressed_files,
-        },
-    )
-    sql = computation_db.connection.print_query(sql)
-    run_remote(
-        f"{psql} -c '{sql}'", f"Create tile index and validation tables in {schema}"
-    )
-
-    # Load the CSV files into the intermediary tables
-    for filename, table in (
-        ("export_index.csv", export_index),
-        ("validate_compressed_files.csv", validate_compressed_files),
-    ):
-        filepath = deploy_dir / filename
-        copy_cmd = rf"\copy {table} FROM '{filepath}' DELIMITER ',' CSV HEADER"
-        run_remote(f'{psql} -c "{copy_cmd}"', f"Load {filepath} into {table}")
-
-    # Create the public 'tiles' table
-    tiles = PostgresTableIdentifier(schema, "tiles")
-    sql = load_sql(
-        filename="webservice_tiles.sql",
-        query_params={
-            "new_table": tiles,
-            "export_index": export_index,
-            "validate_compressed_files": validate_compressed_files,
-        },
-    )
-    sql = computation_db.connection.print_query(sql)
-    run_remote(f"{psql} -c '{sql}'", f"Build the webservice tiles table {tiles}")
 
     grant_usage = f"GRANT USAGE ON SCHEMA {schema} TO bag_geoserver;"
     grant_select = f"GRANT SELECT ON ALL TABLES IN SCHEMA {schema} TO bag_geoserver;"
 
-    run_remote(f"{psql} -c '{grant_usage}'", f"Grant bag_geoserver usage on {schema}")
-    run_remote(
-        f"{psql} -c '{grant_select}'",
-        f"Grant bag_geoserver read access to tables in {schema}",
-    )
+    execute_sql(grant_usage, f"Grant bag_geoserver usage on {schema}")
+    execute_sql(grant_select, f"Grant bag_geoserver read access to tables in {schema}")
 
     tables = (
         f"{schema}.lod12_2d",
@@ -293,3 +399,49 @@ def webservice_publication(
             "source archive": MetadataValue.path(archive),
         },
     )
+
+
+def _load_webservice_tiles(
+    deploy_dir: Path,
+    schema: str,
+    computation_db: DatabaseResource,
+    execute_sql: Callable[[str, str], None],
+    read_header: Callable[[Path], str],
+) -> None:
+    """Load release CSVs and build the public tile layer."""
+    # Create the intermediary export_index and validate_compressed_files tables so that they can be populated from the CSV files
+    export_index = PostgresTableIdentifier(schema, "export_index")
+    validate_compressed_files = PostgresTableIdentifier(
+        schema, "validate_compressed_files"
+    )
+    sql = load_sql(
+        filename="webservice_tiles_intermediary.sql",
+        query_params={
+            "export_index": export_index,
+            "validate_compressed_files": validate_compressed_files,
+        },
+    )
+    sql = computation_db.connection.print_query(sql)
+    execute_sql(sql, f"Create tile index and validation tables in {schema}")
+
+    # Load the CSV files into the intermediary tables
+    for filename, table in (
+        ("export_index.csv", export_index),
+        ("validate_compressed_files.csv", validate_compressed_files),
+    ):
+        filepath = deploy_dir / filename
+        header = read_header(filepath)
+        execute_sql(_copy_sql(table, filepath, header), f"Load {filepath} into {table}")
+
+    # Create the public 'tiles' table
+    tiles = PostgresTableIdentifier(schema, "tiles")
+    sql = load_sql(
+        filename="webservice_tiles.sql",
+        query_params={
+            "new_table": tiles,
+            "export_index": export_index,
+            "validate_compressed_files": validate_compressed_files,
+        },
+    )
+    sql = computation_db.connection.print_query(sql)
+    execute_sql(sql, f"Build the webservice tiles table {tiles}")

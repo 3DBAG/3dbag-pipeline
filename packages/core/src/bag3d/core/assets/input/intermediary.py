@@ -6,7 +6,15 @@ from bag3d.common.utils.database import (
     load_sql,
     postgrestable_from_query,
 )
-from dagster import AssetIn, AutomationCondition, Output, asset, get_dagster_logger
+from bag3d.common.utils.lineage import table_inputs, table_output
+from dagster import (
+    AssetExecutionContext,
+    AssetIn,
+    AutomationCondition,
+    Output,
+    asset,
+    get_dagster_logger,
+)
 from psycopg.sql import SQL, Identifier
 
 INTERMEDIARY = "intermediary"
@@ -25,7 +33,10 @@ logger = get_dagster_logger("input.intermediary")
     automation_condition=AutomationCondition.eager(),
 )
 def bag_kas_warenhuis(
-    bag_pandactueelbestaand_filtered, top10nl_gebouw, computation_db: DatabaseResource
+    context: AssetExecutionContext,
+    bag_pandactueelbestaand_filtered,
+    top10nl_gebouw,
+    computation_db: DatabaseResource,
 ) -> Output[PostgresTableIdentifier]:
     """The BAG Pand labelled as greenhouse, warehouse (kas, warenhuis) using the
     TOP10NL."""
@@ -40,10 +51,19 @@ def bag_kas_warenhuis(
             "new_table": new_table,
         }
     )
-    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
-    computation_db.connection.send_query(
-        SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
-    )
+    with table_inputs(
+        context,
+        computation_db,
+        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
+        top10nl_gebouw=top10nl_gebouw,
+    ) as refs:
+        metadata = postgrestable_from_query(
+            computation_db, query, new_table, logger=logger
+        )
+        computation_db.connection.send_query(
+            SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+        )
+    metadata.update(table_output(context, computation_db, new_table, refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -56,7 +76,9 @@ def bag_kas_warenhuis(
     automation_condition=AutomationCondition.eager(),
 )
 def bag_bag_overlap(
-    bag_pandactueelbestaand, computation_db: DatabaseResource
+    context: AssetExecutionContext,
+    bag_pandactueelbestaand,
+    computation_db: DatabaseResource,
 ) -> Output[PostgresTableIdentifier]:
     """The overlap between BAG polygons, in m2. For every object the
     total area of overlap is calculated."""
@@ -68,10 +90,18 @@ def bag_bag_overlap(
             "new_table": new_table,
         }
     )
-    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
-    computation_db.connection.send_query(
-        SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
-    )
+    with table_inputs(
+        context,
+        computation_db,
+        bag_pandactueelbestaand=bag_pandactueelbestaand,
+    ) as refs:
+        metadata = postgrestable_from_query(
+            computation_db, query, new_table, logger=logger
+        )
+        computation_db.connection.send_query(
+            SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+        )
+    metadata.update(table_output(context, computation_db, new_table, refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -85,6 +115,7 @@ def bag_bag_overlap(
     automation_condition=AutomationCondition.eager(),
 )
 def bag_pand_vbo_views(
+    context: AssetExecutionContext,
     bag_pandactueelbestaand_filtered,
     bag_verblijfsobjectactueelbestaand,
     computation_db: DatabaseResource,
@@ -116,10 +147,17 @@ def bag_pand_vbo_views(
     )
     conn = computation_db.connection
     logger.info(conn.print_query(query))
-    conn.send_query(query)
+    with table_inputs(
+        context,
+        computation_db,
+        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
+        bag_verblijfsobjectactueelbestaand=bag_verblijfsobjectactueelbestaand,
+    ) as refs:
+        conn.send_query(query)
     return Output(
         view_single,
         metadata={
+            **table_output(context, computation_db, view_single, refs),
             "schema": RECONSTRUCTION_INPUT_SCHEMA,
             "views": "pand_vbo_single, pand_vbo_multi, pand_vbo_woonfunctie",
         },
@@ -136,6 +174,7 @@ def bag_pand_vbo_views(
     automation_condition=AutomationCondition.eager(),
 )
 def bag_building_type(
+    context: AssetExecutionContext,
     bag_pandactueelbestaand_filtered,
     bag_pand_vbo_views,
     computation_db: DatabaseResource,
@@ -164,7 +203,16 @@ def bag_building_type(
             "pand_vbo_multi": pand_vbo_multi,
         }
     )
-    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    with table_inputs(
+        context,
+        computation_db,
+        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
+        bag_pand_vbo_views=bag_pand_vbo_views,
+    ) as refs:
+        metadata = postgrestable_from_query(
+            computation_db, query, new_table, logger=logger
+        )
+    metadata.update(table_output(context, computation_db, new_table, refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -178,6 +226,7 @@ def bag_building_type(
     automation_condition=AutomationCondition.eager(),
 )
 def bag_bgt_join(
+    context: AssetExecutionContext,
     bag_pandactueelbestaand,
     bgt_pandactueelbestaand,
     computation_db: DatabaseResource,
@@ -193,7 +242,15 @@ def bag_bgt_join(
             "new_table": new_table,
         }
     )
-    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    with table_inputs(
+        context,
+        computation_db,
+        bag_pandactueelbestaand=bag_pandactueelbestaand,
+    ) as refs:
+        metadata = postgrestable_from_query(
+            computation_db, query, new_table, logger=logger
+        )
+    metadata.update(table_output(context, computation_db, new_table, refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -208,6 +265,7 @@ def bag_bgt_join(
     automation_condition=AutomationCondition.eager(),
 )
 def bag_pandactueelbestaand_filtered(
+    context: AssetExecutionContext,
     bag_pandactueelbestaand,
     bag_bgt_join,
     bag_bag_overlap,
@@ -239,20 +297,30 @@ def bag_pandactueelbestaand_filtered(
             ),
         }
     )
-    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
-    computation_db.connection.send_query(
-        SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
-    )
-    computation_db.connection.send_query(
-        SQL("CREATE INDEX {} ON {} USING gist (geometrie)").format(
-            Identifier(f"{new_table.table.str}_geometrie_idx"), new_table.id
+    with table_inputs(
+        context,
+        computation_db,
+        bag_pandactueelbestaand=bag_pandactueelbestaand,
+        bag_bgt_join=bag_bgt_join,
+        bag_bag_overlap=bag_bag_overlap,
+    ) as refs:
+        metadata = postgrestable_from_query(
+            computation_db, query, new_table, logger=logger
         )
-    )
-    computation_db.connection.send_query(
-        SQL("CREATE INDEX {} ON {} (identificatie)").format(
-            Identifier(f"{new_table.table.str}_identificatie_idx"), new_table.id
+        computation_db.connection.send_query(
+            SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
         )
-    )
+        computation_db.connection.send_query(
+            SQL("CREATE INDEX {} ON {} USING gist (geometrie)").format(
+                Identifier(f"{new_table.table.str}_geometrie_idx"), new_table.id
+            )
+        )
+        computation_db.connection.send_query(
+            SQL("CREATE INDEX {} ON {} (identificatie)").format(
+                Identifier(f"{new_table.table.str}_identificatie_idx"), new_table.id
+            )
+        )
+    metadata.update(table_output(context, computation_db, new_table, refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -265,7 +333,9 @@ def bag_pandactueelbestaand_filtered(
     automation_condition=AutomationCondition.eager(),
 )
 def bag_adjacency(
-    bag_pandactueelbestaand_filtered, computation_db: DatabaseResource
+    context: AssetExecutionContext,
+    bag_pandactueelbestaand_filtered,
+    computation_db: DatabaseResource,
 ) -> Output[PostgresTableIdentifier]:
     """BAG polygon adjacency index.
 
@@ -283,10 +353,18 @@ def bag_adjacency(
             "new_table": new_table,
         }
     )
-    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
-    computation_db.connection.send_query(
-        SQL(
-            "ALTER TABLE {} ADD PRIMARY KEY (identificatie, adjacent_identificatie)"
-        ).format(new_table.id)
-    )
+    with table_inputs(
+        context,
+        computation_db,
+        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
+    ) as refs:
+        metadata = postgrestable_from_query(
+            computation_db, query, new_table, logger=logger
+        )
+        computation_db.connection.send_query(
+            SQL(
+                "ALTER TABLE {} ADD PRIMARY KEY (identificatie, adjacent_identificatie)"
+            ).format(new_table.id)
+        )
+    metadata.update(table_output(context, computation_db, new_table, refs))
     return Output(new_table, metadata=metadata)

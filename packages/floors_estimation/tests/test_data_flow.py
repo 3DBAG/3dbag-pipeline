@@ -119,6 +119,7 @@ def test_party_walls_to_floors_estimation(tmp_path):
         return_value=mock_idx,
     ):
         save_cjfiles(
+            None,
             FloorsEstimationIOConfig(concurrency=1),
             inferenced_floors,
             resource,

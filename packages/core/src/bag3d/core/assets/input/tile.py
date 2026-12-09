@@ -4,7 +4,10 @@ from bag3d.common.resources import tool_versions
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.executables import TylerResource
 from bag3d.common.types import PostgresTableIdentifier
+from bag3d.common.utils.lineage import TOOLS, table_inputs, table_output, tool_version
 from dagster import (
+    AssetExecutionContext,
+    MetadataValue,
     AssetOut,
     AutomationCondition,
     Output,
@@ -29,10 +32,44 @@ logger = get_dagster_logger("input.tile")
     code_version=tool_versions.get_version("tyler-db"),
 )
 def reconstruction_input_tiles(
-    reconstruction_input, computation_db: DatabaseResource, tyler: TylerResource
+    context: AssetExecutionContext,
+    reconstruction_input: PostgresTableIdentifier,
+    computation_db: DatabaseResource,
+    tyler: TylerResource,
 ) -> tuple[Output[PostgresTableIdentifier], Output[PostgresTableIdentifier]]:
     """The reconstruction input partitioned into tiles where a tile is produced in about
     20 minutes."""
+    with table_inputs(
+        context, computation_db, reconstruction_input=reconstruction_input
+    ) as refs:
+        tiles, index = _reconstruction_input_tiles(
+            reconstruction_input, computation_db, tyler
+        )
+    return (
+        Output(
+            tiles.value,
+            output_name="tiles",
+            metadata={
+                **table_output(context, computation_db, tiles.value, refs),
+                **tiles.metadata,
+            },
+        ),
+        Output(
+            index.value,
+            output_name="index",
+            metadata={
+                **table_output(context, computation_db, index.value, refs),
+                **index.metadata,
+            },
+        ),
+    )
+
+
+def _reconstruction_input_tiles(
+    reconstruction_input: PostgresTableIdentifier,
+    computation_db: DatabaseResource,
+    tyler: TylerResource,
+) -> tuple[Output[PostgresTableIdentifier], Output[PostgresTableIdentifier]]:
     quadtree_capacity = 1200000
     grid_cellsize = 250
     output_schema = RECONSTRUCTION_INPUT_SCHEMA
@@ -124,9 +161,21 @@ def reconstruction_input_tiles(
         )
     )
 
-    return Output(
-        PostgresTableIdentifier(output_schema, "tiles"), output_name="tiles"
-    ), Output(PostgresTableIdentifier(output_schema, "index"), output_name="index")
+    metadata = {
+        TOOLS: MetadataValue.json({"tyler-db": tool_version(tyler.runner, "tyler-db")})
+    }
+    return (
+        Output(
+            PostgresTableIdentifier(output_schema, "tiles"),
+            output_name="tiles",
+            metadata=metadata,
+        ),
+        Output(
+            PostgresTableIdentifier(output_schema, "index"),
+            output_name="index",
+            metadata=metadata,
+        ),
+    )
 
 
 def get_tile_ids(schema: str, table_tiles: str, logger, wkt: str | None = None):

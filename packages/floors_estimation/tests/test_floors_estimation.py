@@ -111,6 +111,7 @@ def test_save_cjfiles(tmp_path):
         return_value=mock_idx,
     ):
         save_cjfiles(
+            None,
             FloorsEstimationIOConfig(),
             inferenced_floors,
             resource,

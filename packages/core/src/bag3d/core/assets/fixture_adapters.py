@@ -31,6 +31,7 @@ from bag3d.core.assets.ahn.core import (
 from bag3d.core.assets.ahn.download import BatchLAZDownload, LAZDownload
 from bag3d.core.fixture_contract import VECTOR_PROCESSING, validate_dataset_extents
 from bag3d.core.utils import sha256_file
+from bag3d.common.utils.lineage import files_metadata
 
 
 @dataclass(frozen=True)
@@ -295,7 +296,15 @@ def fixture_extract_bag(
     m = _m(integration_data_store)
     s = _src(m, "bag")
     extract = _writable_fixture_copy(file_store, m, _src(m, "bag")["path"])
-    return Output((extract, dict(s["metadata"]), str(s["shortdate"])))
+    metadata = dict(s["metadata"])
+    return Output(
+        (extract, metadata, str(s["shortdate"])),
+        metadata={
+            **metadata,
+            **files_metadata(path for path in extract.rglob("*") if path.is_file()),
+        },
+        data_version=DataVersion(str(metadata.get("Timeliness", s["shortdate"]))),
+    )
 
 
 @_fixture_asset(name="extract_bgt", key_prefix="bgt", group_name="bgt")
@@ -305,7 +314,15 @@ def fixture_extract_bgt(integration_data_store: FileStoreResource):
 
 @_fixture_asset(name="extract_top10nl", key_prefix="top10nl", group_name="top10nl")
 def fixture_extract_top10nl(integration_data_store: FileStoreResource):
-    return _path(_m(integration_data_store), "top10nl")
+    manifest = _m(integration_data_store)
+    source = _src(manifest, "top10nl")
+    path = _path(manifest, "top10nl")
+    timeliness = source.get("metadata", {}).get("Timeliness [gebouw]")
+    return Output(
+        path,
+        metadata=files_metadata([path]),
+        data_version=DataVersion(str(timeliness)) if timeliness else None,
+    )
 
 
 @_fixture_asset(name="extract_cbs_key_figures", key_prefix="cbs", group_name="cbs")

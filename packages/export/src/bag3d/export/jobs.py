@@ -5,6 +5,7 @@ job_export = define_asset_job(
     description="Export the Netherlands distribution tiles and 3D Tiles after floors estimation.",
     selection=AssetSelection.assets(["export", "feature_evaluation"])
     | AssetSelection.assets(["export", "export_index"])
+    | AssetSelection.assets(["export", "release_identity"])
     | AssetSelection.assets(["export", "metadata"])
     | AssetSelection.assets(["export", "reconstruction_output_cityjson"])
     | AssetSelection.assets(["export", "reconstruction_output_ifc"])

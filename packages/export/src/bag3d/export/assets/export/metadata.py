@@ -1,13 +1,12 @@
 import csv
 import json
 from collections.abc import Iterable
-from copy import deepcopy
+from contextlib import nullcontext
+from dataclasses import asdict
 from datetime import UTC, datetime
-from importlib.metadata import version as _package_version
 from pathlib import Path
-from uuid import uuid1
+from typing import Any
 
-from bag3d.common.resources import resource_defs
 from bag3d.common.resources.cjindex import (
     CityIndexResource,
     iter_package_refs,
@@ -16,21 +15,50 @@ from bag3d.common.resources.cjindex import (
 )
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
-from bag3d.common.resources.version import ReleaseVersionResource
-from bag3d.common.utils.dagster import format_date
+from bag3d.common.resources.version import read_release_identity, write_json_atomic
+from bag3d.common.types import PostgresTableIdentifier
+from bag3d.common.utils.lineage import (
+    FLOORS,
+    RECONSTRUCTION,
+    RECONSTRUCTION_INPUT,
+    TOOLS,
+    artifact_metadata,
+    executing,
+    file_selection,
+    handoff_error,
+    references_metadata,
+    select_input,
+    sha256_file,
+    verify_artifact,
+    verify_table,
+    walk_references,
+)
 from bag3d.common.utils.files import check_export_results
 from bag3d.common.utils.manifest import get_tool_metadata
 from dagster import (
     AssetExecutionContext,
     AssetIn,
     AssetKey,
-    AssetRecordsFilter,
     MetadataValue,
     Output,
     asset,
     get_dagster_logger,
 )
 from psycopg.sql import SQL
+
+from bag3d.export.lineage import (
+    CITYJSON,
+    FEATURES,
+    GPKG,
+    IFC,
+    OBJ,
+    PUBLISHED_ASSETS,
+    QUADTREE,
+    export_inputs,
+    export_key,
+    quadtree_export_dir,
+    release_floors,
+)
 
 logger = get_dagster_logger("export.metadata")
 
@@ -73,73 +101,57 @@ def read_indexed_tile_ids(index_path: Path) -> list[str]:
     return tile_ids
 
 
-# (manifest_key, resource_key, executable, version_cmd)
-_SOFTWARE_TOOLS = [
-    ("roofer", "roofer", "roofer", None),
-    ("tyler", "tyler", "tyler", None),
-    ("tyler-db", "tyler", "tyler-db", None),
-    ("cjconvert", "cjconvert", "cjconvert", None),
-    ("gdal", "gdal", "ogr2ogr", None),
-    ("pdal", "pdal", "pdal", None),
-    ("lastools", "lastools", "lasindex", "-version"),
-]
+_SOFTWARE_TOOLS = (
+    "roofer",
+    "tyler",
+    "tyler-db",
+    "cjconvert",
+    "gdal",
+    "pdal",
+    "lastools",
+)
+_LIBRARIES = {
+    "val3dity": ("https://github.com/tudelft3d/val3dity", "3D geometry validation"),
+    "IfcOpenShell": (
+        "https://github.com/IfcOpenShell/IfcOpenShell",
+        "IFC file writing",
+    ),
+    "cjio": ("https://github.com/cityjson/cjio", "CityJSON parsing"),
+    "building-surfaces": (
+        "https://github.com/3DGI/3dbag-surfaces",
+        "Party walls calculation",
+    ),
+    "scikit-learn": (
+        "https://github.com/scikit-learn/scikit-learn",
+        "Floor estimation",
+    ),
+    "joblib": (
+        "https://github.com/joblib/joblib",
+        "Loading the floor estimation model",
+    ),
+}
 
 
-def _python_library_versions() -> list[dict]:
-    """Versions of the Python libraries used by the IFC export.
-
-    Unlike the tools in ``_SOFTWARE_TOOLS``, these are Python libraries without a
-    command-line executable, so their versions are read from package metadata.
-    """
-    return [
-        {
-            "name": "IfcOpenShell",
-            "version": _package_version("ifcopenshell"),
-            "repository": "https://github.com/IfcOpenShell/IfcOpenShell",
-            "description": "IFC file writing for the CityJSON to IFC conversion",
-        },
-        {
-            "name": "cjio",
-            "version": _package_version("cjio"),
-            "repository": "https://github.com/cityjson/cjio",
-            "description": "CityJSON parsing for the IFC conversion",
-        },
-    ]
-
-
-def _build_software_list() -> list[dict]:
-    """Build the software list from manifest metadata and runtime versions."""
+def _build_software_list(measurements: dict[str, set[str]]) -> list[dict]:
     software = []
-    for manifest_key, resource_key, executable, version_cmd in _SOFTWARE_TOOLS:
-        meta = get_tool_metadata(manifest_key)
-        kwargs = {}
-        if version_cmd is not None:
-            kwargs["version_cmd"] = version_cmd
-        try:
-            version = resource_defs[resource_key].runner.version(executable, **kwargs)
-        except Exception as exc:
-            raise RuntimeError(
-                f"Could not read the {executable} version for export metadata. "
-                f"Check the {resource_key} executable configuration."
-            ) from exc
-        if not version.strip():
-            logger.warning(
-                "%s returned an empty version for export metadata. "
-                "Check the executable configured under %s.",
-                executable,
-                resource_key,
-            )
-        if manifest_key == "pdal":
-            version = version.replace("-", "").replace(",", "")
-        software.append(
+    for name in (*_SOFTWARE_TOOLS, *_LIBRARIES):
+        if name in _LIBRARIES:
+            repository, description = _LIBRARIES[name]
+            display_name = name
+        else:
+            tool = get_tool_metadata(name)
+            display_name = tool.get("display_name", name)
+            repository, description = tool["repository"], tool["description"]
+        versions = sorted(measurements.get(name, set()))
+        software.extend(
             {
-                "name": meta.get("display_name", manifest_key),
+                "name": display_name,
                 "version": version,
-                "repository": meta["repository"],
-                "description": meta["description"],
+                "repository": repository,
+                "description": description,
             }
+            for version in versions or [None]
         )
-    software.extend(_python_library_versions())
     return software
 
 
@@ -154,17 +166,18 @@ def get_info_per_cityobject(
     {'NL.IMBAG.Pand.0614100000003764':{'1.2': 0, '1.3': 0, '2.2': 0, 'has_geometry': False, '...': ...}}
     """
     all_objects = {}
+    info = {**cityobject_info, "reconstruction_status": "reconstructed"}
     for coid, co in cityjson["CityObjects"].items():
         geometry = co.get("geometry")
         if geometry and len(geometry) > 0:
-            cityobject_info["has_geometry"] = True
+            info["has_geometry"] = True
             for g in geometry:
-                cityobject_info[g["lod"]] = 1
+                info[g["lod"]] = 1
         co_attributes = co.get("attributes")
         if co_attributes:
             for aname in attribute_names:
-                cityobject_info[aname] = co_attributes.get(aname)
-        all_objects[coid] = cityobject_info
+                info[aname] = co_attributes.get(aname)
+        all_objects[coid] = info
     return all_objects
 
 
@@ -197,21 +210,73 @@ _PAGE_SIZE = 1000
 
 
 @asset(
-    deps={AssetKey(("reconstruction", "reconstructed_building_models"))},
+    deps={FLOORS},
 )
 def feature_evaluation(
+    context: AssetExecutionContext,
+    release_identity: Path,
     file_store: FileStoreResource,
     computation_db: DatabaseResource,
-    version: ReleaseVersionResource,
     reconstruction_index: CityIndexResource,
 ) -> Output[Path]:
     """Compare the reconstruction output to the input, for each feature.
     Check if all LoD-s are generated for the feature and include some attributes from
     the CityObjects"""
-    output_dir = file_store.stage_subdir("export", version.version)
-    output_csv = output_dir.joinpath("reconstructed_features.csv")
-    conn = computation_db.connection
+    identity = read_release_identity(release_identity)
+    output_dir = identity.export_dir(file_store)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    root = Path(reconstruction_index.dataset_dir).absolute()
+    refs = []
+    floors = input_ref = None
+    table = PostgresTableIdentifier("reconstruction_input", "reconstruction_input")
+    if executing(context):
+        floors = release_floors(context, identity, file_store)
+        upstream = walk_references(context, [floors])
+        refs = [
+            ref for ref, _ in upstream if ref.asset_key == list(RECONSTRUCTION.path)
+        ]
+        input_refs = [
+            ref
+            for ref, _ in upstream
+            if ref.asset_key == list(RECONSTRUCTION_INPUT.path)
+        ]
+        partitions = {ref.partition for ref in refs}
+        if not refs or len(partitions) != len(refs) or len(input_refs) != 1:
+            raise handoff_error(
+                context,
+                "Expected one reconstruction input and one event per consumed partition",
+            )
+        input_ref = input_refs[0]
+        verify_table(context, input_ref, computation_db, table)
 
+    selection = file_selection(context, root, refs) if refs else nullcontext(root)
+    with selection as selected:
+        index = (
+            CityIndexResource(dataset_dir=str(selected))
+            if refs
+            else reconstruction_index
+        )
+        output = _evaluate_features(output_dir, index, computation_db)
+    if floors is not None and input_ref is not None:
+        verify_table(context, input_ref, computation_db, table)
+        refs = [floors, *refs, input_ref]
+    return Output(
+        output.value,
+        metadata={
+            **output.metadata,
+            **references_metadata(refs),
+            "release key": identity.release_key,
+        },
+    )
+
+
+def _evaluate_features(
+    output_dir: Path,
+    reconstruction_index: CityIndexResource,
+    computation_db: DatabaseResource,
+) -> Output[Path]:
+    output_csv = output_dir / "reconstructed_features.csv"
+    conn = computation_db.connection
     lods = ("0", "1.2", "1.3", "2.2")
     attributes_to_include = (
         "b3_pw_selectie_reden",
@@ -232,11 +297,13 @@ def feature_evaluation(
         "b3_nodata_radius_ahn5",
         "b3_nodata_radius_ahn6",
     )
-    cityobject_info = {lod: 0 for lod in lods}
+    cityobject_info: dict[str, Any] = {lod: 0 for lod in lods}
     cityobject_info["has_geometry"] = False
-    cityobject_info.update({a: None for a in attributes_to_include})  # type: ignore[arg-type]
+    cityobject_info["reconstruction_status"] = "not_reconstructed"
+    cityobject_info.update({a: None for a in attributes_to_include})
 
     reconstructed_buildings = set()
+    point_clouds = set()
     cityobjects = {}
 
     logger.info(
@@ -251,13 +318,20 @@ def feature_evaluation(
                 try:
                     cityjson = read_package_feature_json(idx, ref)
                     codata = get_info_per_cityobject(
-                        cityjson, deepcopy(cityobject_info), attributes_to_include
+                        cityjson, cityobject_info, attributes_to_include
                     )
                 except Exception as exc:
                     raise RuntimeError(
                         f"Could not evaluate CityJSON model {ref.model_id} from "
                         f"the reconstruction index at {reconstruction_index.dataset_dir}."
                     ) from exc
+                attributes = (
+                    cityjson["CityObjects"].get(ref.model_id, {}).get("attributes")
+                    or {}
+                )
+                source = attributes.get("b3_pw_bron")
+                if isinstance(source, str):
+                    point_clouds.add(source.strip().upper())
                 cityobjects.update(codata)
     finally:
         idx.close()
@@ -270,12 +344,6 @@ def feature_evaluation(
     )
     input_buildings = {row[0] for row in res}
     not_reconstructed = input_buildings.difference(reconstructed_buildings)
-
-    # Save not_reconstructed buildings to a text file
-    not_reconstructed_file = output_dir.joinpath("not_reconstructed_buildings.txt")
-    with not_reconstructed_file.open("w") as f:
-        for building_id in sorted(not_reconstructed):
-            f.write(f"{building_id}\n")
 
     for feature in not_reconstructed:
         cityobjects[feature] = cityobject_info
@@ -290,7 +358,8 @@ def feature_evaluation(
             "reconstructed buildings": len(reconstructed_buildings),
             "unreconstructed buildings": len(not_reconstructed),
             "CSV rows": len(cityobjects),
-            "unreconstructed building IDs": MetadataValue.path(not_reconstructed_file),
+            "point cloud sources": MetadataValue.json(sorted(point_clouds)),
+            **artifact_metadata(output_csv),
         },
     )
 
@@ -306,8 +375,7 @@ def feature_evaluation(
     },
 )
 def export_index(
-    file_store: FileStoreResource,
-    version: ReleaseVersionResource,
+    context: AssetExecutionContext,
     merged_quadtree: Path,
     tiles_dir: TilesDirResource,
 ) -> Output[Path]:
@@ -316,31 +384,34 @@ def export_index(
     Checks format availability for nonempty leaves in the merged CityJSON quadtree.
     The index is written to export_index.csv.
     """
-    path_export_dir = file_store.stage_subdir("export", version.version)
+    path_export_dir = quadtree_export_dir(merged_quadtree)
     path_export_index = path_export_dir.joinpath("export_index.csv")
     path_tiles_dir = path_export_dir / tiles_dir.name
 
     format_fields = ("has_cityjson", "has_gpkg", "has_ifc", "has_obj")
     indexed_tiles = 0
     missing_formats: dict[str, int] = {field: 0 for field in format_fields}
-    with path_export_index.open("w") as fw:
-        fieldnames = ["tile_id", *format_fields, "wkt"]
-        csvwriter = csv.DictWriter(fw, fieldnames=fieldnames, extrasaction="ignore")
-        csvwriter.writeheader()
-        try:
-            for result in check_export_results(
-                merged_quadtree, path_export_dir, tiles_dir_name=tiles_dir.name
-            ):
-                row = dict(result)
-                csvwriter.writerow(row)
-                indexed_tiles += 1
-                for field in format_fields:
-                    missing_formats[field] += not row[field]
-        except (OSError, KeyError, ValueError) as exc:
-            raise RuntimeError(
-                f"Could not build {path_export_index} from quadtree {merged_quadtree} "
-                f"and tile directory {path_tiles_dir}."
-            ) from exc
+    with export_inputs(
+        context, CITYJSON, GPKG, OBJ, IFC, **{QUADTREE: merged_quadtree}
+    ) as refs:
+        with path_export_index.open("w") as fw:
+            fieldnames = ["tile_id", *format_fields, "wkt"]
+            csvwriter = csv.DictWriter(fw, fieldnames=fieldnames, extrasaction="ignore")
+            csvwriter.writeheader()
+            try:
+                for result in check_export_results(
+                    merged_quadtree, path_export_dir, tiles_dir_name=tiles_dir.name
+                ):
+                    row = dict(result)
+                    csvwriter.writerow(row)
+                    indexed_tiles += 1
+                    for field in format_fields:
+                        missing_formats[field] += not row[field]
+            except (OSError, KeyError, ValueError) as exc:
+                raise RuntimeError(
+                    f"Could not build {path_export_index} from quadtree {merged_quadtree} "
+                    f"and tile directory {path_tiles_dir}."
+                ) from exc
     if not indexed_tiles:
         logger.warning(
             "No exported tiles from %s were indexed in %s. Check that Tyler "
@@ -368,110 +439,126 @@ def export_index(
         metadata={
             "artifact path": MetadataValue.path(path_export_index),
             "quadtree": MetadataValue.path(merged_quadtree),
+            **artifact_metadata(path_export_index),
+            **references_metadata(refs),
             "indexed tiles": indexed_tiles,
             "indexed tiles missing each format": MetadataValue.json(missing_formats),
         },
     )
 
 
-ASSET_DEPENDENCIES_FOR_METADATA = [
-    AssetKey(("bag", "extract_bag")),
-    AssetKey(("bag", "bag_pandactueelbestaand_filtered")),
-    AssetKey(("top10nl", "extract_top10nl")),
-    AssetKey(("top10nl", "top10nl_gebouw")),
-    AssetKey(("input", "reconstruction_input")),
-]
-
-
-@asset(
-    deps=ASSET_DEPENDENCIES_FOR_METADATA,
-)
+@asset(deps=[export_key(name) for name in PUBLISHED_ASSETS])
 def metadata(
     context: AssetExecutionContext,
+    release_identity: Path,
     file_store: FileStoreResource,
-    version: ReleaseVersionResource,
 ) -> Output[Path]:
-    """3DBAG metadata for distribution.
-    Metadata schema follows the Dutch metadata profile for geographical data,
-    https://geonovum.github.io/Metadata-ISO19115/.
+    """Write the Dutch ISO-profile publication metadata after export validation."""
+    identity = read_release_identity(release_identity)
+    output_dir = identity.export_dir(file_store)
+    refs = [select_input(context, export_key(name)) for name in PUBLISHED_ASSETS]
+    for ref in refs:
+        for path in verify_artifact(context, ref):
+            if not path.is_relative_to(output_dir):
+                raise handoff_error(context, f"Artifact {path} is outside {output_dir}")
 
-    For extended ISO lineage, see 19115-2, https://wiki.esipfed.org/ISO_Lineage. This
-    has XML examples. And also https://wiki.esipfed.org/Data_Understanding_-_Provenance_(ISO-19115-1).
-    """
-    date_3dbag = format_date(datetime.now(tz=UTC).date(), version=False)
-    version_3dbag = f"v{format_date(datetime.now(tz=UTC).date(), version=True)}"
-    uuid_3dbag = str(uuid1())
-
-    asset_keys = ASSET_DEPENDENCIES_FOR_METADATA
-    instance = context.instance
-
-    # Get only the last asset materialization, because if an asset is materialized then
-    # is has succeeded.
+    lineage = walk_references(context, refs)
+    resolved_ids = {ref.storage_id for ref, _ in lineage}
+    by_asset = {}
     process_step_list = []
-    missing_lineage = []
-    for asset_key in asset_keys:
-        event_record_list = instance.fetch_materializations(
-            records_filter=AssetRecordsFilter(
-                asset_key=asset_key,
-            ),
-            limit=1,
-        ).records
-        if len(event_record_list) > 0:
-            event_record = event_record_list[0]
-            materialization = event_record.asset_materialization
-            if materialization is not None:
-                # Just because the extract_top10nl asset has a 'Feature Count [gebouw]' metadata
-                # member instead of 'Rows'
-                rows = materialization.metadata.get("Rows")
-                tags = materialization.tags or {}
-                process_step_list.append(
-                    {
-                        "name": ".".join(asset_key.path),
-                        "runId": event_record.run_id,
-                        "featureCount": rows.value if rows is not None else None,
-                        "dateTime": datetime.fromtimestamp(
-                            event_record.event_log_entry.timestamp, tz=UTC
-                        )
-                        .date()
-                        .isoformat(),
-                        "dataVersion": tags.get("dagster/data_version"),
-                    }
+    measurements: dict[str, set[str]] = {}
+    for ref, event in lineage:
+        materialization = event.asset_materialization
+        assert materialization is not None
+        values: dict[str, Any] = {
+            key: value.value for key, value in materialization.metadata.items()
+        }
+        count = next(
+            (
+                values[key]
+                for key in (
+                    "Rows",
+                    "Feature Count [gebouw]",
+                    "buildings",
+                    "Nr. features",
+                    "CSV rows",
+                    "indexed tiles",
+                    "tiles checked",
+                    "tiles processed",
+                    "expected tiles",
+                    "GeoPackage files written",
+                    "IFC files written",
+                    "OBJ files written",
                 )
-                continue
-        missing_lineage.append(asset_key.to_user_string())
+                if key in values
+            ),
+            None,
+        )
+        tools = values.get(TOOLS, {})
+        for name, tool_version in tools.items():
+            if tool_version and tool_version != "unknown":
+                measurements.setdefault(name, set()).add(tool_version)
+        if values.get("release key", identity.release_key) != identity.release_key:
+            raise handoff_error(
+                context, f"Event {ref.storage_id} belongs to another release"
+            )
+        tags = materialization.tags or {}
+        step = {
+            "name": ".".join(ref.asset_key),
+            "runId": ref.run_id,
+            "eventId": ref.storage_id,
+            "partition": ref.partition,
+            "featureCount": count,
+            "dateTime": datetime.fromtimestamp(event.event_log_entry.timestamp, tz=UTC)
+            .date()
+            .isoformat(),
+            "dataVersion": tags.get("dagster/data_version"),
+        }
+        if tools:
+            step["softwareVersions"] = tools
+        process_step_list.append(step)
+        by_asset.setdefault(tuple(ref.asset_key), []).append((ref, values, step))
 
-    if missing_lineage:
-        logger.warning(
-            "Release %s metadata has no lineage materializations for %s. "
-            "Verify that those assets were materialized in this Dagster instance.",
-            version_3dbag,
-            ", ".join(missing_lineage),
+    for required in (
+        ("bag", "extract_bag"),
+        ("top10nl", "extract_top10nl"),
+        tuple(RECONSTRUCTION_INPUT.path),
+        tuple(RECONSTRUCTION.path),
+        ("party_walls", "building_surfaces"),
+        tuple(FLOORS.path),
+    ):
+        items = by_asset.get(required, [])
+        if not items or (required != tuple(RECONSTRUCTION.path) and len(items) != 1):
+            raise handoff_error(
+                context, f"Expected unambiguous lineage for {'/'.join(required)}"
+            )
+
+    # A report or archive selected after an upstream retry must still refer to the
+    # very same exports as the other selected outputs.
+    for name in (*PUBLISHED_ASSETS, CITYJSON, GPKG, OBJ, IFC):
+        items = by_asset.get(("export", name), [])
+        if len(items) != 1:
+            raise handoff_error(
+                context, f"Expected exactly one contributing export/{name} event"
+            )
+    validation = by_asset[("export", "compressed_tiles_validation")][0][1]
+    if validation.get("release") != identity.edition:
+        raise handoff_error(
+            context, "Validation edition differs from the release identity"
         )
 
-    top10NLdates = [
-        ps["dataVersion"]
-        for ps in process_step_list
-        if ps["name"] == "top10nl.extract_top10nl"
-    ]
-    top10NLdate = None
-    if len(top10NLdates) > 0:
-        top10NLdate = top10NLdates[0]
-
-    bagdates = [
-        ps["dataVersion"] for ps in process_step_list if ps["name"] == "bag.extract_bag"
-    ]
-    bagdate = None
-    if len(bagdates) > 0:
-        bagdate = bagdates[0]
+    bagdate = by_asset[("bag", "extract_bag")][0][2]["dataVersion"]
+    top10NLdate = by_asset[("top10nl", "extract_top10nl")][0][2]["dataVersion"]
+    point_clouds = by_asset[("export", FEATURES)][0][1].get("point cloud sources", [])
 
     metadata = {
         "identificationInfo": {
             "citation": {
                 "title": "3DBAG",
-                "date": date_3dbag,
+                "date": identity.citation_date,
                 "dateType": "creation",
-                "edition": version_3dbag,
-                "identifier": uuid_3dbag,
+                "edition": identity.edition,
+                "identifier": identity.uuid,
             },
             "abstract": "De 3DBAG is een up-to-date landsdekkende dataset met 3D gebouwmodellen van Nederland. De 3DBAG is open data. Het bevat 3D modellen op verscheidene detailniveaus welke zijn gegenereerd door de combinatie van twee open datasets: de pand-gegevens uit de BAG en de hoogtegegevens uit de AHN. De 3DBAG wordt regelmatig geüpdatet met de meest recente openlijk beschikbare pand- en hoogtegegevens.",
             "pointOfContact": {
@@ -561,19 +648,48 @@ def metadata(
                         },
                     },
                 ],
-                "software": _build_software_list(),
+                "software": _build_software_list(measurements),
             },
         },
     }
-    output_dir = file_store.stage_subdir("export", version.version)
-    outfile = output_dir.joinpath("metadata.json")
-    with outfile.open("w") as fo:
-        json.dump(metadata, fo)
+    sources = metadata["dataQualityInfo"]["lineage"]["source"]
+    sources.append(
+        {
+            "source": {
+                **sources[-1]["source"],
+                "name": "AHN6",
+                "description": "Actueel Hoogtebestand Nederland (AHN) 6 puntenwolk (LAZ), gebruikt voor de hoogte-informatie voor de gebouwmodellen.",
+                "date": None,
+            }
+        }
+    )
+    metadata["dataQualityInfo"]["lineage"]["source"] = [
+        item
+        for item in sources
+        if not item["source"]["name"].startswith("AHN")
+        or item["source"]["name"] in point_clouds
+    ]
+
+    outfile = output_dir / "metadata.json"
+    # Persist the selected archive inputs independently of the public record.
+    state = file_store.create_subdir("release-state")
+    write_json_atomic(outfile, metadata)
+    write_json_atomic(
+        state / f"metadata-{identity.release_key}.json",
+        {
+            "metadata sha256": sha256_file(outfile),
+            "references": [asdict(ref) for ref in refs],
+        },
+    )
     return Output(
         outfile,
         metadata={
             "artifact path": MetadataValue.path(outfile),
-            "release": version_3dbag,
-            **metadata,
+            "release": identity.edition,
+            "UUID": identity.uuid,
+            "lineage events": len(resolved_ids),
+            "reconstruction partitions": len(by_asset[tuple(RECONSTRUCTION.path)]),
+            **artifact_metadata(outfile),
+            **references_metadata(refs),
         },
     )

@@ -10,7 +10,7 @@ import shlex
 from pathlib import Path
 from shutil import copyfile
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -18,11 +18,10 @@ from bag3d.common.resources.cjindex import CityIndexResource
 from bag3d.common.resources.executables import CommandResult
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.specs import Specs3DBAGResource
-from bag3d.common.resources.version import ReleaseVersionResource
+from bag3d.common.resources.version import initialize_release_identity
 from bag3d.common.utils.files import tile_basename
 from dagster import MetadataValue, Output, asset, materialize
 
-from bag3d.export.assets.export import metadata as metadata_module
 from bag3d.export.assets.export.archive import (
     CompressionConfig,
     compressed_tiles,
@@ -105,6 +104,10 @@ def test_feature_evaluation_reads_reconstruction(tmp_path):
         _make_reconstruction_feature(tmp_path, tile_id, pand_id) for pand_id in pand_ids
     ]
 
+    without_geometry = json.loads(paths[1].read_text())
+    without_geometry["CityObjects"][pand_ids[1]].pop("geometry")
+    paths[1].write_text(json.dumps(without_geometry))
+
     # Build mock PackageRef objects backed by the real on-disk files
     refs_with_bytes = []
     for pand_id, path in zip(pand_ids, paths):
@@ -129,8 +132,7 @@ def test_feature_evaluation_reads_reconstruction(tmp_path):
     )
 
     file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
-    output_dir = tmp_path / "stages" / "export" / VERSION
+    _, identity = initialize_release_identity(file_store, VERSION)
 
     mock_db = MagicMock()
     # Return reconstructed + one extra that was not reconstructed
@@ -146,7 +148,7 @@ def test_feature_evaluation_reads_reconstruction(tmp_path):
     ):
         output = cast(
             Output[Path],
-            feature_evaluation(file_store, mock_db, version, recon_resource),
+            feature_evaluation(None, identity, file_store, mock_db, recon_resource),
         )
 
     result_csv = output.value
@@ -185,48 +187,23 @@ def test_feature_evaluation_reads_reconstruction(tmp_path):
 
     # Reconstructed buildings should have geometry
     for row in rows:
-        if row["id"] in pand_ids:
+        if row["id"] == pand_ids[0]:
             assert row["has_geometry"] == "True"
             assert row["lod_0"] == "1"
             assert row["lod_22"] == "1"
             assert {name: row[name] for name in ahn6_values} == ahn6_values
+        elif row["id"] == pand_ids[1]:
+            assert row["has_geometry"] == "False"
+            assert row["reconstruction_status"] == "reconstructed"
         elif row["id"] == extra_input_id:
             assert row["has_geometry"] == "False"
             assert all(row[name] == "" for name in ahn6_values)
 
-    # not_reconstructed_buildings.txt should list the extra ID
-    not_recon_file = output_dir / "not_reconstructed_buildings.txt"
-    assert not_recon_file.exists()
-    not_recon_ids = not_recon_file.read_text().strip().splitlines()
-    assert extra_input_id in not_recon_ids
-    assert pand_ids[0] not in not_recon_ids
-
-
-def test_metadata_creates_versioned_export_directory(tmp_path, monkeypatch):
-    """metadata writes metadata.json even when the versioned export dir is absent."""
-    file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
-
-    mock_instance = MagicMock()
-    mock_instance.fetch_materializations.return_value.records = []
-    context = cast(object, SimpleNamespace(instance=mock_instance))
-
-    monkeypatch.setattr(metadata_module, "_build_software_list", list)
-
-    decorated_fn = cast(Any, metadata_module.metadata.op.compute_fn).decorated_fn
-    result = decorated_fn(
-        context,
-        file_store,
-        version,
-    )
-
-    output_path = tmp_path / "stages" / "export" / VERSION / "metadata.json"
-    assert output_path.exists()
-    assert cast(Path, result.value) == output_path
-    assert result.metadata["artifact path"] == MetadataValue.path(output_path)
-
-    metadata_json = json.loads(output_path.read_text())
-    assert metadata_json["dataQualityInfo"]["lineage"]["software"] == []
+    assert {
+        row["id"] for row in rows if row["reconstruction_status"] == "not_reconstructed"
+    } == {extra_input_id}
+    assert not (result_csv.parent / "not_reconstructed_buildings.txt").exists()
+    assert output.metadata["point cloud sources"].value == ["AHN4"]
 
 
 def _make_quadtree_tsv(path: Path, tile_ids: list[str]) -> None:
@@ -256,8 +233,6 @@ def _make_tile_files(basename: Path) -> None:
 def test_export_index_reads_quadtree(tmp_path, tiles_resource, directory_name):
     """export_index parses quadtree.tsv and checks tile file existence."""
     tile_ids = ["10/434/716", "10/435/717"]
-    file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
 
     export_dir = tmp_path / "stages" / "export" / VERSION
     tiles_dir = export_dir / directory_name
@@ -268,7 +243,7 @@ def test_export_index_reads_quadtree(tmp_path, tiles_resource, directory_name):
 
     output = cast(
         Output[Path],
-        export_index(file_store, version, export_dir / "quadtree.tsv", tiles_resource),
+        export_index(None, export_dir / "quadtree.tsv", tiles_resource),
     )
     result_path = output.value
 
@@ -299,7 +274,6 @@ def test_compressed_tiles(tmp_path):
     """compressed_tiles gzips CityJSON/GPKG and zips OBJ files, removing originals."""
     tile_id = "10/434/71"
     file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
     tiles_resource = TilesDirResource(name="custom-tiles")
 
     export_dir = tmp_path / "stages" / "export" / VERSION
@@ -332,9 +306,9 @@ def test_compressed_tiles(tmp_path):
     output = cast(
         Output[None],
         compressed_tiles(
+            None,
             CompressionConfig(concurrency=1),
             file_store,
-            version,
             export_index_path,
             tiles_resource,
         ),
@@ -359,8 +333,8 @@ def test_compressed_tiles(tmp_path):
 def test_distribution_exports_use_cityjson_quadtree(tmp_path):
     """CityJSON provides the tile cells for the index and national GeoPackage."""
     file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
     tiles_resource = TilesDirResource(name="custom-tiles")
+    _, identity = initialize_release_identity(file_store, VERSION)
     export_dir = file_store.stage_subdir("export", VERSION)
     tiles_dir = export_dir / tiles_resource.name
     debug_dir = export_dir / "debug"
@@ -372,10 +346,6 @@ def test_distribution_exports_use_cityjson_quadtree(tmp_path):
     leaf_ids = ["3/8/4", "4/16/8"]
     empty_leaf = "4/18/8"
     internal_node = "3/16/8"
-    metadata_path = tmp_path / "metadata.json"
-    metadata_path.write_text(
-        json.dumps({"identificationInfo": {"citation": {"edition": VERSION}}})
-    )
 
     runner = MagicMock()
 
@@ -418,11 +388,11 @@ def test_distribution_exports_use_cityjson_quadtree(tmp_path):
     output = cast(
         Output[Path],
         reconstruction_output_cityjson(
+            None,
             TylerConfig(concurrency=1, verbose=True),
-            metadata_path,
+            identity,
             tyler,
             file_store,
-            version,
             Specs3DBAGResource(),
             tiles_resource,
         ),
@@ -431,8 +401,8 @@ def test_distribution_exports_use_cityjson_quadtree(tmp_path):
     assert output.metadata["artifact path"] == MetadataValue.path(export_dir)
 
     @asset(key_prefix="export", name="reconstruction_output_cityjson")
-    def tyler_result() -> Path:
-        return export_dir
+    def tyler_result() -> Output[Path]:
+        return Output(export_dir, metadata=output.metadata)
 
     result = materialize([tyler_result, merged_quadtree])
     quadtree_path = result.output_for_node("merged_quadtree")
@@ -445,9 +415,7 @@ def test_distribution_exports_use_cityjson_quadtree(tmp_path):
     }
     event = result.asset_materializations_for_node("merged_quadtree")[0]
     assert event.metadata["artifact path"] == MetadataValue.path(quadtree_path)
-    index = cast(
-        Output[Path], export_index(file_store, version, quadtree_path, tiles_resource)
-    )
+    index = cast(Output[Path], export_index(None, quadtree_path, tiles_resource))
     assert index.value == export_dir / "export_index.csv"
     with index.value.open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -466,9 +434,8 @@ def test_distribution_exports_use_cityjson_quadtree(tmp_path):
     national = cast(
         Output[Path],
         geopackage(
-            file_store,
+            None,
             SimpleNamespace(runner=merge_runner),
-            version,
             quadtree_path,
             tiles_resource,
         ),
@@ -532,11 +499,7 @@ def test_tyler_3dtiles_selects_lod_and_attributes(tmp_path):
 
 def test_tyler_failure_reports_export_and_command_error(tmp_path):
     file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
-    metadata_path = tmp_path / "metadata.json"
-    metadata_path.write_text(
-        json.dumps({"identificationInfo": {"citation": {"edition": VERSION}}})
-    )
+    _, identity = initialize_release_identity(file_store, VERSION)
     runner = MagicMock()
     runner.run.return_value = CommandResult(2, "", "missing input tiles")
     tyler = SimpleNamespace(runner=runner)
@@ -545,11 +508,11 @@ def test_tyler_failure_reports_export_and_command_error(tmp_path):
         RuntimeError, match=r"Tyler cityjson .*exit 2.*missing input tiles"
     ) as error:
         reconstruction_output_cityjson(
+            None,
             TylerConfig(),
-            metadata_path,
+            identity,
             tyler,
             file_store,
-            version,
             Specs3DBAGResource(),
             TilesDirResource(),
         )
@@ -566,8 +529,6 @@ def test_tyler_failure_reports_export_and_command_error(tmp_path):
 def test_geopackage_index_failure_reports_layer_and_command_error(
     tmp_path, tiles_dir_name, tile_id, tile_file
 ):
-    file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
     tiles_resource = TilesDirResource(name=tiles_dir_name)
     export_dir = tmp_path / "stages" / "export" / VERSION
     quadtree = export_dir / "quadtree.tsv"
@@ -585,7 +546,7 @@ def test_geopackage_index_failure_reports_layer_and_command_error(
     with pytest.raises(
         RuntimeError, match=r"ogrinfo .*spatial index for pand .*exit 1.*missing layer"
     ):
-        geopackage(file_store, gdal, version, quadtree, tiles_resource)
+        geopackage(None, gdal, quadtree, tiles_resource)
 
     command = shlex.split(runner.run.call_args_list[0].args[0])
     assert command[-1] == str(gpkg_path)
@@ -593,9 +554,8 @@ def test_geopackage_index_failure_reports_layer_and_command_error(
 
 def test_geopackage_rejects_short_tile_filename(tmp_path):
     file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
     tiles_resource = TilesDirResource(name="t")
-    export_dir = file_store.stage_subdir("export", version.version)
+    export_dir = file_store.stage_subdir("export", VERSION)
     quadtree = export_dir / "debug" / "quadtree.tsv"
     _make_quadtree_tsv(quadtree, ["0/0/0"])
     short_path = export_dir / "t/0/0/0.gpkg"
@@ -605,11 +565,296 @@ def test_geopackage_rejects_short_tile_filename(tmp_path):
 
     with pytest.raises(ValueError, match=r"Did not find any \.gpkg file"):
         geopackage(
-            file_store,
+            None,
             SimpleNamespace(runner=runner),
-            version,
             quadtree,
             tiles_resource,
         )
 
     runner.run.assert_not_called()
+
+
+def test_release_identity_concurrent_retries(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date
+
+    file_store = FileStoreResource(root_dir=str(tmp_path))
+    first = date(2026, 12, 9)
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        results = list(
+            executor.map(
+                lambda _: initialize_release_identity(
+                    file_store, "release", staging_key="stage", today=first
+                ),
+                range(16),
+            )
+        )
+    identity, path = results[0]
+    assert all(result == (identity, path) for result in results)
+    assert identity.edition == "v2026.12.09"
+    assert identity.citation_date == first.isoformat()
+    assert initialize_release_identity(
+        file_store, "release", staging_key="stage", today=date(2026, 12, 10)
+    ) == (identity, path)
+    assert (
+        initialize_release_identity(file_store, "another", today=first)[0].uuid
+        != identity.uuid
+    )
+    with pytest.raises(ValueError, match="belongs to"):
+        initialize_release_identity(file_store, "third", staging_key="stage")
+    with pytest.raises(ValueError, match="Conflicting"):
+        initialize_release_identity(
+            file_store, "release", staging_key="stage", edition="v2026.12.10"
+        )
+
+
+@pytest.mark.parametrize("point_cloud", ["AHN5", "AHN6"])
+def test_selected_materializations_are_preserved_in_packaged_metadata(
+    tmp_path, point_cloud
+):
+    from tarfile import open as open_tar
+
+    from bag3d.common.utils.lineage import (
+        FLOORS,
+        PARTY_WALLS,
+        RECONSTRUCTION,
+        RECONSTRUCTION_INPUT,
+        TOOLS,
+        MaterializationRef,
+        artifact_metadata,
+        references_metadata,
+    )
+    from dagster import (
+        AssetKey,
+        AssetMaterialization,
+        AssetRecordsFilter,
+        DagsterInstance,
+    )
+
+    from bag3d.export.assets.deploy.servers import _archived_edition, compressed_export
+    from bag3d.export.assets.export.metadata import metadata
+    from bag3d.export.lineage import (
+        ARCHIVES,
+        CITYJSON,
+        FEATURES,
+        GPKG,
+        IFC,
+        INDEX,
+        NATIONAL,
+        OBJ,
+        QUADTREE,
+        TILESETS,
+        VALIDATION,
+        export_key,
+    )
+
+    file_store = FileStoreResource(root_dir=str(tmp_path))
+    identity, identity_path = initialize_release_identity(
+        file_store, "attempt", edition="v2026.12.09"
+    )
+    export_dir = file_store.stage_subdir("export", "attempt")
+
+    @asset(key_prefix="export", name="release_identity")
+    def saved_identity() -> Path:
+        return identity_path
+
+    with DagsterInstance.ephemeral() as instance:
+
+        def record(key, refs=(), *, partition=None, path=None, **values):
+            measured = references_metadata(refs)
+            if path:
+                measured.update(artifact_metadata(path))
+            instance.report_runless_asset_event(
+                AssetMaterialization(
+                    key,
+                    partition=partition,
+                    metadata={**measured, **values},
+                )
+            )
+            event = instance.fetch_materializations(
+                AssetRecordsFilter(
+                    key, asset_partitions=[partition] if partition else None
+                ),
+                limit=1,
+            ).records[0]
+            return MaterializationRef.from_record(event)
+
+        bag_key = AssetKey(["bag", "extract_bag"])
+        bag = record(bag_key, Rows=11)
+        top10nl = record(AssetKey(["top10nl", "extract_top10nl"]))
+        reconstruction_input = record(RECONSTRUCTION_INPUT, [bag, top10nl])
+        partitions = [
+            record(
+                RECONSTRUCTION,
+                [reconstruction_input],
+                partition=partition,
+                **{TOOLS: {"roofer": "old-roofer"}},
+            )
+            for partition in ("10/434/716", "10/434/717")
+        ]
+        party = record(PARTY_WALLS, partitions)
+        floors = record(FLOORS, [party])
+        latest_bag = record(bag_key, Rows=22)
+        record(
+            RECONSTRUCTION,
+            [reconstruction_input],
+            partition=partitions[0].partition,
+            **{TOOLS: {"roofer": "new-roofer"}},
+        )
+
+        def artifact(name, filename, refs=(), **values):
+            path = export_dir / filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+            return record(export_key(name), refs, path=path, **values)
+
+        cityjson = record(
+            export_key(CITYJSON), [floors], **{TOOLS: {"tyler": "original-tyler"}}
+        )
+        quadtree = artifact(QUADTREE, "debug/quadtree.tsv", [cityjson])
+        gpkg = record(export_key(GPKG), [cityjson, quadtree])
+        obj = record(export_key(OBJ), [cityjson, quadtree])
+        ifc = record(export_key(IFC), [cityjson, quadtree])
+        index = artifact(
+            INDEX, "export_index.csv", [cityjson, gpkg, obj, ifc, quadtree]
+        )
+        national = artifact(NATIONAL, "3dbag_nl.gpkg.zip", [gpkg, quadtree])
+        archives = artifact(
+            ARCHIVES,
+            "tiles/0/0/0/0-0-0.city.json.gz",
+            [index, national, gpkg, obj, ifc, cityjson],
+        )
+        tilesets = [
+            artifact(name, f"ogc3dtiles/lod{i}/tileset.json", [floors])
+            for i, name in enumerate(TILESETS)
+        ]
+        artifact(
+            VALIDATION,
+            "validate_compressed_files.csv",
+            [index, archives, *tilesets],
+            release=identity.edition,
+        )
+        artifact(
+            FEATURES,
+            "reconstructed_features.csv",
+            [floors, reconstruction_input, *partitions],
+            **{"point cloud sources": [point_cloud]},
+        )
+        for stale in ("not_reconstructed_buildings.txt", "metadata.gpkg"):
+            (export_dir / stale).touch()
+
+        result = materialize(
+            [
+                saved_identity,
+                metadata.with_attributes(
+                    asset_key_replacements={metadata.key: export_key("metadata")}
+                ),
+                compressed_export,
+            ],
+            resources={"file_store": file_store},
+            instance=instance,
+        )
+        assert result.success
+        exported = result.output_for_node("compressed_export")
+        assert _archived_edition(exported) == identity.edition
+        with open_tar(exported) as archive:
+            members = {Path(name).name for name in archive.getnames()}
+            assert {"3dbag_nl.gpkg.zip", "metadata.json"} <= members
+            assert members.isdisjoint(
+                {"metadata.gpkg", "not_reconstructed_buildings.txt"}
+            )
+            stream = archive.extractfile("export_attempt/metadata.json")
+            assert stream is not None
+            document = json.load(stream)
+        assert document["identificationInfo"]["citation"]["identifier"] == identity.uuid
+        lineage = document["dataQualityInfo"]["lineage"]
+        event_ids = {step["eventId"] for step in lineage["processStep"]}
+        assert {bag.storage_id, *(ref.storage_id for ref in partitions)} <= event_ids
+        assert latest_bag.storage_id not in event_ids
+        assert {
+            step["softwareVersions"]["roofer"]
+            for step in lineage["processStep"]
+            if "roofer" in step.get("softwareVersions", {})
+        } == {"old-roofer"}
+        assert {
+            source["source"]["name"]
+            for source in lineage["source"]
+            if source["source"]["name"].startswith("AHN")
+        } == {point_cloud}
+        assert (
+            result.asset_materializations_for_node("metadata")[0]
+            .metadata["reconstruction partitions"]
+            .value
+            == 2
+        )
+
+
+@pytest.mark.parametrize("include_ifc", [False, True])
+def test_webservice_copy_uses_the_emitted_csv_header(include_ifc):
+    from importlib.resources import files
+
+    from bag3d.common.types import PostgresTableIdentifier
+
+    from bag3d.export.assets.deploy.servers import _copy_sql
+    from bag3d.export.assets.export.validate import TileResults
+
+    ddl = (
+        files("bag3d.export.sqlfiles")
+        .joinpath("webservice_tiles_intermediary.sql")
+        .read_text()
+    )
+    for filename, columns in (
+        (
+            "export_index.csv",
+            ["tile_id", "has_cityjson", "has_gpkg", "has_ifc", "has_obj", "wkt"],
+        ),
+        ("validate_compressed_files.csv", TileResults().fieldnames()),
+    ):
+        if not include_ifc:
+            columns = [
+                name
+                for name in columns
+                if name != "has_ifc" and not name.startswith("ifc_")
+            ]
+        assert all(
+            any(line.strip().startswith(name + " ") for line in ddl.splitlines())
+            for name in columns
+        )
+        assert (
+            _copy_sql(
+                PostgresTableIdentifier("webservice_dev", "stage"),
+                Path("/release") / filename,
+                ",".join(f'"{name}"' for name in columns),
+            )
+            == f"\\copy webservice_dev.stage ({', '.join(columns)}) FROM '/release/{filename}' CSV HEADER"
+        )
+
+
+def test_release_identity_adopts_only_verified_legacy_metadata(tmp_path):
+    from uuid import uuid4
+
+    from bag3d.common.utils.lineage import sha256_file
+
+    file_store = FileStoreResource(root_dir=str(tmp_path))
+    legacy = file_store.stage_subdir("export", "staging") / "metadata.json"
+    citation = {
+        "edition": "v2026.12.08",
+        "identifier": str(uuid4()),
+        "date": "2026-12-08",
+    }
+    legacy.write_text(json.dumps({"identificationInfo": {"citation": citation}}))
+    with pytest.raises(ValueError, match="Unclaimed export directory"):
+        initialize_release_identity(
+            file_store, "attempt", staging_key="staging", adopt_metadata_sha256="wrong"
+        )
+    identity, _ = initialize_release_identity(
+        file_store,
+        "attempt",
+        staging_key="staging",
+        adopt_metadata_sha256=sha256_file(legacy),
+    )
+    assert (identity.edition, identity.uuid, identity.citation_date) == (
+        citation["edition"],
+        citation["identifier"],
+        citation["date"],
+    )

@@ -68,3 +68,6 @@ filterwarnings = [
     "ignore:cityjson.load_from_j.*:DeprecationWarning",
     "ignore:datetime.datetime.utcnow.*:DeprecationWarning",
 ]
+
+[tool.setuptools.package-data]
+"bag3d.export.sqlfiles" = ["*.sql"]

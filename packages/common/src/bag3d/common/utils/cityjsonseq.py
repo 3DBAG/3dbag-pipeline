@@ -4,6 +4,7 @@ import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import cityjson_lib
@@ -40,7 +41,10 @@ def write_feature_records_as_cityjsonseq(
             model.close()
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_bytes(payload)
+    with TemporaryDirectory(dir=output_path.parent) as directory:
+        temporary = Path(directory) / output_path.name
+        temporary.write_bytes(payload)
+        temporary.replace(output_path)
 
 
 def _read_cityjsonseq_root_bytes(path: Path) -> bytes:

@@ -7,20 +7,16 @@ from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.server_transfer import ServerTransferResource
 from dagster import AssetIn, AssetKey, MetadataValue, Output, asset, get_dagster_logger
 
-from bag3d.export.assets.export.metadata import read_export_edition
-
 logger = get_dagster_logger("release.publish")
 
 
 @asset(
     ins={
-        "metadata": AssetIn(key_prefix="export"),
         "transfer_to_publication": AssetIn(key_prefix="deploy"),
     },
 )
 def publish_data(
     transfer_to_publication: tuple[Path, Path],
-    metadata: Path,
     publication_server: ServerTransferResource,
 ) -> Output[None]:
     """On the publication server, create symlink to the 'export' to the current version
@@ -33,7 +29,7 @@ def publish_data(
         )
     public_dir = Path(publication_server.public_dir)
     deploy_dir, compressed_file = transfer_to_publication
-    version = read_export_edition(metadata)
+    version = deploy_dir.name
     version_link = public_dir / version.replace(".", "")
     latest_link = public_dir / "latest"
     host = publication_server.host

@@ -1,6 +1,7 @@
 import json
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from importlib.metadata import version as package_version
 from dataclasses import asdict, dataclass
 from os import getenv
 from pathlib import Path
@@ -20,6 +21,18 @@ from bag3d.common.utils.cityjsonseq import (
     FeatureRecord,
     write_feature_records_as_cityjsonseq,
 )
+from bag3d.common.utils.lineage import (
+    TOOLS,
+    executing,
+    file_selection,
+    files_metadata,
+    input_selection,
+    reconstruction_refs,
+    references_metadata,
+    selected_tables,
+    RECONSTRUCTION,
+)
+from bag3d.common.types import PostgresTableIdentifier
 from building_surfaces.walls import shared_walls
 from dagster import (
     AssetExecutionContext,
@@ -310,6 +323,7 @@ def _summarize_building_timings(
 @asset(
     deps=[
         AssetKey(["input", "intermediary", "bag_adjacency"]),
+        AssetKey(["input", "tiles"]),
         AssetKey(["reconstruction", "reconstructed_building_models"]),
     ],
 )
@@ -327,6 +341,60 @@ def building_surfaces(
     computes party walls using shared_walls(). Results are written to
     stages/party_walls/{tile_id}/.
     """
+    if not executing(context):
+        return _build_surfaces(
+            context, config, reconstruction_index, computation_db, file_store
+        )
+
+    root = Path(reconstruction_index.dataset_dir).absolute()
+    tables = {
+        AssetKey(["input", "intermediary", "bag_adjacency"]): PostgresTableIdentifier(
+            "reconstruction_input", "bag_adjacency"
+        ),
+    }
+    automatic = RECONSTRUCTION.to_user_string() not in input_selection(context)
+    if automatic:
+        tables[AssetKey(["input", "tiles"])] = PostgresTableIdentifier(
+            "reconstruction_input", "tiles"
+        )
+    with selected_tables(context, computation_db, tables) as table_refs:
+        partitions = []
+        if automatic:
+            partitions = [
+                row[0]
+                for row in computation_db.connection.get_query(
+                    pgsql.SQL("SELECT tile_id FROM reconstruction_input.tiles")
+                )
+            ]
+        refs = reconstruction_refs(context, partitions)
+        with file_selection(context, root, refs) as snapshot:
+            paths = _build_surfaces(
+                context,
+                config,
+                CityIndexResource(dataset_dir=str(snapshot)),
+                computation_db,
+                file_store,
+            )
+            metadata = files_metadata(paths)
+    context.add_output_metadata(
+        {
+            **metadata,
+            **references_metadata([*refs, *table_refs]),
+            TOOLS: MetadataValue.json(
+                {"building-surfaces": package_version("building-surfaces")}
+            ),
+        }
+    )
+    return paths
+
+
+def _build_surfaces(
+    context: AssetExecutionContext,
+    config: PartyWallsConfig,
+    reconstruction_index: CityIndexResource,
+    computation_db: DatabaseResource,
+    file_store: FileStoreResource,
+) -> list[Path]:
     asset_start = perf_counter()
 
     index_load_start = perf_counter()
@@ -415,7 +483,7 @@ def building_surfaces(
                 if result.timing is not None:
                     building_timings.append(result.timing)
             except Exception as exc:  # noqa: BLE001
-                logger.error(f"Error processing building {pand_id}: {exc}")
+                raise RuntimeError(f"Error processing building {pand_id}") from exc
     processing_total_s = perf_counter() - processing_start
 
     # Write per-tile cityjsonseq files

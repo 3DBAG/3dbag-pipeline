@@ -5,7 +5,7 @@ Runs building_surfaces directly to verify stage-to-stage handoff.
 
 import json
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import cityjson_index
@@ -192,3 +192,119 @@ def test_party_walls_depends_on_roofer_output():
     parents = building_surfaces.asset_deps[building_surfaces.key]
     assert AssetKey(["reconstruction", "reconstructed_building_models"]) in parents
     assert AssetKey(["underpasses", "building_models"]) not in parents
+
+
+def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monkeypatch):
+    from bag3d.common.utils.lineage import (
+        INPUTS,
+        RECONSTRUCTION,
+        TABLE,
+        files_metadata,
+        sha256_file,
+    )
+    from dagster import AssetKey, AssetMaterialization, DagsterInstance, materialize
+
+    root = tmp_path / "stages" / "reconstruction"
+    tiles = {
+        f"10/434/{y}": f"NL.IMBAG.Pand.030710000030829{y - 716}"
+        for y in range(716, 719)
+    }
+    paths = {}
+    for tile, pand in tiles.items():
+        path = root / tile / "reconstruct.city.jsonl"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(_make_root_bytes() + b"\n" + _make_feature_bytes(pand) + b"\n")
+        paths[tile] = path
+
+    monkeypatch.setattr(
+        "bag3d.party_walls.assets.party_walls.shared_walls",
+        lambda **kwargs: SimpleNamespace(
+            area_shared_wall=0.0,
+            area_exterior_wall=1.0,
+            area_ground=0.0,
+            area_roof_flat=0.0,
+            area_roof_sloped=0.0,
+        ),
+    )
+    db = MagicMock(host="db", port=5432, dbname="test")
+    db.connection.get_query.return_value = [("101", "102")]
+    db.connection.get_dict.return_value = []
+    adjacency = AssetKey(["input", "intermediary", "bag_adjacency"])
+    with DagsterInstance.ephemeral() as instance:
+        instance.report_runless_asset_event(
+            AssetMaterialization(
+                adjacency,
+                metadata={
+                    TABLE: {
+                        "database": "db:5432/test",
+                        "table": "reconstruction_input.bag_adjacency",
+                        "oid": "101",
+                        "filenode": "102",
+                    }
+                },
+            )
+        )
+        selected = {}
+        for tile in list(tiles)[:2]:
+            instance.report_runless_asset_event(
+                AssetMaterialization(
+                    RECONSTRUCTION,
+                    partition=tile,
+                    metadata=files_metadata([paths[tile]]),
+                )
+            )
+            from dagster import AssetRecordsFilter
+
+            event_record = instance.fetch_materializations(
+                AssetRecordsFilter(RECONSTRUCTION, asset_partitions=[tile]), limit=1
+            ).records[0]
+            selected[tile] = event_record.storage_id
+
+        def run(selection, *, raise_on_error=True):
+            return materialize(
+                [building_surfaces],
+                instance=instance,
+                resources={
+                    "reconstruction_index": CityIndexResource(dataset_dir=str(root)),
+                    "file_store": FileStoreResource(root_dir=str(tmp_path)),
+                    "computation_db": db,
+                },
+                tags={
+                    "3dbag/input_events": json.dumps(
+                        {RECONSTRUCTION.to_user_string(): selection}
+                    )
+                },
+                run_config={
+                    "ops": {"building_surfaces": {"config": {"concurrency": 1}}}
+                },
+                raise_on_error=raise_on_error,
+            )
+
+        result = run(selected)
+        assert result.success
+        event = result.asset_materializations_for_node("building_surfaces")[0]
+        inputs = event.metadata[INPUTS].value
+        assert isinstance(inputs, list)
+        refs = {
+            item["partition"]: item
+            for item in cast(list[dict[str, Any]], inputs)
+            if item["asset_key"] == list(RECONSTRUCTION.path)
+        }
+        assert {
+            partition: ref["storage_id"] for partition, ref in refs.items()
+        } == selected
+        for partition, ref in refs.items():
+            assert ref["output"]["output files"] == {
+                str(paths[partition]): sha256_file(paths[partition])
+            }
+        assert len(result.output_for_node("building_surfaces")) == 2
+
+        paths[next(iter(selected))].write_text("replaced", encoding="utf-8")
+        import pytest
+
+        with pytest.raises(
+            ValueError, match="Selected input file is missing or changed"
+        ):
+            run(selected)
+        with pytest.raises(ValueError, match="Missing materialization.*10/434/718"):
+            run({**selected, "10/434/718": max(selected.values()) + 100})

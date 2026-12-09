@@ -9,7 +9,7 @@ import pytest
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.resources.values import NlTransform
 from bag3d.common.types import PostgresTableIdentifier
-from dagster import AssetExecutionContext, AssetKey
+from dagster import AssetExecutionContext, AssetKey, build_asset_context
 from dagster._core.definitions.decorators.op_decorator import DecoratedOpFunction
 
 from bag3d.core.assets.reconstruction import reconstruction as module
@@ -113,9 +113,12 @@ def test_views_cleaned_after_roofer_failure(tmp_path, monkeypatch, drop_views):
     compute_fn = module.reconstructed_building_models.op.compute_fn
     assert isinstance(compute_fn, DecoratedOpFunction)
     function = compute_fn.decorated_fn
-    with pytest.raises(RuntimeError, match="roofer failed"):
+    with (
+        build_asset_context(partition_key="10/1/2") as context,
+        pytest.raises(RuntimeError, match="roofer failed"),
+    ):
         function(
-            context=args["context"],
+            context=context,
             config=module.RooferConfig(drop_views=drop_views),
             computation_db=args["computation_db"],
             roofer=roofer,
