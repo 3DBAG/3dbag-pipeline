@@ -104,7 +104,7 @@ def convert_obj_tile(cityjson_path: Path, runner: CommandRunner) -> int:
             with (
                 closing(
                     ModelSelection.select_geometries_by_cityobject_id_and_index(
-                        model, indices
+                        model, list(indices)
                     )
                 ) as selection,
                 closing(model.extract_selection(selection)) as filtered,

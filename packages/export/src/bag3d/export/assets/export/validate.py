@@ -684,7 +684,7 @@ def gpkg(
 
 def _read_ifc_property_sets(path: Path) -> dict[str, dict[str, str]]:
     """Aggregate the property sets and value types of the IFC building entities."""
-    import ifcopenshell  # pyright: ignore[reportMissingImports]
+    import ifcopenshell
 
     model = ifcopenshell.open(path)
     property_sets: dict[str, dict[str, str]] = {}
