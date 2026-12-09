@@ -355,6 +355,7 @@ Current pool assignments (limits configured in deployment `.env` files):
 - `pool="ahn_metadata"` - AHN metadata and indexing operations
 - `pool="roofer"` - 3D reconstruction (memory/CPU intensive)
 - `pool="tyler"` - Multiple tiling assets share this pool
+- `pool="export_conversion"` - Shared by OBJ, GeoPackage, and IFC conversion
 - `pool="compression"` - Archive compression operations
 - `pool="validation"` - Format validation with ProcessPoolExecutor
 
@@ -372,7 +373,25 @@ BAG3D_CONCURRENCY_TOOL_VALIDATION=4
 
 These values are read by asset configs using `Field(default_factory=lambda: int(getenv(...)))`.
 
-Pool-level limits are configured in deployment `.env` files only (see "Configuring Pool Limits per Deployment" below).
+Deployment `.env` files provide pool limits (see "Configuring Pool Limits per Deployment" below).
+
+#### Distribution conversion
+
+The export job runs Tyler to produce the multi-LoD CityJSON tiles and their
+quadtree. After the quadtree is merged, the OBJ, GeoPackage, and IFC assets can
+run concurrently. Each reads the CityJSON files for the nonempty leaves, so all
+three use the tile IDs and footprints in the distribution index.
+
+The OBJ and GeoPackage assets each default to two tile workers. Set
+`BAG3D_CONCURRENCY_TOOL_OBJ` and `BAG3D_CONCURRENCY_TOOL_GPKG` or change the
+assets' `concurrency` run config. IFC uses `BAG3D_CONCURRENCY_TOOL_IFC`.
+The `export_conversion` pool has three slots shared across runs. To cap the
+total number of concurrent Dagster steps in one export run, set
+`execution.config.multiprocess.max_concurrent` in its run config.
+
+The shared tools image supplies `cjconvert`. Docker deployments configure the
+resource through `EXE_PATH_CJCONVERT`. In a local Launchpad run, set
+`resources.cjconvert.config.exe_cjconvert` if `cjconvert` is outside `PATH`.
 
 #### When to Add Pools to Assets
 
@@ -386,7 +405,7 @@ Without appropriate pool assignments, Dagster will attempt to parallelize asset 
 
 #### Configuring Pool Limits per Deployment
 
-Pool limits in `dagster.yaml` default to `default_limit: 1` (one asset per pool at a time). For production or PC deployments, limits are set dynamically via environment variables when `runner.py` executes.
+Pool limits in `dagster.yaml` default to `default_limit: 1` (one asset per pool at a time). The deployment runners apply overrides from their environment.
 
 Add `BAG3D_POOL_LIMIT_*` variables to the deployment `.env` file:
 
@@ -394,6 +413,7 @@ Add `BAG3D_POOL_LIMIT_*` variables to the deployment `.env` file:
 # Pool-level: max concurrent Dagster asset materializations per pool
 BAG3D_POOL_LIMIT_ROOFER=1
 BAG3D_POOL_LIMIT_TYLER=1
+BAG3D_POOL_LIMIT_EXPORT_CONVERSION=3
 BAG3D_POOL_LIMIT_COMPRESSION=20
 BAG3D_POOL_LIMIT_VALIDATION=10
 BAG3D_POOL_LIMIT_AHN_METADATA=4
@@ -402,7 +422,11 @@ BAG3D_POOL_LIMIT_LAZ_DOWNLOAD=1
 
 `runner.py` reads these variables and sets the limits via the Dagster GraphQL API before submitting jobs. Limits are stored in PostgreSQL and persist across daemon restarts.
 
-**Local development** uses `default_limit: 1` for all pools — no configuration needed.
+The Compose daemon sets the `export_conversion` limit before it starts processing
+runs, including when runs are launched from the UI. It reads
+`BAG3D_POOL_LIMIT_EXPORT_CONVERSION` and defaults to three slots. For a local
+Dagster instance started outside Compose, set the limit with
+`dagster instance concurrency set export_conversion 3`.
 
 To check current pool limits on a running deployment:
 
@@ -417,7 +441,7 @@ just -f deployment/3dbag-pipeline/pc/justfile concurrency-status
 To manually adjust a limit (e.g. for local testing):
 
 ```shell
-dagster instance concurrency set-limit <pool> <limit>
+dagster instance concurrency set <pool> <limit>
 ```
 
 #### Terminate all in the queue

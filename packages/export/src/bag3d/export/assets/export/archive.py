@@ -1,4 +1,3 @@
-import csv
 import gzip
 import zipfile
 from collections import Counter
@@ -6,12 +5,17 @@ from concurrent.futures import ProcessPoolExecutor
 from os import getenv
 from pathlib import Path
 from shutil import copyfileobj
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from bag3d.common.resources.executables import CommandRunner, GDALResource
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.version import ReleaseVersionResource
-from bag3d.common.utils.files import tile_basename, tile_sidecars
+from bag3d.common.utils.files import (
+    read_nonempty_quadtree_leaves,
+    tile_basename,
+    tile_sidecars,
+)
 from dagster import (
     AssetIn,
     AssetKey,
@@ -63,25 +67,9 @@ def geopackage(
     # Remove existing
     path_nl.unlink(missing_ok=True)
 
-    with merged_quadtree.open("r") as fo:
-        csvreader = csv.DictReader(fo, delimiter="\t")
-        missing = {"id", "nr_items", "leaf"}.difference(csvreader.fieldnames or ())
-        if missing:
-            raise ValueError(
-                f"Quadtree {merged_quadtree} is missing columns {sorted(missing)}. "
-                "Check export/merged_quadtree before building the national GeoPackage."
-            )
-        try:
-            leaf_ids = [
-                row["id"]
-                for row in csvreader
-                if row["leaf"] == "true" and int(row["nr_items"]) > 0
-            ]
-        except (TypeError, ValueError) as exc:
-            raise ValueError(
-                f"Invalid nr_items in {merged_quadtree} at line {csvreader.line_num}. "
-                "Check export/merged_quadtree."
-            ) from exc
+    leaf_ids = [
+        tile_id for tile_id, _ in read_nonempty_quadtree_leaves(merged_quadtree)
+    ]
     logger.info(
         "Building %s from %d nonempty leaves in %s using tiles under %s",
         path_nl,
@@ -233,14 +221,21 @@ def _compress_files(tile_id: str, tiles_dir: Path) -> dict[str, Path]:
     # OBJ
     obj_zip = basename.with_name(f"{basename.name}-obj.zip")
     obj_files = tile_sidecars(basename, ".obj", ".mtl")
-    if not obj_files and not obj_zip.exists():
+    # Conversion removes the previous archive. A retry can reuse a ZIP written
+    # before an interruption during source file cleanup.
+    if obj_files and not obj_zip.is_file():
+        with TemporaryDirectory(dir=basename.parent) as directory:
+            pending = Path(directory) / obj_zip.name
+            with ZipFile(
+                pending, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+            ) as oz:
+                for path in sorted(obj_files):
+                    oz.write(path, arcname=path.name)
+            pending.replace(obj_zip)
+    if not obj_zip.is_file():
         missing["OBJ"] = basename
-    with ZipFile(
-        file=obj_zip, mode="a", compression=zipfile.ZIP_DEFLATED, compresslevel=9
-    ) as oz:
-        for f in obj_files:
-            oz.write(filename=f, arcname=f.name)
-            f.unlink()
+    for path in obj_files:
+        path.unlink()
 
     # CityJSON
     cj_file = basename.with_suffix(".city.json")
@@ -286,7 +281,10 @@ class CompressionConfig(Config):
 @asset(
     deps={
         AssetKey(("export", "geopackage")),
+        AssetKey(("export", "reconstruction_output_cityjson")),
+        AssetKey(("export", "reconstruction_output_gpkg")),
         AssetKey(("export", "reconstruction_output_ifc")),
+        AssetKey(("export", "reconstruction_output_obj")),
     },
     pool="compression",
 )

@@ -78,6 +78,7 @@ _SOFTWARE_TOOLS = [
     ("roofer", "roofer", "roofer", None),
     ("tyler", "tyler", "tyler", None),
     ("tyler-db", "tyler", "tyler-db", None),
+    ("cjconvert", "cjconvert", "cjconvert", None),
     ("gdal", "gdal", "ogr2ogr", None),
     ("pdal", "pdal", "pdal", None),
     ("lastools", "lastools", "lasindex", "-version"),
@@ -296,17 +297,12 @@ def feature_evaluation(
 
 @asset(
     ins={"merged_quadtree": AssetIn(key=AssetKey(("export", "merged_quadtree")))},
-    # Tyler writes tile files to shared storage. Wait for all Tyler exports before
-    # scanning that storage and handing the tile list to compression.
+    # Check format availability after all distribution conversions finish.
     deps={
         AssetKey(("export", "reconstruction_output_cityjson")),
         AssetKey(("export", "reconstruction_output_gpkg")),
-        AssetKey(("export", "reconstruction_output_obj_lod12")),
-        AssetKey(("export", "reconstruction_output_obj_lod13")),
-        AssetKey(("export", "reconstruction_output_obj_lod22")),
-        AssetKey(("export", "reconstruction_output_3dtiles_lod12")),
-        AssetKey(("export", "reconstruction_output_3dtiles_lod13")),
-        AssetKey(("export", "reconstruction_output_3dtiles_lod22")),
+        AssetKey(("export", "reconstruction_output_obj")),
+        AssetKey(("export", "reconstruction_output_ifc")),
     },
 )
 def export_index(
@@ -359,9 +355,9 @@ def export_index(
         or missing_formats["has_obj"]
     ):
         logger.warning(
-            "Incomplete Tyler exports in %s. Missing CityJSON on %d tiles, "
+            "Incomplete distribution exports in %s. Missing CityJSON on %d tiles, "
             "GeoPackage on %d, and complete OBJ outputs on %d. "
-            "Use the has_* columns to identify the tile IDs and inspect the corresponding Tyler runs.",
+            "Use the has_* columns to identify the tile IDs and inspect the corresponding conversion logs.",
             path_export_index,
             missing_formats["has_cityjson"],
             missing_formats["has_gpkg"],

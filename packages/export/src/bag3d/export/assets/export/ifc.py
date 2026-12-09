@@ -1,7 +1,5 @@
 """IFC tile export."""
 
-import re
-from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from itertools import islice
 from os import getenv
@@ -9,10 +7,10 @@ from pathlib import Path
 
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.version import ReleaseVersionResource
-from bag3d.common.utils.files import tile_basename
-from dagster import AssetKey, Config, MetadataValue, Output, asset, get_dagster_logger
+from dagster import AssetIn, Config, MetadataValue, Output, asset, get_dagster_logger
 from pydantic import Field
 
+from bag3d.export.assets.export.convert import distribution_cityjson_tiles
 from bag3d.export.ifc.convert import LODS, convert_cityjson_to_ifc
 
 logger = get_dagster_logger("export.ifc")
@@ -36,24 +34,13 @@ def _convert_tile(args: tuple[Path, bool]) -> list[Path]:
     )
 
 
-def _cityjson_tiles(tiles_dir: Path, suffix: str) -> Iterator[Path]:
-    for path in tiles_dir.glob(f"*/*/*/*-*-*{suffix}"):
-        file_id = path.name.removesuffix(suffix)
-        if re.fullmatch(r"[0-9]+-[0-9]+-[0-9]+", file_id):
-            tile_id = file_id.replace("-", "/")
-            if (
-                path == tile_basename(tiles_dir, tile_id).with_suffix(suffix)
-                and path.is_file()
-            ):
-                yield path
-
-
 @asset(
-    deps={AssetKey(("export", "reconstruction_output_cityjson"))},
-    pool="ifc",
+    ins={"merged_quadtree": AssetIn(key_prefix="export")},
+    pool="export_conversion",
 )
 def reconstruction_output_ifc(
     config: IFCConfig,
+    merged_quadtree: Path,
     file_store: FileStoreResource,
     version: ReleaseVersionResource,
     tiles_dir: TilesDirResource,
@@ -67,17 +54,7 @@ def reconstruction_output_ifc(
     """
     export_dir = file_store.stage_subdir("export", version.version)
     path_tiles_dir = export_dir / tiles_dir.name
-    cityjson_files = sorted(_cityjson_tiles(path_tiles_dir, ".city.json"))
-    if not cityjson_files:
-        compressed = next(_cityjson_tiles(path_tiles_dir, ".city.json.gz"), None)
-        detail = (
-            f" Found a compressed CityJSON tile at {compressed}." if compressed else ""
-        )
-        raise FileNotFoundError(
-            f"No uncompressed *.city.json tiles under {path_tiles_dir} for {version.version}. "
-            "Run export/reconstruction_output_cityjson before the IFC export."
-            f"{detail}"
-        )
+    cityjson_files = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
 
     logger.info(
         "Converting %d CityJSON tiles under %s to IFC at LoDs %s with %d workers",

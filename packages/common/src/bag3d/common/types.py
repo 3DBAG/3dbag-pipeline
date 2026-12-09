@@ -33,6 +33,7 @@ class ExportResult:
         ifc_path (Path): Path to the IFC zip file
         obj_paths (Sequence[Path]): Paths to the OBJ files
         wkt (str): Tile WKT
+        ifc_paths (Sequence[Path]): Expected per-LoD IFC files before compression
     """
 
     tile_id: str
@@ -41,6 +42,7 @@ class ExportResult:
     ifc_path: Path
     obj_paths: Sequence[Path]
     wkt: str
+    ifc_paths: Sequence[Path] = ()
 
     @property
     def has_cityjson(self) -> bool:
@@ -54,8 +56,10 @@ class ExportResult:
 
     @property
     def has_ifc(self) -> bool:
-        """Has an existing IFC zip file"""
-        return self.ifc_path is not None and self.ifc_path.exists()
+        """Has the IFC archive or the four IFC LoDs awaiting compression."""
+        return (self.ifc_path is not None and self.ifc_path.exists()) or (
+            len(self.ifc_paths) == 4 and all(path.is_file() for path in self.ifc_paths)
+        )
 
     @property
     def has_obj(self) -> bool:

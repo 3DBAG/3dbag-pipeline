@@ -2,7 +2,7 @@ from dagster import AssetSelection, define_asset_job
 
 job_export = define_asset_job(
     name="export",
-    description="Run the tyler export and 3D Tiles steps for the Netherlands. To be run after the floors_estimation package's jobs.",
+    description="Export the Netherlands distribution tiles and 3D Tiles after floors estimation.",
     selection=AssetSelection.assets(["export", "feature_evaluation"])
     | AssetSelection.assets(["export", "export_index"])
     | AssetSelection.assets(["export", "metadata"])
@@ -10,9 +10,7 @@ job_export = define_asset_job(
     | AssetSelection.assets(["export", "reconstruction_output_ifc"])
     | AssetSelection.assets(["export", "reconstruction_output_gpkg"])
     | AssetSelection.assets(["export", "merged_quadtree"])
-    | AssetSelection.assets(["export", "reconstruction_output_obj_lod12"])
-    | AssetSelection.assets(["export", "reconstruction_output_obj_lod13"])
-    | AssetSelection.assets(["export", "reconstruction_output_obj_lod22"])
+    | AssetSelection.assets(["export", "reconstruction_output_obj"])
     | AssetSelection.assets(["export", "geopackage"])
     | AssetSelection.assets(["export", "compressed_tiles"])
     | AssetSelection.assets(["export", "compressed_tiles_validation"])

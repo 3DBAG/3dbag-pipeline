@@ -432,8 +432,11 @@ services:
     pull_policy: build
     container_name: bag3d-dagster-daemon-${BAG3D_PIPELINE_VERSION}
     entrypoint:
-      - dagster-daemon
-      - run
+      - /bin/sh
+      - -ec
+      - |
+        dagster instance concurrency set export_conversion "$${BAG3D_POOL_LIMIT_EXPORT_CONVERSION:-3}"
+        exec dagster-daemon run
     restart: on-failure
     env_file:
       - ./.env
