@@ -284,12 +284,15 @@ def test_compressed_tiles(tmp_path):
     # Create tile files
     cj_file = basename.with_suffix(".city.json")
     gpkg_file = basename.with_suffix(".gpkg")
-    obj_file = basename.with_name("10-434-71-lod22.obj")
+    obj_files = [
+        basename.with_name(f"10-434-71-lod{lod}.obj") for lod in ("12", "13", "22")
+    ]
     mtl_file = basename.with_name("10-434-71-lod22.obj.mtl")
 
     cj_file.write_text('{"type":"CityJSON"}')
     gpkg_file.write_bytes(b"fake-gpkg-content")
-    obj_file.write_text("v 0 0 0")
+    for obj_file in obj_files:
+        obj_file.write_text("v 0 0 0")
     mtl_file.write_text("newmtl material")
     neighboring_obj_file = basename.with_name("10-434-716-lod22.obj")
     neighboring_obj_file.write_text("v 0 0 0")
@@ -325,7 +328,8 @@ def test_compressed_tiles(tmp_path):
     # Original uncompressed files are deleted
     assert not cj_file.exists()
     assert not gpkg_file.exists()
-    assert not obj_file.exists()
+    for obj_file in obj_files:
+        assert not obj_file.exists()
     assert not mtl_file.exists()
     assert neighboring_obj_file.exists()
 

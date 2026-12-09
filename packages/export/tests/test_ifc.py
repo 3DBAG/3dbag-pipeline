@@ -1,12 +1,15 @@
 """Tests for the IFC export asset and conversion logic."""
 
 import json
+import warnings
 import zipfile
 from typing import cast
 from unittest.mock import patch
 
+import pytest
 from bag3d.common.resources.files import TilesDirResource
 
+from bag3d.export.assets.export import archive as archive_module
 from bag3d.export.assets.export.archive import compress_files
 from bag3d.export.assets.export.ifc import IFCConfig, reconstruction_output_ifc
 from bag3d.export.ifc.convert import convert_cityjson_to_ifc, load_cityjson
@@ -166,6 +169,133 @@ def test_compress_files_zips_ifc(tmp_path):
         )
     for ifc_path in ifc_files:
         assert not ifc_path.exists()
+
+
+IFC_LODS = ("0", "1.2", "1.3", "2.2")
+
+
+def _ifc_tile_dir(tmp_path):
+    tiles_dir = tmp_path / "tiles"
+    base = tiles_dir / "10/434/716/10-434-716"
+    base.parent.mkdir(parents=True, exist_ok=True)
+    return "10/434/716", tiles_dir, base
+
+
+def _write_ifc_sources(base, contents):
+    for lod, content in contents.items():
+        base.with_name(f"{base.name}-{lod}.ifc").write_text(content)
+
+
+def _ifc_names(base, lods=IFC_LODS):
+    return [f"{base.name}-{lod}.ifc" for lod in lods]
+
+
+def test_compress_files_rebuilds_ifc_archive_on_reexport(tmp_path):
+    """A re-export replaces the archive with one member per expected LoD."""
+    tile_id, tiles_dir, base = _ifc_tile_dir(tmp_path)
+    _write_ifc_sources(base, dict.fromkeys(IFC_LODS, "first export"))
+    assert "IFC" not in compress_files((tile_id, tiles_dir))
+
+    _write_ifc_sources(base, dict.fromkeys(IFC_LODS, "second export"))
+    assert "IFC" not in compress_files((tile_id, tiles_dir))
+
+    with zipfile.ZipFile(base.with_name(f"{base.name}-ifc.zip")) as archive:
+        assert archive.namelist() == _ifc_names(base)
+        assert all(archive.read(name) == b"second export" for name in _ifc_names(base))
+
+
+def test_compress_files_ignores_unexpected_ifc_sidecars(tmp_path):
+    """Only the expected LoD names are archived, not every *.ifc sidecar."""
+    tile_id, tiles_dir, base = _ifc_tile_dir(tmp_path)
+    _write_ifc_sources(base, dict.fromkeys(IFC_LODS, "ifc"))
+    unexpected = base.with_name(f"{base.name}-lod12.ifc")
+    unexpected.write_text("legacy")
+
+    assert "IFC" not in compress_files((tile_id, tiles_dir))
+
+    with zipfile.ZipFile(base.with_name(f"{base.name}-ifc.zip")) as archive:
+        assert archive.namelist() == _ifc_names(base)
+    assert unexpected.exists()
+
+
+def test_compress_files_finishes_interrupted_ifc_cleanup(tmp_path):
+    """Leftover sources matching a complete archive are removed, not reported."""
+    tile_id, tiles_dir, base = _ifc_tile_dir(tmp_path)
+    _write_ifc_sources(base, dict.fromkeys(IFC_LODS, "export"))
+    compress_files((tile_id, tiles_dir))
+    archive_path = base.with_name(f"{base.name}-ifc.zip")
+    with zipfile.ZipFile(archive_path) as archive:
+        leftover = base.with_name(_ifc_names(base)[0])
+        leftover.write_bytes(archive.read(leftover.name))
+
+    missing = compress_files((tile_id, tiles_dir))
+
+    assert "IFC" not in missing
+    assert not leftover.exists()
+    with zipfile.ZipFile(archive_path) as archive:
+        assert archive.namelist() == _ifc_names(base)
+
+
+def test_compress_files_reports_missing_instead_of_partial_ifc_archive(tmp_path):
+    """An incomplete set of IFC files never produces a partial archive."""
+    tile_id, tiles_dir, base = _ifc_tile_dir(tmp_path)
+    _write_ifc_sources(base, {"0": "ifc", "1.2": "ifc"})
+
+    missing = compress_files((tile_id, tiles_dir))
+
+    assert "IFC" in missing
+    assert not base.with_name(f"{base.name}-ifc.zip").exists()
+    assert _ifc_names(base, ("0", "1.2")) == sorted(
+        path.name for path in base.parent.glob("*.ifc")
+    )
+
+
+def test_compress_files_removes_unusable_ifc_archive(tmp_path):
+    """Empty, partial and duplicate-member ZIPs are not treated as archives."""
+    tile_id, tiles_dir, base = _ifc_tile_dir(tmp_path)
+    archive_path = base.with_name(f"{base.name}-ifc.zip")
+    names = _ifc_names(base)
+    with zipfile.ZipFile(archive_path, "w"):
+        pass
+
+    assert "IFC" in compress_files((tile_id, tiles_dir))
+    assert not archive_path.exists()
+
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr(names[0], "ifc")
+    assert "IFC" in compress_files((tile_id, tiles_dir))
+    assert not archive_path.exists()
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            for name in names:
+                archive.writestr(name, "ifc")
+                archive.writestr(name, "ifc")
+    assert "IFC" in compress_files((tile_id, tiles_dir))
+    assert not archive_path.exists()
+
+
+def test_compress_files_keeps_ifc_sources_when_archive_write_fails(
+    tmp_path, monkeypatch
+):
+    """A failed archive write leaves the old archive and every source intact."""
+    tile_id, tiles_dir, base = _ifc_tile_dir(tmp_path)
+    _write_ifc_sources(base, dict.fromkeys(IFC_LODS, "first export"))
+    compress_files((tile_id, tiles_dir))
+    archive_path = base.with_name(f"{base.name}-ifc.zip")
+    _write_ifc_sources(base, dict.fromkeys(IFC_LODS, "second export"))
+
+    monkeypatch.setattr(
+        archive_module, "_archive_problem", lambda *args, **kwargs: "corrupt"
+    )
+    with pytest.raises(RuntimeError, match="Could not compress tile"):
+        compress_files((tile_id, tiles_dir))
+
+    assert all(path.exists() for path in base.parent.glob("*.ifc"))
+    with zipfile.ZipFile(archive_path) as archive:
+        assert archive.namelist() == _ifc_names(base)
+        assert archive.read(_ifc_names(base)[0]) == b"first export"
 
 
 class _SyncPool:
