@@ -422,35 +422,31 @@ def test_distribution_exports_use_cityjson_quadtree(tmp_path):
     assert [row["tile_id"] for row in rows] == leaf_ids
     assert all(row["has_cityjson"] == row["has_gpkg"] == "True" for row in rows)
 
-    merge_runner = MagicMock()
+    def build_archive(gpkg, archive, inputs, _specs, _runner):
+        assert inputs == [
+            (tile_id, tile_basename(tiles_dir, tile_id).with_suffix(".gpkg"))
+            for tile_id in leaf_ids
+        ]
+        gpkg.touch()
+        archive.write_bytes(b"verified archive")
+        return {"semantics": 2}
 
-    def run_gdal(command, *, exe_name, logger):
-        args = shlex.split(command)
-        if exe_name == "ogr2ogr" or exe_name == "sozip":
-            Path(args[-2]).touch()
-        return CommandResult(0, "")
-
-    merge_runner.run.side_effect = run_gdal
-    national = cast(
-        Output[Path],
-        geopackage(
-            None,
-            SimpleNamespace(runner=merge_runner),
-            quadtree_path,
-            tiles_resource,
-        ),
-    )
-    merge_inputs = [
-        shlex.split(call.args[0])[-1]
-        for call in merge_runner.run.call_args_list
-        if call.kwargs["exe_name"] == "ogr2ogr"
-    ]
-    assert merge_inputs == [
-        str(tile_basename(tiles_dir, tile_id).with_suffix(".gpkg"))
-        for tile_id in leaf_ids
-    ]
+    with patch(
+        "bag3d.export.assets.export.archive.build_national_geopackage", build_archive
+    ):
+        national = cast(
+            Output[Path],
+            geopackage(
+                None,
+                SimpleNamespace(runner=MagicMock()),
+                quadtree_path,
+                tiles_resource,
+                Specs3DBAGResource(),
+            ),
+        )
     assert national.metadata["expected tiles"].value == len(leaf_ids)
-    assert national.metadata["nr_failed"].value == 0
+    assert national.metadata["merged tiles"].value == len(leaf_ids)
+    assert national.metadata["layer row counts"].value == {"semantics": 2}
 
 
 def test_tyler_3dtiles_selects_lod_and_attributes(tmp_path):
@@ -519,39 +515,6 @@ def test_tyler_failure_reports_export_and_command_error(tmp_path):
     assert str(tmp_path / "stages" / "export" / VERSION) in str(error.value)
 
 
-@pytest.mark.parametrize(
-    ("tiles_dir_name", "tile_id", "tile_file"),
-    [
-        ("t", "0/0/0", "0/0/0/0-0-0.gpkg"),
-        ("custom-tiles", "10/434/716", "10/434/716/10-434-716.gpkg"),
-    ],
-)
-def test_geopackage_index_failure_reports_layer_and_command_error(
-    tmp_path, tiles_dir_name, tile_id, tile_file
-):
-    tiles_resource = TilesDirResource(name=tiles_dir_name)
-    export_dir = tmp_path / "stages" / "export" / VERSION
-    quadtree = export_dir / "quadtree.tsv"
-    _make_quadtree_tsv(quadtree, [tile_id])
-    gpkg_path = export_dir / tiles_dir_name / tile_file
-    gpkg_path.parent.mkdir(parents=True)
-    gpkg_path.touch()
-    runner = MagicMock()
-    runner.run.side_effect = [
-        CommandResult(0, ""),
-        CommandResult(1, "", "missing layer"),
-    ]
-    gdal = SimpleNamespace(runner=runner)
-
-    with pytest.raises(
-        RuntimeError, match=r"ogrinfo .*spatial index for pand .*exit 1.*missing layer"
-    ):
-        geopackage(None, gdal, quadtree, tiles_resource)
-
-    command = shlex.split(runner.run.call_args_list[0].args[0])
-    assert command[-1] == str(gpkg_path)
-
-
 def test_geopackage_rejects_short_tile_filename(tmp_path):
     file_store = FileStoreResource(root_dir=str(tmp_path))
     tiles_resource = TilesDirResource(name="t")
@@ -563,12 +526,13 @@ def test_geopackage_rejects_short_tile_filename(tmp_path):
     short_path.touch()
     runner = MagicMock()
 
-    with pytest.raises(ValueError, match=r"Did not find any \.gpkg file"):
+    with pytest.raises(ValueError, match=r"Missing GeoPackage for tile 0/0/0"):
         geopackage(
             None,
             SimpleNamespace(runner=runner),
             quadtree,
             tiles_resource,
+            Specs3DBAGResource(),
         )
 
     runner.run.assert_not_called()
@@ -962,3 +926,25 @@ def test_release_identity_adopts_only_verified_legacy_metadata(tmp_path):
         citation["identifier"],
         citation["date"],
     )
+
+
+def test_webservice_rejects_legacy_archive_before_recreating_schema(tmp_path):
+    from bag3d.common.resources.database import DatabaseResource
+
+    from bag3d.export.assets.deploy.servers import webservice_publication
+
+    connection = MagicMock()
+    session = connection.__enter__.return_value
+    session.run.return_value.stdout = json.dumps(
+        {"driverShortName": "GPKG", "layers": [{"name": "pand"}, {"name": "lod12_2d"}]}
+    )
+    server = SimpleNamespace(host="publication", connection=connection)
+    db = DatabaseResource(host="postgres", user="test", dbname="test", port=5432)
+    with pytest.raises(
+        ValueError, match=r"Publication archive .*Expected the GeoPackage projection"
+    ):
+        webservice_publication(
+            (tmp_path, tmp_path / "unused.tar.gz"), db, server, db, Specs3DBAGResource()
+        )
+    session.run.assert_called_once()
+    assert shlex.split(session.run.call_args.args[0])[0] == "/opt/bin/ogrinfo"
