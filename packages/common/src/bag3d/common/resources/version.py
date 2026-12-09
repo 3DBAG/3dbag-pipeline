@@ -1,22 +1,29 @@
-import random
-import string
+import json
+import os
+import re
+from dataclasses import asdict, dataclass
+from datetime import UTC, date, datetime
+from fcntl import LOCK_EX, flock
+from pathlib import Path
 from subprocess import CalledProcessError, TimeoutExpired, run
-from typing import Annotated
+from tempfile import TemporaryDirectory
+from uuid import UUID, uuid4
 
 from dagster import ConfigurableResource, get_dagster_logger
-from pydantic import BeforeValidator, PrivateAttr
+from pydantic import PrivateAttr
+
+from bag3d.common.resources.files import FileStoreResource
+from bag3d.common.utils.lineage import sha256_file
 
 logger = get_dagster_logger()
 
 
-def _make_release_version(v: str | None) -> str:
-    return v or "".join(random.choice(string.ascii_letters) for _ in range(8))
-
-
 class ReleaseVersionResource(ConfigurableResource):
-    """A resource for setting up the version release."""
+    """The configured staging directory and optional release identity overrides."""
 
-    version: Annotated[str, BeforeValidator(_make_release_version)] = None  # type: ignore[assignment]
+    version: str | None = None
+    release_key: str | None = None
+    edition: str | None = None
 
 
 class ToolVersionsResource(ConfigurableResource):
@@ -83,3 +90,117 @@ class ToolVersionsResource(ConfigurableResource):
 
         self._version_cache[tool_name] = version
         return version
+
+
+@dataclass(frozen=True)
+class ReleaseIdentity:
+    release_key: str
+    staging_key: str
+    edition: str
+    uuid: str
+    citation_date: str
+    legacy_metadata_sha256: str | None = None
+
+    def export_dir(self, file_store: FileStoreResource) -> Path:
+        return file_store.path / "stages" / "export" / self.staging_key
+
+
+def write_json_atomic(path: Path, payload: object) -> None:
+    with TemporaryDirectory(dir=path.parent) as directory:
+        temporary = Path(directory) / path.name
+        with temporary.open("w", encoding="utf-8") as stream:
+            json.dump(payload, stream, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+
+
+def _path_component(value: str) -> str:
+    if value in {".", ".."} or not re.fullmatch(r"[A-Za-z0-9._~-]+", value):
+        raise ValueError(f"Invalid release path component {value!r}")
+    return value
+
+
+def read_release_identity(path: Path) -> ReleaseIdentity:
+    return ReleaseIdentity(**json.loads(path.read_text(encoding="utf-8")))
+
+
+def initialize_release_identity(
+    file_store: FileStoreResource,
+    release_key: str,
+    *,
+    staging_key: str | None = None,
+    edition: str | None = None,
+    adopt_metadata_sha256: str | None = None,
+    today: date | None = None,
+) -> tuple[ReleaseIdentity, Path]:
+    """Claim the staging directory and create or read the release's durable identity."""
+    release_key = _path_component(release_key)
+    staging_key = _path_component(staging_key or release_key)
+    edition = _path_component(edition) if edition is not None else None
+    state = file_store.create_subdir("release-state")
+    path = state / f"identity-{release_key}.json"
+    today = today or datetime.now(UTC).date()
+    export_dir = file_store.path / "stages" / "export" / staging_key
+    if export_dir.is_symlink():
+        raise ValueError(f"Export directory {export_dir} must be a real directory")
+    # Serialize claims across release keys as a staging directory can only have one owner.
+    with (state / ".identity.lock").open("a", encoding="utf-8") as lock:
+        flock(lock, LOCK_EX)
+        if path.exists():
+            identity = read_release_identity(path)
+            if (
+                identity.release_key != release_key
+                or identity.staging_key != staging_key
+                or (edition is not None and edition != identity.edition)
+                or (
+                    adopt_metadata_sha256 is not None
+                    and adopt_metadata_sha256 != identity.legacy_metadata_sha256
+                )
+            ):
+                raise ValueError(
+                    f"Conflicting release identity for {release_key}: {path}"
+                )
+            return identity, path
+
+        for existing in state.glob("identity-*.json"):
+            if read_release_identity(existing).staging_key == staging_key:
+                raise ValueError(
+                    f"Export directory {staging_key} belongs to {existing}"
+                )
+
+        citation_date = today.isoformat()
+        identifier = str(uuid4())
+        if export_dir.exists() and any(export_dir.iterdir()):
+            legacy = export_dir / "metadata.json"
+            if (
+                adopt_metadata_sha256 is None
+                or not legacy.is_file()
+                or sha256_file(legacy) != adopt_metadata_sha256
+            ):
+                raise ValueError(
+                    f"Unclaimed export directory {export_dir}. Choose a fresh staging key "
+                    "or verify the prior metadata and supply its SHA-256 to adopt it."
+                )
+            citation = json.loads(legacy.read_text(encoding="utf-8"))[
+                "identificationInfo"
+            ]["citation"]
+            legacy_edition = _path_component(citation["edition"])
+            if edition is not None and edition != legacy_edition:
+                raise ValueError(f"Edition {edition} conflicts with {legacy}")
+            edition = legacy_edition
+            identifier = str(UUID(citation["identifier"]))
+            citation_date = date.fromisoformat(citation["date"]).isoformat()
+        elif adopt_metadata_sha256 is not None:
+            raise ValueError(f"No prior metadata to adopt at {export_dir}")
+
+        identity = ReleaseIdentity(
+            release_key,
+            staging_key,
+            edition or today.strftime("v%Y.%m.%d"),
+            identifier,
+            citation_date,
+            adopt_metadata_sha256,
+        )
+        write_json_atomic(path, asdict(identity))
+        return identity, path

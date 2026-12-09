@@ -9,7 +9,7 @@ import pytest
 from bag3d.common.resources.executables import CommandResult
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.specs import Specs3DBAGResource
-from bag3d.common.resources.version import ReleaseVersionResource
+from bag3d.common.resources.version import initialize_release_identity
 from dagster import Output
 
 from bag3d.export.assets.export import validate
@@ -36,16 +36,16 @@ def specs():
 
 def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeypatch):
     file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version="local-run")
+    _, identity = initialize_release_identity(
+        file_store, "local-run", edition="2026.11.25"
+    )
     tiles_dir = TilesDirResource(name="custom-tiles")
-    export_dir = file_store.stage_subdir("export", version.version)
+    export_dir = file_store.stage_subdir("export", "local-run")
     tile = export_dir / tiles_dir.name / "10/434/716/10-434-716"
     tile.parent.mkdir(parents=True)
 
     export_index = export_dir / "export_index.csv"
     export_index.write_text("tile_id\n10/434/716\n")
-    metadata = export_dir / "metadata.json"
-    metadata.write_text('{"identificationInfo":{"citation":{"edition":"2026.11.25"}}}')
 
     tile.with_suffix(".city.json.gz").write_bytes(gzip.compress(b'{"CityObjects":{}}'))
     tile.with_suffix(".gpkg.gz").write_bytes(gzip.compress(b"test geopackage"))
@@ -78,14 +78,14 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
     with patch.object(validate, "ProcessPoolExecutor") as executor:
         executor.return_value.__enter__.return_value.map.side_effect = map
         output = validate.compressed_tiles_validation(
+            None,
             ValidationConfig(concurrency=1),
             export_index,
-            metadata,
+            identity,
             tilesets / "lod12",
             tilesets / "lod13",
             tilesets / "lod22",
             file_store,
-            version,
             gdal,
             validation,
             tiles_dir,

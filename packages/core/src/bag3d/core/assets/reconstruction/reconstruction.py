@@ -5,19 +5,30 @@ from copy import deepcopy
 from datetime import UTC, datetime
 from hashlib import sha1
 from os import getenv
+from pathlib import Path
 
-from bag3d.common.resources import NlTransform, tool_versions
+from bag3d.common.resources import NlTransform
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.executables import RooferResource, ValidationResource
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.dagster import format_date
+from bag3d.common.utils.lineage import (
+    POINT_CLOUD_SOURCES,
+    TOOLS,
+    executing,
+    files_metadata,
+    references_metadata,
+    table_inputs,
+    tool_version,
+)
 from bag3d.common.utils.manifest import get_tool_metadata
 from dagster import (
     AssetExecutionContext,
     AssetIn,
     AssetKey,
     Config,
+    MetadataValue,
     StaticPartitionsDefinition,
     asset,
     get_dagster_logger,
@@ -115,53 +126,79 @@ def reconstructed_building_models(
     tile_view = PostgresTableIdentifier(tiles.schema, f"t_{context.partition_key}")
     underpass_view = PostgresTableIdentifier(tiles.schema, f"u_{context.partition_key}")
     try:
-        roofer_toml, output_dir, tile_view = create_roofer_config(
+        with table_inputs(
             context,
-            computation_db=computation_db,
-            file_store=file_store,
-            nl_transform=nl_transform,
+            computation_db,
             reconstruction_input=reconstruction_input,
-            index=index,
             tiles=tiles,
-            metadata_ahn3=metadata_ahn3_index,
-            metadata_ahn4=metadata_ahn4_index,
-            metadata_ahn5=metadata_ahn5_index,
-            metadata_ahn6=metadata_ahn6_index,
+            index=index,
             underpass_heights=underpass_heights,
-        )
-        # Reuse a legacy coordinate-named tile on reruns so cjindex sees one copy.
-        existing = list(output_dir.glob("*.city.jsonl"))
-        if len(existing) > 1:
-            raise ValueError(f"Multiple reconstruction sequences in {output_dir}")
-        target = (
-            existing[0] if existing else output_dir / f"{output_dir.name}.city.jsonl"
-        )
-        if not validation.exe_val3dity:
-            raise ValueError(
-                "Configure the validation resource's exe_val3dity or set EXE_PATH_VAL3DITY"
+        ) as refs:
+            roofer_toml, output_dir, tile_view, point_cloud_sources = (
+                create_roofer_config(
+                    context,
+                    computation_db=computation_db,
+                    file_store=file_store,
+                    nl_transform=nl_transform,
+                    reconstruction_input=reconstruction_input,
+                    index=index,
+                    tiles=tiles,
+                    metadata_ahn3=metadata_ahn3_index,
+                    metadata_ahn4=metadata_ahn4_index,
+                    metadata_ahn5=metadata_ahn5_index,
+                    metadata_ahn6=metadata_ahn6_index,
+                    underpass_heights=underpass_heights,
+                )
             )
-        counts = write_validated_tile(
-            [
-                roofer.exes["roofer"],
-                "--config",
-                str(roofer_toml),
-                "-j",
-                str(config.concurrency),
-                "--loglevel",
-                config.loglevel,
-                "--skip-pc-check",
-                "-",
-            ],
-            roofer_environment(computation_db),
-            validation.exe_val3dity,
-            target,
-        )
+            # Reuse a legacy coordinate-named tile on reruns so cjindex sees one copy.
+            existing = list(output_dir.glob("*.city.jsonl"))
+            if len(existing) > 1:
+                raise ValueError(f"Multiple reconstruction sequences in {output_dir}")
+            target = (
+                existing[0]
+                if existing
+                else output_dir / f"{output_dir.name}.city.jsonl"
+            )
+            if not validation.exe_val3dity:
+                raise ValueError(
+                    "Configure the validation resource's exe_val3dity or set EXE_PATH_VAL3DITY"
+                )
+            counts = write_validated_tile(
+                [
+                    roofer.exes["roofer"],
+                    "--config",
+                    str(roofer_toml),
+                    "-j",
+                    str(config.concurrency),
+                    "--loglevel",
+                    config.loglevel,
+                    "--skip-pc-check",
+                    "-",
+                ],
+                roofer_environment(computation_db),
+                validation.exe_val3dity,
+                target,
+            )
+            height_sources = (
+                _underpass_height_sources(computation_db, underpass_view)
+                if executing(context)
+                else []
+            )
         context.add_output_metadata(
             {
                 "buildings": counts.buildings,
                 "buildings_with_validation_errors": counts.buildings_with_errors,
                 "cityjsonseq": str(target),
-                "roofer_version": tool_versions.get_version("roofer"),
+                POINT_CLOUD_SOURCES: MetadataValue.json(point_cloud_sources),
+                "underpass height sources": MetadataValue.json(height_sources),
+                **files_metadata([target]),
+                **references_metadata(refs),
+                TOOLS: MetadataValue.json(
+                    {
+                        "roofer": tool_version(roofer.runner, "roofer"),
+                        "val3dity": tool_version(validation.runner, "val3dity"),
+                    }
+                ),
                 "val3dity_pin": get_tool_metadata("val3dity")["version"],
             }
         )
@@ -171,6 +208,26 @@ def reconstructed_building_models(
                 SQL("DROP VIEW IF EXISTS {underpass_view}, {tile_view}"),
                 query_params={"underpass_view": underpass_view, "tile_view": tile_view},
             )
+
+
+def _underpass_height_sources(
+    computation_db: DatabaseResource, view: PostgresTableIdentifier
+) -> list[str]:
+    """Record which inputs supplied measured ceiling estimates in this partition."""
+    row = computation_db.connection.get_query(
+        SQL("""
+            SELECT
+                COALESCE(bool_or(b3_overbouw_hoogtebron = 'straatlidar'), false),
+                COALESCE(bool_or(underpass_terrain_elevation IS NOT NULL), false)
+            FROM {}
+            WHERE underpass_candidate_elevations IS NOT NULL
+        """).format(view.id)
+    )[0]
+    return [
+        source
+        for source, used in zip(("Street LiDAR", "AHN 5 m DTM"), row, strict=True)
+        if used
+    ]
 
 
 def roofer_environment(database):
@@ -210,7 +267,7 @@ def create_roofer_config(
     metadata_ahn5,
     metadata_ahn6,
     underpass_heights: PostgresTableIdentifier,
-):
+) -> tuple[Path, Path, PostgresTableIdentifier, list[str]]:
     toml_template = """
     [input]
     polygon-source = {footprint_file}
@@ -406,4 +463,14 @@ def create_roofer_config(
     with path_toml.open("w") as of:
         of.write(output_toml)
 
-    return path_toml, output_dir, tile_view
+    point_cloud_sources = [
+        name
+        for name, files in (
+            ("AHN3", laz_files_ahn3),
+            ("AHN4", laz_files_ahn4),
+            ("AHN5", laz_files_ahn5),
+            ("AHN6", laz_files_ahn6),
+        )
+        if files
+    ]
+    return path_toml, output_dir, tile_view, point_cloud_sources

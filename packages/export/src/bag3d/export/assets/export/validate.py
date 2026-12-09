@@ -26,9 +26,16 @@ from bag3d.common.resources.files import (
     TilesDirResource,
 )
 from bag3d.common.resources.specs import Specs3DBAGResource
-from bag3d.common.resources.version import ReleaseVersionResource
+from bag3d.common.resources.version import read_release_identity
+from bag3d.common.utils.lineage import (
+    TOOLS,
+    artifact_metadata,
+    references_metadata,
+    tool_version,
+)
 from bag3d.common.utils.files import tile_basename
 from dagster import (
+    AssetExecutionContext,
     AssetIn,
     AssetKey,
     Config,
@@ -49,9 +56,10 @@ from bag3d.export.assets.export.attributes import (
 from bag3d.export.assets.export.inspect_geopackage import inspect_geopackage
 from bag3d.export.assets.export.inspect_tiles import inspect_tileset
 from bag3d.export.assets.export.metadata import (
-    read_export_edition,
     read_indexed_tile_ids,
 )
+
+from bag3d.export.lineage import ARCHIVES, INDEX, TILESETS, export_inputs
 
 logger = get_dagster_logger("export.validate")
 
@@ -905,7 +913,7 @@ class ValidationConfig(Config):
 @asset(
     ins={
         "export_index": AssetIn(key_prefix="export"),
-        "metadata": AssetIn(key_prefix="export"),
+        "release_identity": AssetIn(key_prefix="export"),
         "reconstruction_output_3dtiles_lod12": AssetIn(key_prefix="export"),
         "reconstruction_output_3dtiles_lod13": AssetIn(key_prefix="export"),
         "reconstruction_output_3dtiles_lod22": AssetIn(key_prefix="export"),
@@ -914,14 +922,14 @@ class ValidationConfig(Config):
     pool="validation",
 )
 def compressed_tiles_validation(
+    context: AssetExecutionContext,
     config: ValidationConfig,
     export_index: Path,
-    metadata: Path,
+    release_identity: Path,
     reconstruction_output_3dtiles_lod12: Path,
     reconstruction_output_3dtiles_lod13: Path,
     reconstruction_output_3dtiles_lod22: Path,
     file_store: FileStoreResource,
-    version: ReleaseVersionResource,
     gdal: GDALResource,
     validation: ValidationResource,
     tiles_dir: TilesDirResource,
@@ -945,125 +953,149 @@ def compressed_tiles_validation(
 
     The computed attributes are described at the members of the TileResults class.
     """
-    path_export_dir = file_store.stage_subdir("export", version.version)
-    path_tiles_dir = path_export_dir / tiles_dir.name
-    url_root = "https://data.3dbag.nl"
-    version_str = read_export_edition(metadata)
-    validation_runner = validation.runner
-    gdal_runner = gdal.runner
-    tile_ids = read_indexed_tile_ids(export_index)
-    inputs = (
-        (
-            validation_runner,
-            gdal_runner,
-            path_tiles_dir,
-            tile_id,
-            url_root,
+    identity = read_release_identity(release_identity)
+    paths = dict(
+        zip(
+            TILESETS,
+            (
+                reconstruction_output_3dtiles_lod12,
+                reconstruction_output_3dtiles_lod13,
+                reconstruction_output_3dtiles_lod22,
+            ),
+            strict=True,
+        )
+    )
+    with export_inputs(context, ARCHIVES, **{INDEX: export_index, **paths}) as refs:
+        path_export_dir = identity.export_dir(file_store)
+        path_tiles_dir = path_export_dir / tiles_dir.name
+        url_root = "https://data.3dbag.nl"
+        version_str = identity.edition
+        validation_runner = validation.runner
+        gdal_runner = gdal.runner
+        tile_ids = read_indexed_tile_ids(export_index)
+        inputs = (
+            (
+                validation_runner,
+                gdal_runner,
+                path_tiles_dir,
+                tile_id,
+                url_root,
+                version_str,
+                tiles_dir.name,
+            )
+            for tile_id in tile_ids
+        )
+        logger.info(
+            "Validating release %s using %d tiles under %s indexed in %s and 3D Tiles under %s",
             version_str,
-            tiles_dir.name,
-        )
-        for tile_id in tile_ids
-    )
-    logger.info(
-        "Validating release %s using %d tiles under %s indexed in %s and 3D Tiles under %s",
-        version_str,
-        len(tile_ids),
-        path_tiles_dir,
-        export_index,
-        path_export_dir,
-    )
-    if not tile_ids:
-        logger.warning(
-            "No compressed tiles to validate. Check the tile_id rows in %s.",
-            export_index,
-        )
-
-    specs = Specs3DBAGResource()
-    tileset_report = path_export_dir / "validate_3dtiles.csv"
-    tileset_findings = {}
-    with tileset_report.open("w", encoding="utf-8", newline="") as stream:
-        writer = csv.writer(stream)
-        writer.writerow(["lod", "attribute", "outcome"])
-        for lod, directory in (
-            ("lod12", reconstruction_output_3dtiles_lod12),
-            ("lod13", reconstruction_output_3dtiles_lod13),
-            ("lod22", reconstruction_output_3dtiles_lod22),
-        ):
-            try:
-                outcomes = set(inspect_tileset(directory, lod, specs))
-            except Exception as exc:
-                raise RuntimeError(
-                    f"Could not inspect 3D Tiles metadata for {lod} under {directory}. {exc}"
-                ) from exc
-            tileset_findings[lod] = len(outcomes)
-            if outcomes:
-                logger.warning(
-                    "%d 3D Tiles metadata findings for %s under %s. "
-                    "See %s for the content files, attribute names, and outcomes.",
-                    len(outcomes),
-                    lod,
-                    directory,
-                    tileset_report,
-                )
-                writer.writerows(
-                    (lod, result.attribute_name, result.outcome.name)
-                    for result in sorted(
-                        outcomes,
-                        key=lambda result: (
-                            result.attribute_name,
-                            result.outcome.value,
-                        ),
-                    )
-                )
-            else:
-                writer.writerow([lod, "", "OK"])
-
-    output_path = path_export_dir.joinpath("validate_compressed_files.csv")
-    failed_formats: dict[str, int] = {
-        "CityJSON": 0,
-        "OBJ": 0,
-        "GeoPackage": 0,
-        "IFC": 0,
-    }
-    first_failed = {}
-    with output_path.open("w", encoding="utf-8", newline="") as stream:
-        csvwriter = csv.DictWriter(
-            stream, quoting=csv.QUOTE_NONNUMERIC, fieldnames=TileResults().fieldnames()
-        )
-        csvwriter.writeheader()
-        with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
-            for result in executor.map(check_formats, inputs):
-                csvwriter.writerow(result.asdict())
-                for data_format, checks in (
-                    ("CityJSON", (result.cityjson.zip_ok, result.cityjson.file_ok)),
-                    ("OBJ", (result.obj.zip_ok, result.obj.file_ok)),
-                    ("GeoPackage", (result.gpkg.zip_ok, result.gpkg.file_ok)),
-                    (
-                        "IFC",
-                        (
-                            result.ifc.zip_ok,
-                            result.ifc.nr_ifc_files == 4,
-                            result.ifc.attributes_with_errors.all_ok(),
-                        ),
-                    ),
-                ):
-                    if not all(checks):
-                        failed_formats[data_format] += 1
-                        first_failed.setdefault(data_format, result.tile_id)
-    for data_format, tile_id in first_failed.items():
-        logger.warning(
-            "%d of %d tiles did not pass %s archive or file checks (example tile %s). "
-            "See %s for the tile IDs and check results.",
-            failed_formats[data_format],
             len(tile_ids),
-            data_format,
-            tile_id,
-            output_path,
+            path_tiles_dir,
+            export_index,
+            path_export_dir,
         )
+        if not tile_ids:
+            logger.warning(
+                "No compressed tiles to validate. Check the tile_id rows in %s.",
+                export_index,
+            )
+
+        specs = Specs3DBAGResource()
+        tileset_report = path_export_dir / "validate_3dtiles.csv"
+        tileset_findings = {}
+        with tileset_report.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["lod", "attribute", "outcome"])
+            for lod, directory in (
+                ("lod12", reconstruction_output_3dtiles_lod12),
+                ("lod13", reconstruction_output_3dtiles_lod13),
+                ("lod22", reconstruction_output_3dtiles_lod22),
+            ):
+                try:
+                    outcomes = set(inspect_tileset(directory, lod, specs))
+                except Exception as exc:
+                    raise RuntimeError(
+                        f"Could not inspect 3D Tiles metadata for {lod} under {directory}. {exc}"
+                    ) from exc
+                tileset_findings[lod] = len(outcomes)
+                if outcomes:
+                    logger.warning(
+                        "%d 3D Tiles metadata findings for %s under %s. "
+                        "See %s for the content files, attribute names, and outcomes.",
+                        len(outcomes),
+                        lod,
+                        directory,
+                        tileset_report,
+                    )
+                    writer.writerows(
+                        (lod, result.attribute_name, result.outcome.name)
+                        for result in sorted(
+                            outcomes,
+                            key=lambda result: (
+                                result.attribute_name,
+                                result.outcome.value,
+                            ),
+                        )
+                    )
+                else:
+                    writer.writerow([lod, "", "OK"])
+
+        output_path = path_export_dir.joinpath("validate_compressed_files.csv")
+        failed_formats: dict[str, int] = {
+            "CityJSON": 0,
+            "OBJ": 0,
+            "GeoPackage": 0,
+            "IFC": 0,
+        }
+        first_failed = {}
+        with output_path.open("w", encoding="utf-8", newline="") as stream:
+            csvwriter = csv.DictWriter(
+                stream,
+                quoting=csv.QUOTE_NONNUMERIC,
+                fieldnames=TileResults().fieldnames(),
+            )
+            csvwriter.writeheader()
+            with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
+                for result in executor.map(check_formats, inputs):
+                    csvwriter.writerow(result.asdict())
+                    for data_format, checks in (
+                        ("CityJSON", (result.cityjson.zip_ok, result.cityjson.file_ok)),
+                        ("OBJ", (result.obj.zip_ok, result.obj.file_ok)),
+                        ("GeoPackage", (result.gpkg.zip_ok, result.gpkg.file_ok)),
+                        (
+                            "IFC",
+                            (
+                                result.ifc.zip_ok,
+                                result.ifc.nr_ifc_files == 4,
+                                result.ifc.attributes_with_errors.all_ok(),
+                            ),
+                        ),
+                    ):
+                        if not all(checks):
+                            failed_formats[data_format] += 1
+                            first_failed.setdefault(data_format, result.tile_id)
+        for data_format, tile_id in first_failed.items():
+            logger.warning(
+                "%d of %d tiles did not pass %s archive or file checks (example tile %s). "
+                "See %s for the tile IDs and check results.",
+                failed_formats[data_format],
+                len(tile_ids),
+                data_format,
+                tile_id,
+                output_path,
+            )
     return Output(
         output_path,
         metadata={
             "artifact path": MetadataValue.path(output_path),
+            **artifact_metadata(output_path, [output_path, tileset_report]),
+            **references_metadata(refs),
+            TOOLS: MetadataValue.json(
+                {
+                    "gdal": tool_version(gdal.runner, "ogrinfo"),
+                    "val3dity": tool_version(validation.runner, "val3dity"),
+                }
+            ),
+            "release key": identity.release_key,
             "3D Tiles report": MetadataValue.path(tileset_report),
             "export index": MetadataValue.path(export_index),
             "release": version_str,

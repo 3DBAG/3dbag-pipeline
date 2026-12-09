@@ -4,6 +4,8 @@ from collections import defaultdict
 from enum import StrEnum
 from os import getenv
 from pathlib import Path
+from contextlib import nullcontext
+from shutil import rmtree
 from tempfile import TemporaryDirectory
 
 from bag3d.common.resources import tool_versions
@@ -14,8 +16,9 @@ from bag3d.common.resources.files import (
     TilesDirResource,
 )
 from bag3d.common.resources.specs import Specs3DBAGResource
-from bag3d.common.resources.version import ReleaseVersionResource
+from bag3d.common.resources.version import read_release_identity
 from dagster import (
+    AssetExecutionContext,
     AssetIn,
     AssetKey,
     Config,
@@ -27,7 +30,16 @@ from dagster import (
 from pydantic import Field
 from shapely import STRtree, from_wkt
 
-from bag3d.export.assets.export.metadata import read_export_edition
+from bag3d.common.utils.lineage import (
+    FLOORS,
+    TOOLS,
+    artifact_metadata,
+    executing,
+    file_selection,
+    references_metadata,
+    tool_version,
+)
+from bag3d.export.lineage import CITYJSON, export_inputs, release_floors
 
 logger = get_dagster_logger("export.tile")
 
@@ -135,8 +147,8 @@ def generate_tyler_config(
 
 def reconstruction_output_tiles_func(
     data_format: TylerOutputFormat,
-    file_store: FileStoreResource,
-    version: ReleaseVersionResource,
+    export_dir: Path,
+    reconstructed_root_dir: Path,
     specs: Specs3DBAGResource,
     tyler: TylerResource,
     tiles_dir: TilesDirResource,
@@ -147,8 +159,6 @@ def reconstruction_output_tiles_func(
     verbose: bool,
 ) -> Output[Path]:
     """Run Tyler on the reconstruction output directory."""
-    reconstructed_root_dir = file_store.stage_dir("floors_estimation")
-    export_dir = file_store.stage_subdir("export", version.version)
     cli_params, output_dir = generate_tyler_config(
         specs=specs,
         data_format=data_format,
@@ -173,7 +183,12 @@ def reconstruction_output_tiles_func(
         if data_format == TylerOutputFormat.CITYJSON:
             # Tyler only overwrites the levels it writes. Drop old levels before a rerun.
             for path in (output_dir / "debug").glob("quadtree_level-*.tsv"):
-                path.unlink(missing_ok=True)
+                path.unlink()
+            for path in (output_dir / tiles_dir.name).rglob("*.city.json"):
+                path.unlink()
+        else:
+            rmtree(output_dir)
+            output_dir.mkdir()
         result = tyler.runner.run(
             " ".join(cmd), exe_name="tyler", cwd=str(output_dir), logger=logger
         )
@@ -186,9 +201,17 @@ def reconstruction_output_tiles_func(
         raise RuntimeError(
             f"{operation} failed (exit {result.returncode}). {detail[-1000:]}"
         )
+    files = None
+    if data_format == TylerOutputFormat.CITYJSON:
+        files = [
+            *(output_dir / tiles_dir.name).rglob("*.city.json"),
+            *(output_dir / "debug").glob("quadtree_level-*.tsv"),
+        ]
     return Output(
         output_dir,
         metadata={
+            **artifact_metadata(output_dir, files),
+            TOOLS: MetadataValue.json({"tyler": tool_version(tyler.runner, "tyler")}),
             "artifact path": MetadataValue.path(output_dir),
             "input directory": MetadataValue.path(reconstructed_root_dir),
             "format": str(data_format),
@@ -207,32 +230,31 @@ class TylerConfig(Config):
 
 
 @asset(
-    deps={AssetKey(("floors_estimation", "save_cjfiles"))},
+    deps={FLOORS},
     code_version=tool_versions.get_version("tyler"),
     pool="tyler",
 )
 def reconstruction_output_cityjson(
+    context: AssetExecutionContext,
     config: TylerConfig,
-    metadata: Path,
+    release_identity: Path,
     tyler: TylerResource,
     file_store: FileStoreResource,
-    version: ReleaseVersionResource,
     specs: Specs3DBAGResource,
     tiles_dir: TilesDirResource,
 ) -> Output[Path]:
     """Tiles for distribution in CityJSON format.
     Generated with tyler."""
-    return reconstruction_output_tiles_func(
+    return _tile_release(
+        context,
+        config,
+        release_identity,
+        tyler,
+        file_store,
+        specs,
+        tiles_dir,
         data_format=TylerOutputFormat.CITYJSON,
-        file_store=file_store,
-        version=version,
-        specs=specs,
-        tyler=tyler,
-        tiles_dir=tiles_dir,
-        version_3dbag=read_export_edition(metadata),
-        rayon_num_threads=config.concurrency,
         locations=(),
-        verbose=config.verbose,
     )
 
 
@@ -315,99 +337,143 @@ def _write_quadtree_tsv(debug_dir: Path) -> Path:
         )
     },
 )
-def merged_quadtree(reconstruction_output_cityjson: Path) -> Output[Path]:
+def merged_quadtree(
+    context: AssetExecutionContext, reconstruction_output_cityjson: Path
+) -> Output[Path]:
     """Merge Tyler's CityJSON quadtree level files into the distribution layout."""
-    quadtree_path = _write_quadtree_tsv(reconstruction_output_cityjson / "debug")
+    with export_inputs(context, **{CITYJSON: reconstruction_output_cityjson}) as refs:
+        quadtree_path = _write_quadtree_tsv(reconstruction_output_cityjson / "debug")
     return Output(
-        quadtree_path, metadata={"artifact path": MetadataValue.path(quadtree_path)}
+        quadtree_path,
+        metadata={
+            "artifact path": MetadataValue.path(quadtree_path),
+            **artifact_metadata(quadtree_path),
+            **references_metadata(refs),
+        },
     )
 
 
 @asset(
-    deps={AssetKey(("floors_estimation", "save_cjfiles"))},
+    deps={FLOORS},
     code_version=tool_versions.get_version("tyler"),
     pool="tyler",
 )
 def reconstruction_output_3dtiles_lod12(
+    context: AssetExecutionContext,
     config: TylerConfig,
-    metadata: Path,
+    release_identity: Path,
     tyler: TylerResource,
     file_store: FileStoreResource,
-    version: ReleaseVersionResource,
     specs: Specs3DBAGResource,
     tiles_dir: TilesDirResource,
 ) -> Output[Path]:
     """Tiles for distribution, in Ogc 3D Tiles format, Level of Detail 1.2 buildings.
     Generated with tyler."""
-    return reconstruction_output_tiles_func(
+    return _tile_release(
+        context,
+        config,
+        release_identity,
+        tyler,
+        file_store,
+        specs,
+        tiles_dir,
         data_format=TylerOutputFormat.OGC3DTILES,
-        file_store=file_store,
-        version=version,
-        specs=specs,
-        tyler=tyler,
-        tiles_dir=tiles_dir,
-        version_3dbag=read_export_edition(metadata),
-        rayon_num_threads=config.concurrency,
         locations=(LevelOfDetail.lod12,),
-        verbose=config.verbose,
     )
 
 
 @asset(
-    deps={AssetKey(("floors_estimation", "save_cjfiles"))},
+    deps={FLOORS},
     code_version=tool_versions.get_version("tyler"),
     pool="tyler",
 )
 def reconstruction_output_3dtiles_lod13(
+    context: AssetExecutionContext,
     config: TylerConfig,
-    metadata: Path,
+    release_identity: Path,
     tyler: TylerResource,
     file_store: FileStoreResource,
-    version: ReleaseVersionResource,
     specs: Specs3DBAGResource,
     tiles_dir: TilesDirResource,
 ) -> Output[Path]:
     """Tiles for distribution, in Ogc 3D Tiles format, Level of Detail 1.3 buildings.
     Generated with tyler."""
-    return reconstruction_output_tiles_func(
+    return _tile_release(
+        context,
+        config,
+        release_identity,
+        tyler,
+        file_store,
+        specs,
+        tiles_dir,
         data_format=TylerOutputFormat.OGC3DTILES,
-        file_store=file_store,
-        version=version,
-        specs=specs,
-        tyler=tyler,
-        tiles_dir=tiles_dir,
-        version_3dbag=read_export_edition(metadata),
-        rayon_num_threads=config.concurrency,
         locations=(LevelOfDetail.lod13,),
-        verbose=config.verbose,
     )
 
 
 @asset(
-    deps={AssetKey(("floors_estimation", "save_cjfiles"))},
+    deps={FLOORS},
     code_version=tool_versions.get_version("tyler"),
     pool="tyler",
 )
 def reconstruction_output_3dtiles_lod22(
+    context: AssetExecutionContext,
     config: TylerConfig,
-    metadata: Path,
+    release_identity: Path,
     tyler: TylerResource,
     file_store: FileStoreResource,
-    version: ReleaseVersionResource,
     specs: Specs3DBAGResource,
     tiles_dir: TilesDirResource,
 ) -> Output[Path]:
     """Tiles for distribution, in Ogc 3D Tiles format, Level of Detail 2.2 buildings.
     Generated with tyler."""
-    return reconstruction_output_tiles_func(
+    return _tile_release(
+        context,
+        config,
+        release_identity,
+        tyler,
+        file_store,
+        specs,
+        tiles_dir,
         data_format=TylerOutputFormat.OGC3DTILES,
-        file_store=file_store,
-        version=version,
-        specs=specs,
-        tyler=tyler,
-        tiles_dir=tiles_dir,
-        version_3dbag=read_export_edition(metadata),
-        rayon_num_threads=config.concurrency,
         locations=(LevelOfDetail.lod22,),
-        verbose=config.verbose,
+    )
+
+
+def _tile_release(
+    context: AssetExecutionContext,
+    config: TylerConfig,
+    release_identity: Path,
+    tyler: TylerResource,
+    file_store: FileStoreResource,
+    specs: Specs3DBAGResource,
+    tiles_dir: TilesDirResource,
+    *,
+    data_format: TylerOutputFormat,
+    locations: tuple[LevelOfDetail, ...],
+) -> Output[Path]:
+    identity = read_release_identity(release_identity)
+    root = file_store.stage_dir("floors_estimation")
+    refs = [release_floors(context, identity, file_store)] if executing(context) else []
+    selection = file_selection(context, root, refs) if refs else nullcontext(root)
+    with selection as selected:
+        output = reconstruction_output_tiles_func(
+            data_format,
+            identity.export_dir(file_store),
+            selected,
+            specs,
+            tyler,
+            tiles_dir,
+            version_3dbag=identity.edition,
+            rayon_num_threads=config.concurrency,
+            locations=locations,
+            verbose=config.verbose,
+        )
+    return Output(
+        output.value,
+        metadata={
+            **output.metadata,
+            **references_metadata(refs),
+            "release key": identity.release_key,
+        },
     )

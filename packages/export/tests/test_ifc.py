@@ -5,8 +5,7 @@ import zipfile
 from typing import cast
 from unittest.mock import patch
 
-from bag3d.common.resources.files import FileStoreResource, TilesDirResource
-from bag3d.common.resources.version import ReleaseVersionResource
+from bag3d.common.resources.files import TilesDirResource
 
 from bag3d.export.assets.export.archive import compress_files
 from bag3d.export.assets.export.ifc import IFCConfig, reconstruction_output_ifc
@@ -187,8 +186,6 @@ class _SyncPool:
 
 def test_reconstruction_output_ifc(tmp_path):
     """reconstruction_output_ifc converts the verified CityJSON leaves."""
-    file_store = FileStoreResource(root_dir=str(tmp_path))
-    version = ReleaseVersionResource(version=VERSION)
     tiles_resource = TilesDirResource(name="custom-tiles")
 
     export_dir = tmp_path / "stages" / "export" / VERSION
@@ -205,7 +202,7 @@ def test_reconstruction_output_ifc(tmp_path):
 
     with patch("bag3d.export.assets.export.ifc.ProcessPoolExecutor", _SyncPool):
         reconstruction_output_ifc(
-            IFCConfig(concurrency=1), quadtree, file_store, version, tiles_resource
+            None, IFCConfig(concurrency=1), quadtree, tiles_resource
         )
 
     for lod in ("0", "1.2", "1.3", "2.2"):

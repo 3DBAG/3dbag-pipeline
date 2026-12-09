@@ -5,7 +5,15 @@ from bag3d.common.utils.database import (
     load_sql,
     postgrestable_from_query,
 )
-from dagster import AssetIn, AutomationCondition, Output, asset, get_dagster_logger
+from bag3d.common.utils.lineage import table_inputs, table_output
+from dagster import (
+    AssetExecutionContext,
+    AssetIn,
+    AutomationCondition,
+    Output,
+    asset,
+    get_dagster_logger,
+)
 from psycopg.sql import SQL
 
 from bag3d.core.assets.input import RECONSTRUCTION_INPUT_SCHEMA
@@ -24,6 +32,7 @@ logger = get_dagster_logger("input.input_for_reconstruction")
     automation_condition=AutomationCondition.eager(),
 )
 def reconstruction_input(
+    context: AssetExecutionContext,
     bag_pandactueelbestaand_filtered,
     bag_kas_warenhuis,
     bag_bag_overlap,
@@ -46,9 +55,20 @@ def reconstruction_input(
             "new_table": new_table,
         }
     )
-    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
-    computation_db.connection.send_query(
-        SQL("ALTER TABLE {new_table} ADD PRIMARY KEY (fid)"),
-        query_params={"new_table": new_table},
-    )
+    with table_inputs(
+        context,
+        computation_db,
+        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
+        bag_kas_warenhuis=bag_kas_warenhuis,
+        bag_bag_overlap=bag_bag_overlap,
+        bag_building_type=bag_building_type,
+    ) as refs:
+        metadata = postgrestable_from_query(
+            computation_db, query, new_table, logger=logger
+        )
+        computation_db.connection.send_query(
+            SQL("ALTER TABLE {new_table} ADD PRIMARY KEY (fid)"),
+            query_params={"new_table": new_table},
+        )
+    metadata.update(table_output(context, computation_db, new_table, refs))
     return Output(new_table, metadata=metadata)

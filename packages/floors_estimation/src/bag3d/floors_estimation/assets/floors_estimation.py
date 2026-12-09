@@ -1,8 +1,10 @@
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from importlib.metadata import version as package_version
 from os import getenv
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import cityjson_index
 import numpy as np
@@ -25,7 +27,30 @@ from bag3d.common.utils.database import (
     load_sql,
     postgrestable_from_query,
 )
-from dagster import AssetKey, Config, Output, asset, get_dagster_logger
+from bag3d.common.utils.lineage import (
+    PARTY_WALLS,
+    TOOLS,
+    executing,
+    file_selection,
+    files_metadata,
+    handoff_error,
+    references_metadata,
+    select_input,
+    selected_tables,
+    sha256_file,
+    table_inputs,
+    table_output,
+    walk_references,
+)
+from dagster import (
+    AssetExecutionContext,
+    AssetKey,
+    Config,
+    MetadataValue,
+    Output,
+    asset,
+    get_dagster_logger,
+)
 from joblib import load
 from pgutils import PostgresConnection, inject_parameters
 from psycopg import connect
@@ -130,6 +155,7 @@ def _process_chunk(
     op_tags={"compute_kind": "sql"},
 )
 def bag3d_features(
+    context: AssetExecutionContext,
     config: FloorsEstimationConfig,
     party_walls_index: CityIndexResource,
     computation_db: DatabaseResource,
@@ -137,11 +163,37 @@ def bag3d_features(
     """Creates the `floors_estimation.building_features_bag3d` table.
     Extracts 3DBAG features from the party_walls index,
     which already contain the party walls information."""
+    if not executing(context):
+        return _bag3d_features(config, party_walls_index, computation_db)
+    ref = select_input(context, PARTY_WALLS)
+    with file_selection(
+        context, Path(party_walls_index.dataset_dir).absolute(), [ref]
+    ) as source:
+        output = _bag3d_features(
+            config, CityIndexResource(dataset_dir=str(source)), computation_db
+        )
+    return Output(
+        output.value,
+        metadata={
+            **output.metadata,
+            **table_output(context, computation_db, output.value, [ref]),
+        },
+    )
+
+
+def _bag3d_features(
+    config: FloorsEstimationConfig,
+    party_walls_index: CityIndexResource,
+    computation_db: DatabaseResource,
+) -> Output[PostgresTableIdentifier]:
     logger.info("Extracting 3DBAG features.")
     table_name = "building_features_bag3d"
     bag3d_features_table = PostgresTableIdentifier(SCHEMA, table_name)
     logger.info(f"Creating the {table_name} table.")
-    query = load_sql(query_params={"bag3d_features": bag3d_features_table})
+    query = load_sql(
+        filename="bag3d_features.sql",
+        query_params={"bag3d_features": bag3d_features_table},
+    )
     metadata = postgrestable_from_query(
         computation_db, query, bag3d_features_table, logger
     )
@@ -176,7 +228,9 @@ def bag3d_features(
             try:
                 _ = future.result()
             except Exception as e:  # noqa: BLE001  # pragma: no cover
-                logger.error(f"Error in chunk {i} raised an exception: {e}")
+                raise RuntimeError(
+                    f"Could not load building features from chunk {i}"
+                ) from e
 
     idx.close()
     logger.info(f"Processed {chunk_id} chunks.")
@@ -188,9 +242,13 @@ def bag3d_features(
     deps=[
         AssetKey(["cbs", "cbs_key_figures"]),
         AssetKey(["cbs", "cbs_buurten"]),
+        AssetKey(["bag", "bag_pandactueelbestaand"]),
+        AssetKey(["bag", "bag_verblijfsobjectactueelbestaand"]),
+        AssetKey(["input", "intermediary", "bag_building_type"]),
     ],
 )
 def external_features(
+    context: AssetExecutionContext,
     computation_db: DatabaseResource,
 ) -> Output[PostgresTableIdentifier]:
     """Creates the `floors_estimation.building_features_external` table.
@@ -199,28 +257,43 @@ def external_features(
     create_schema(computation_db, SCHEMA, logger)
     table_name = "building_features_external"
     external_features_table = PostgresTableIdentifier(SCHEMA, table_name)
-    cbs_schema = "cbs"
-    reconstructed_schema = "reconstruction_input"
+    cbs_key_figures = PostgresTableIdentifier(
+        "cbs", "key_figures_districts_neighbourhoods"
+    )
+    cbs_buurten = PostgresTableIdentifier("cbs", "buurten")
+    building_type = PostgresTableIdentifier("reconstruction_input", "woningtypen")
     query = load_sql(
         query_params={
             "external_features": external_features_table,
-            "cbs_key_figures": PostgresTableIdentifier(
-                cbs_schema, "key_figures_districts_neighbourhoods"
-            ),
-            "cbs_buurten": PostgresTableIdentifier(cbs_schema, "buurten"),
-            "building_type": PostgresTableIdentifier(
-                reconstructed_schema, "woningtypen"
-            ),
+            "cbs_key_figures": cbs_key_figures,
+            "cbs_buurten": cbs_buurten,
+            "building_type": building_type,
         }
     )
-    metadata = postgrestable_from_query(
-        computation_db, query, external_features_table, logger
+    inputs = {
+        AssetKey(["cbs", "cbs_key_figures"]): cbs_key_figures,
+        AssetKey(["cbs", "cbs_buurten"]): cbs_buurten,
+        AssetKey(["bag", "bag_pandactueelbestaand"]): PostgresTableIdentifier(
+            "lvbag", "pandactueelbestaand"
+        ),
+        AssetKey(
+            ["bag", "bag_verblijfsobjectactueelbestaand"]
+        ): PostgresTableIdentifier("lvbag", "verblijfsobjectactueelbestaand"),
+        AssetKey(["input", "intermediary", "bag_building_type"]): building_type,
+    }
+    with selected_tables(context, computation_db, inputs) as refs:
+        metadata = postgrestable_from_query(
+            computation_db, query, external_features_table, logger
+        )
+    metadata.update(
+        table_output(context, computation_db, external_features_table, refs)
     )
     return Output(external_features_table, metadata=metadata)
 
 
 @asset(op_tags={"compute_kind": "sql"})
 def all_features(
+    context: AssetExecutionContext,
     external_features: PostgresTableIdentifier,
     bag3d_features: PostgresTableIdentifier,
     computation_db: DatabaseResource,
@@ -236,12 +309,20 @@ def all_features(
             "bag3d_features": bag3d_features,
         }
     )
-    metadata = postgrestable_from_query(computation_db, query, all_features, logger)
+    with table_inputs(
+        context,
+        computation_db,
+        external_features=external_features,
+        bag3d_features=bag3d_features,
+    ) as refs:
+        metadata = postgrestable_from_query(computation_db, query, all_features, logger)
+    metadata.update(table_output(context, computation_db, all_features, refs))
     return Output(all_features, metadata=metadata)
 
 
 @asset
 def preprocessed_features(
+    context: AssetExecutionContext,
     all_features: PostgresTableIdentifier,
     computation_db: DatabaseResource,
 ) -> pd.DataFrame:
@@ -260,7 +341,8 @@ def preprocessed_features(
     }
 
     query = inject_parameters(query, query_params)
-    res = computation_db.connection.get_dict(query)
+    with table_inputs(context, computation_db, all_features=all_features) as refs:
+        res = computation_db.connection.get_dict(query)
     data = pd.DataFrame.from_records(res)
     logger.info(f"Retrieved {len(data)} buildings.")
     data.set_index("identificatie", inplace=True, drop=True)
@@ -268,21 +350,70 @@ def preprocessed_features(
     data.dropna(subset=["h_roof_70p"], inplace=True)
     logger.debug(f"Dataframe columns: {data.columns}")
     logger.info(f"Processed features for {len(data)} buildings.")
+    _record_frame(context, data, refs)
     return data
+
+
+def _record_frame(context, frame, refs, metadata=None):
+    if executing(context):
+        frame.attrs["release output"] = str(uuid4())
+        context.add_output_metadata(
+            {
+                "output value": frame.attrs["release output"],
+                **references_metadata(refs),
+                **(metadata or {}),
+            }
+        )
+
+
+def _frame_reference(context, name, frame):
+    ref = select_input(context, context.asset_key_for_input(name))
+    if ref.output.get("output value") is None or ref.output[
+        "output value"
+    ] != frame.attrs.get("release output"):
+        raise handoff_error(
+            context, f"Loaded {name} differs from event {ref.storage_id}"
+        )
+    return ref
 
 
 @asset
 def inferenced_floors(
-    preprocessed_features: pd.DataFrame, model_store: ModelStoreResource
+    context: AssetExecutionContext,
+    preprocessed_features: pd.DataFrame,
+    model_store: ModelStoreResource,
 ) -> pd.DataFrame:
     """Runs the inference on the features."""
     logger.info(f"Loading model from {model_store.model_path}")
-    pipeline = load(model_store.model_path)
+    refs = (
+        [_frame_reference(context, "preprocessed_features", preprocessed_features)]
+        if executing(context)
+        else []
+    )
+    model_path = Path(model_store.model_path)
+    model_digest = sha256_file(model_path) if executing(context) else None
+    pipeline = load(model_path)
     logger.info("Running the inference.")
     labels = pipeline.predict(preprocessed_features)
     preprocessed_features["floors"] = labels
     preprocessed_features["floors_int"] = preprocessed_features["floors"].apply(np.rint)
     logger.debug(preprocessed_features.head(5))
+    if executing(context) and model_digest != sha256_file(model_path):
+        raise handoff_error(context, f"Model changed while loading {model_path}")
+    _record_frame(
+        context,
+        preprocessed_features,
+        refs,
+        {
+            "model SHA-256": model_digest,
+            TOOLS: MetadataValue.json(
+                {
+                    "scikit-learn": package_version("scikit-learn"),
+                    "joblib": package_version("joblib"),
+                }
+            ),
+        },
+    )
     return preprocessed_features
 
 
@@ -348,12 +479,53 @@ def _inject_floors(
     deps=[AssetKey(["party_walls", "building_surfaces"])],
 )
 def save_cjfiles(
+    context: AssetExecutionContext,
     config: FloorsEstimationIOConfig,
     inferenced_floors: pd.DataFrame,
     party_walls_index: CityIndexResource,
     file_store: FileStoreResource,
 ) -> None:
     """Saves per-tile cityjsonseq files with b3_bouwlagen injected."""
+    if not executing(context):
+        _save_cjfiles(config, inferenced_floors, party_walls_index, file_store)
+        return
+    predictions = _frame_reference(context, "inferenced_floors", inferenced_floors)
+    matches = [
+        ref
+        for ref, _ in walk_references(context, [predictions])
+        if ref.asset_key == list(PARTY_WALLS.path)
+    ]
+    if len(matches) != 1:
+        raise handoff_error(
+            context, "Expected one party walls input in the floor predictions"
+        )
+    party_walls = matches[0]
+    with file_selection(
+        context, Path(party_walls_index.dataset_dir).absolute(), [party_walls]
+    ) as source:
+        paths, total = _save_cjfiles(
+            config,
+            inferenced_floors,
+            CityIndexResource(dataset_dir=str(source)),
+            file_store,
+        )
+        metadata = files_metadata(paths)
+    context.add_output_metadata(
+        {
+            **metadata,
+            **references_metadata([party_walls, predictions]),
+            "Nr. features": total,
+            "Nr. tiles": len(paths),
+        }
+    )
+
+
+def _save_cjfiles(
+    config: FloorsEstimationIOConfig,
+    inferenced_floors: pd.DataFrame,
+    party_walls_index: CityIndexResource,
+    file_store: FileStoreResource,
+) -> tuple[list[Path], int]:
     floors_estimation_dir = file_store.stage_dir("floors_estimation")
     party_walls_stage_dir = Path(party_walls_index.dataset_dir)
     logger.info(f"Saving to {floors_estimation_dir}")
@@ -387,19 +559,22 @@ def save_cjfiles(
                     FeatureRecord(feature=feature_json, source_path=source_path)
                 )
             except Exception as e:  # noqa: BLE001  # pragma: no cover
-                logger.error(f"Error processing feature: {e}")
+                raise RuntimeError(
+                    f"Could not inject floors for {futures[future][0]}"
+                ) from e
 
     # Write per-tile cityjsonseq files
-    files_written = 0
+    files_written = []
     for tile_id, features in tile_features.items():
         parts = tile_id.split("/")
         out_dir = floors_estimation_dir.joinpath(*parts)
         out_dir.mkdir(parents=True, exist_ok=True)
         out_file = out_dir / f"{parts[-1]}.city.jsonl"
         write_feature_records_as_cityjsonseq(out_file, features)
-        files_written += 1
+        files_written.append(out_file)
 
     idx.close()
     logger.info(
-        f"Saved {total} features across {files_written} tiles to {floors_estimation_dir}"
+        f"Saved {total} features across {len(files_written)} tiles to {floors_estimation_dir}"
     )
+    return files_written, total

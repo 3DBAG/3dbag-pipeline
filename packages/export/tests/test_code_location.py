@@ -39,7 +39,7 @@ ifc_key = AssetKey(('export', 'reconstruction_output_ifc'))
 assert graph.get(quadtree_key).parent_keys == {cityjson_key}
 assert graph.get(AssetKey(('export', 'geopackage'))).parent_keys == {quadtree_key, gpkg_key}
 for conversion in (gpkg_key, obj_key, ifc_key):
-    assert graph.get(conversion).parent_keys == {quadtree_key}
+    assert graph.get(conversion).parent_keys == {quadtree_key, cityjson_key}
     assert defs.get_assets_def(conversion).op.pool == 'export_conversion'
 assert defs.get_assets_def(cityjson_key).op.pool == 'tyler'
 for conversion in (gpkg_key, obj_key):
@@ -49,6 +49,14 @@ tilesets = {AssetKey(('export', f'reconstruction_output_3dtiles_{lod}')) for lod
 index_parents = graph.get(AssetKey(('export', 'export_index'))).parent_keys
 assert index_parents == {quadtree_key, cityjson_key, gpkg_key, obj_key, ifc_key}
 assert tilesets <= graph.get(AssetKey(('export', 'compressed_tiles_validation'))).parent_keys
+identity_key = AssetKey(('export', 'release_identity'))
+metadata_key = AssetKey(('export', 'metadata'))
+validation_key = AssetKey(('export', 'compressed_tiles_validation'))
+for consumer in (cityjson_key, validation_key, *tilesets):
+    assert identity_key in graph.get(consumer).parent_keys
+    assert metadata_key not in graph.get(consumer).parent_keys
+assert validation_key in graph.get(metadata_key).parent_keys
+assert metadata_key in graph.get(AssetKey(('deploy', 'compressed_export'))).parent_keys
 job = defs.resolve_job_def('export')
 assert job.executor_def.name == 'multi_or_in_process_executor'
 

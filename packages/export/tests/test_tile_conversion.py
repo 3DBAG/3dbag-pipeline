@@ -12,7 +12,6 @@ from zipfile import ZipFile
 import pytest
 from bag3d.common.resources.executables import CjconvertResource
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
-from bag3d.common.resources.version import ReleaseVersionResource
 from bag3d.common.utils.files import tile_basename
 from dagster import Output
 
@@ -52,10 +51,9 @@ def test_distribution_conversion_on_verified_leaves(tmp_path):
     input_directory = tmp_path / "input"
     fixture = Path(__file__).resolve().parents[3] / "repro" / "issue-574" / "input"
     copytree(fixture, input_directory)
-    version = ReleaseVersionResource(version="test_version")
     file_store = FileStoreResource(root_dir=str(tmp_path))
     tiles_dir = TilesDirResource(name="distribution")
-    export_dir = file_store.stage_subdir("export", version.version)
+    export_dir = file_store.stage_subdir("export", "test_version")
     reference_dir = tmp_path / "direct-gpkg"
     tyler_args = [
         tyler,
@@ -89,18 +87,18 @@ def test_distribution_conversion_on_verified_leaves(tmp_path):
         check=True,
     )
 
-    quadtree = cast(Output[Path], merged_quadtree(export_dir)).value
+    quadtree = cast(Output[Path], merged_quadtree(None, export_dir)).value
     tile_directory = export_dir / tiles_dir.name
     stale_tile = tile_basename(tile_directory, "2/0/0")
     stale_archive = stale_tile.with_name(f"{stale_tile.name}-obj.zip")
     with ZipFile(stale_archive, "w") as stale:
         stale.writestr(f"{stale_tile.name}-lod12.obj", "old mesh")
     converter = CjconvertResource(exe_cjconvert=cjconvert)
-    inputs = (quadtree, converter, file_store, version, tiles_dir)
-    reconstruction_output_obj(OBJConfig(concurrency=2), *inputs)
-    reconstruction_output_gpkg(GpkgConfig(concurrency=2), *inputs)
+    inputs = (quadtree, converter, tiles_dir)
+    reconstruction_output_obj(None, OBJConfig(concurrency=2), *inputs)
+    reconstruction_output_gpkg(None, GpkgConfig(concurrency=2), *inputs)
 
-    index = cast(Output[Path], export_index(file_store, version, quadtree, tiles_dir))
+    index = cast(Output[Path], export_index(None, quadtree, tiles_dir))
     with index.value.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert {row["tile_id"] for row in rows} == {"2/0/0", "2/3/3"}

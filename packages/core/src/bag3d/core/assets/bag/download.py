@@ -18,7 +18,15 @@ from bag3d.common.utils.database import (
 from bag3d.common.utils.files import unzip
 from bag3d.common.utils.geodata import bbox_from_wkt
 from bag3d.common.utils.requests import download_file
+from bag3d.common.utils.lineage import (
+    TOOLS,
+    extract_input,
+    files_metadata,
+    table_output,
+    tool_version,
+)
 from dagster import (
+    AssetExecutionContext,
     AutomationCondition,
     Config,
     DataVersion,
@@ -27,6 +35,7 @@ from dagster import (
     get_dagster_logger,
 )
 from lxml import objectify  # type: ignore[attr-defined]
+from dagster import MetadataValue
 from psycopg.sql import SQL, Identifier
 from pydantic import Field
 
@@ -162,6 +171,9 @@ def extract_bag(file_store: FileStoreResource) -> Output[tuple[Path, dict, str]]
         extract_dir_size += child.stat().st_size / 1e6
 
     meta_ext = deepcopy(metadata)
+    meta_ext.update(
+        files_metadata(path for path in extract_dir.rglob("*") if path.is_file())
+    )
     meta_ext["Extract Size [Mb]"] = round(extract_dir_size, 2)
     return Output(
         (extract_dir, metadata, shortdate),
@@ -197,6 +209,7 @@ def stage_bag_woonplaats(
 
 @asset(automation_condition=AutomationCondition.eager())
 def stage_bag_verblijfsobject(
+    context: AssetExecutionContext,
     config: BagDownloadConfig,
     computation_db: DatabaseResource,
     gdal: GDALResource,
@@ -206,22 +219,26 @@ def stage_bag_verblijfsobject(
     extract_dir, metadata, shortdate = extract_bag
     new_schema = "lvbag"
     layer = "verblijfsobject"
-    metadata, new_table = stage_bag_layer(
-        computation_db=computation_db,
-        gdal=gdal,
-        layer=layer,
-        new_schema=new_schema,
-        metadata=metadata,
-        shortdate=shortdate,
-        extract_dir=extract_dir,
-        with_parallel=config.with_parallel,
-        geofilter=config.geofilter,
-    )
+    with extract_input(context, "extract_bag", extract_dir) as refs:
+        metadata, new_table = stage_bag_layer(
+            computation_db=computation_db,
+            gdal=gdal,
+            layer=layer,
+            new_schema=new_schema,
+            metadata=metadata,
+            shortdate=shortdate,
+            extract_dir=extract_dir,
+            with_parallel=config.with_parallel,
+            geofilter=config.geofilter,
+        )
+    metadata.update(table_output(context, computation_db, new_table, refs))
+    metadata[TOOLS] = MetadataValue.json({"gdal": tool_version(gdal.runner, "ogr2ogr")})
     return Output(new_table, metadata=metadata)
 
 
 @asset(automation_condition=AutomationCondition.eager())
 def stage_bag_pand(
+    context: AssetExecutionContext,
     config: BagDownloadConfig,
     computation_db: DatabaseResource,
     gdal: GDALResource,
@@ -231,17 +248,20 @@ def stage_bag_pand(
     extract_dir, metadata, shortdate = extract_bag
     new_schema = "lvbag"
     layer = "pand"
-    metadata, new_table = stage_bag_layer(
-        computation_db=computation_db,
-        gdal=gdal,
-        layer=layer,
-        new_schema=new_schema,
-        metadata=metadata,
-        shortdate=shortdate,
-        extract_dir=extract_dir,
-        with_parallel=config.with_parallel,
-        geofilter=config.geofilter,
-    )
+    with extract_input(context, "extract_bag", extract_dir) as refs:
+        metadata, new_table = stage_bag_layer(
+            computation_db=computation_db,
+            gdal=gdal,
+            layer=layer,
+            new_schema=new_schema,
+            metadata=metadata,
+            shortdate=shortdate,
+            extract_dir=extract_dir,
+            with_parallel=config.with_parallel,
+            geofilter=config.geofilter,
+        )
+    metadata.update(table_output(context, computation_db, new_table, refs))
+    metadata[TOOLS] = MetadataValue.json({"gdal": tool_version(gdal.runner, "ogr2ogr")})
     return Output(new_table, metadata=metadata)
 
 

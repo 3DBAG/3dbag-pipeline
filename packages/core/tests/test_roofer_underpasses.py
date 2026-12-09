@@ -9,7 +9,7 @@ import pytest
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.resources.values import NlTransform
 from bag3d.common.types import PostgresTableIdentifier
-from dagster import AssetExecutionContext, AssetKey
+from dagster import AssetExecutionContext, AssetKey, build_asset_context
 from dagster._core.definitions.decorators.op_decorator import DecoratedOpFunction
 
 from bag3d.core.assets.reconstruction import reconstruction as module
@@ -56,9 +56,16 @@ def inputs(tmp_path: Path) -> RooferInputs:
     )
 
 
-def test_roofer_config_and_tile_selection(tmp_path):
+@pytest.mark.parametrize("include_ahn6", [False, True])
+def test_roofer_config_and_tile_selection(tmp_path, include_ahn6):
     args = inputs(tmp_path)
-    path, _, _ = module.create_roofer_config(**args)
+    point_clouds = [[{"filename": "/data/ahn.laz"}]] * (4 if include_ahn6 else 3)
+    args["computation_db"].connection.get_dict.side_effect = (
+        point_clouds if include_ahn6 else [*point_clouds, []]
+    )
+    path, _, _, sources = module.create_roofer_config(**args)
+    expected_sources = ["AHN3", "AHN4", "AHN5", *(["AHN6"] if include_ahn6 else [])]
+    assert sources == expected_sources
     config = tomllib.loads(path.read_text())
     assert set(config) == {"input", "crop", "reconstruction", "output"}
     source = config["input"]
@@ -76,7 +83,11 @@ def test_roofer_config_and_tile_selection(tmp_path):
     assert source["force-lod11-attribute"] == "b3_kas_warenhuis"
     assert source["yoc-attribute"] == "oorspronkelijkbouwjaar"
     assert source["pointclouds"] == [
-        {"name": f"ahn{version}", "quality": 6 - version, "source": ["/data/ahn.laz"]}
+        {
+            "name": f"ahn{version}",
+            "quality": 6 - version,
+            "source": ["/data/ahn.laz"] if f"AHN{version}" in expected_sources else [],
+        }
         for version in range(3, 7)
     ]
     output = config["output"]
@@ -108,14 +119,18 @@ def test_views_cleaned_after_roofer_failure(tmp_path, monkeypatch, drop_views):
             tmp_path / "roofer.toml",
             tmp_path,
             PostgresTableIdentifier("input", "t_10/1/2"),
+            ["AHN3"],
         ),
     )
     compute_fn = module.reconstructed_building_models.op.compute_fn
     assert isinstance(compute_fn, DecoratedOpFunction)
     function = compute_fn.decorated_fn
-    with pytest.raises(RuntimeError, match="roofer failed"):
+    with (
+        build_asset_context(partition_key="10/1/2") as context,
+        pytest.raises(RuntimeError, match="roofer failed"),
+    ):
         function(
-            context=args["context"],
+            context=context,
             config=module.RooferConfig(drop_views=drop_views),
             computation_db=args["computation_db"],
             roofer=roofer,

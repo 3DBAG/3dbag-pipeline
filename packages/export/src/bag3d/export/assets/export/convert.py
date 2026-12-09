@@ -10,14 +10,38 @@ from tempfile import TemporaryDirectory
 
 from bag3d.common.resources import tool_versions
 from bag3d.common.resources.executables import CjconvertResource, CommandRunner
-from bag3d.common.resources.files import FileStoreResource, TilesDirResource
-from bag3d.common.resources.version import ReleaseVersionResource
-from bag3d.common.utils.files import read_nonempty_quadtree_leaves, tile_basename
+from bag3d.common.resources.files import TilesDirResource
+from bag3d.common.utils.lineage import (
+    TOOLS,
+    artifact_metadata,
+    references_metadata,
+    tool_version,
+)
+from bag3d.common.utils.files import (
+    read_nonempty_quadtree_leaves,
+    tile_basename,
+    tile_sidecars,
+)
 from cityjson_lib import CityModel, ModelSelection
-from dagster import AssetIn, Config, MetadataValue, Output, asset, get_dagster_logger
+from dagster import (
+    AssetExecutionContext,
+    AssetIn,
+    Config,
+    MetadataValue,
+    Output,
+    asset,
+    get_dagster_logger,
+)
 from pydantic import Field
 
 from bag3d.export.assets.export.tile import LevelOfDetail
+from bag3d.export.lineage import (
+    CITYJSON,
+    QUADTREE,
+    export_inputs,
+    export_key,
+    quadtree_export_dir,
+)
 
 logger = get_dagster_logger("export.convert")
 
@@ -136,29 +160,44 @@ def convert_obj_tile(cityjson_path: Path, runner: CommandRunner) -> int:
 @asset(
     ins={"merged_quadtree": AssetIn(key_prefix="export")},
     code_version=tool_versions.get_version("cjconvert"),
+    deps={export_key(CITYJSON)},
     pool="export_conversion",
 )
 def reconstruction_output_obj(
+    context: AssetExecutionContext,
     config: OBJConfig,
     merged_quadtree: Path,
     cjconvert: CjconvertResource,
-    file_store: FileStoreResource,
-    version: ReleaseVersionResource,
     tiles_dir: TilesDirResource,
 ) -> Output[Path]:
     """OBJ distribution tiles for LoDs 1.2, 1.3 and 2.2."""
-    path_tiles_dir = file_store.stage_subdir("export", version.version) / tiles_dir.name
-    paths = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
-    logger.info(
-        "Converting %d CityJSON tiles to OBJ with %d workers",
-        len(paths),
-        config.concurrency,
-    )
-    with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
-        produced = sum(executor.map(convert_obj_tile, paths, repeat(cjconvert.runner)))
+    path_tiles_dir = quadtree_export_dir(merged_quadtree) / tiles_dir.name
+    with export_inputs(context, CITYJSON, **{QUADTREE: merged_quadtree}) as refs:
+        paths = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
+        logger.info(
+            "Converting %d CityJSON tiles to OBJ with %d workers",
+            len(paths),
+            config.concurrency,
+        )
+        with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
+            produced = sum(
+                executor.map(convert_obj_tile, paths, repeat(cjconvert.runner))
+            )
+    output_files = [
+        file
+        for path in paths
+        for file in tile_sidecars(
+            path.with_name(path.name.removesuffix(".city.json")), ".obj", ".mtl"
+        )
+    ]
     return Output(
         path_tiles_dir,
         metadata={
+            **artifact_metadata(path_tiles_dir, output_files),
+            **references_metadata(refs),
+            TOOLS: MetadataValue.json(
+                {"cjconvert": tool_version(cjconvert.runner, "cjconvert")}
+            ),
             "artifact path": MetadataValue.path(path_tiles_dir),
             "CityJSON tiles converted": len(paths),
             "OBJ files written": produced,
@@ -193,31 +232,40 @@ def convert_gpkg_tile(cityjson_path: Path, runner: CommandRunner) -> None:
 @asset(
     ins={"merged_quadtree": AssetIn(key_prefix="export")},
     code_version=tool_versions.get_version("cjconvert"),
+    deps={export_key(CITYJSON)},
     pool="export_conversion",
 )
 def reconstruction_output_gpkg(
+    context: AssetExecutionContext,
     config: GpkgConfig,
     merged_quadtree: Path,
     cjconvert: CjconvertResource,
-    file_store: FileStoreResource,
-    version: ReleaseVersionResource,
     tiles_dir: TilesDirResource,
 ) -> Output[Path]:
     """GeoPackage distribution tiles converted from the shared CityJSON leaves."""
-    export_dir = file_store.stage_subdir("export", version.version)
+    export_dir = quadtree_export_dir(merged_quadtree)
     path_tiles_dir = export_dir / tiles_dir.name
-    paths = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
-    logger.info(
-        "Converting %d CityJSON tiles to GeoPackage with %d workers",
-        len(paths),
-        config.concurrency,
-    )
-    with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
-        for _ in executor.map(convert_gpkg_tile, paths, repeat(cjconvert.runner)):
-            pass
+    with export_inputs(context, CITYJSON, **{QUADTREE: merged_quadtree}) as refs:
+        paths = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
+        logger.info(
+            "Converting %d CityJSON tiles to GeoPackage with %d workers",
+            len(paths),
+            config.concurrency,
+        )
+        with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
+            for _ in executor.map(convert_gpkg_tile, paths, repeat(cjconvert.runner)):
+                pass
+    output_files = [
+        path.with_name(path.name.removesuffix(".city.json") + ".gpkg") for path in paths
+    ]
     return Output(
         export_dir,
         metadata={
+            **artifact_metadata(path_tiles_dir, output_files),
+            **references_metadata(refs),
+            TOOLS: MetadataValue.json(
+                {"cjconvert": tool_version(cjconvert.runner, "cjconvert")}
+            ),
             "artifact path": MetadataValue.path(path_tiles_dir),
             "GeoPackage files written": len(paths),
         },
