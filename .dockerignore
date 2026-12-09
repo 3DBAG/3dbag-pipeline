@@ -41,9 +41,11 @@ packages/*/.venv
 **/*.ruff_cache
 
 # Docker config (not needed inside pipeline images)
-# Exception: docker/tools/requirements.txt is needed by bag3d-party-walls.dockerfile
+# Tools image build inputs
 docker/
 !docker/tools/requirements.txt
+!docker/tools/3d-tiles-validator/package.json
+!docker/tools/3d-tiles-validator/package-lock.json
 
 # Git and GitHub
 .git/

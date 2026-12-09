@@ -2,6 +2,7 @@ import csv
 import gzip
 import json
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -13,6 +14,7 @@ from bag3d.common.resources.version import initialize_release_identity
 from dagster import Output
 
 from bag3d.export.assets.export import validate
+from bag3d.export.assets.export.inspect_tiles import inspect_tileset
 from bag3d.export.assets.export.attributes import (
     AttributeValidationOutcome,
     AttributeValidationResultOne,
@@ -47,7 +49,10 @@ def _write_ifc(path, entities):
     model.write(path)
 
 
-def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeypatch):
+@pytest.mark.parametrize("cesium_errors", [0, 1])
+def test_compressed_tiles_validation_uses_configured_directory(
+    tmp_path, monkeypatch, cesium_errors
+):
     file_store = FileStoreResource(root_dir=str(tmp_path))
     _, identity = initialize_release_identity(
         file_store, "local-run", edition="2026.11.25"
@@ -90,32 +95,60 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
 
     validation = SimpleNamespace(runner=MagicMock())
     validation.runner.run.return_value = CommandResult(0, "SUMMARY valid")
+
+    def run_cesium(_exe, args):
+        report_path = Path(args[3])
+        assert Path(args[1]) == tilesets / report_path.stem / "tileset.json"
+        errors = cesium_errors if report_path.stem == "lod12" else 0
+        report_path.write_text(json.dumps({"numErrors": errors, "numWarnings": 1}))
+        return CommandResult(0, "")
+
+    validation.runner.run_executable.side_effect = run_cesium
     gdal = SimpleNamespace(runner=MagicMock())
     monkeypatch.setattr(validate, "_read_val3dity_report", fake_val3dity)
     monkeypatch.setattr(
         validate, "inspect_geopackage", lambda *args: ({"layers": []}, {}, [])
     )
-    monkeypatch.setattr(validate, "inspect_tileset", lambda *args: [])
+    monkeypatch.setattr(validate, "inspect_tileset", lambda *args: (set(), 7))
 
     tilesets = export_dir / "ogc3dtiles"
+    args = (
+        None,
+        ValidationConfig(concurrency=1),
+        export_index,
+        identity,
+        tilesets / "lod12",
+        tilesets / "lod13",
+        tilesets / "lod22",
+        file_store,
+        gdal,
+        validation,
+        tiles_dir,
+    )
+    if cesium_errors:
+        with pytest.raises(RuntimeError, match="lod12: numErrors=1"):
+            validate.compressed_tiles_validation(*args)
+        assert validation.runner.run_executable.call_count == 3
+        return
+
     with patch.object(validate, "ProcessPoolExecutor") as executor:
         executor.return_value.__enter__.return_value.map.side_effect = map
-        output = validate.compressed_tiles_validation(
-            None,
-            ValidationConfig(concurrency=1),
-            export_index,
-            identity,
-            tilesets / "lod12",
-            tilesets / "lod13",
-            tilesets / "lod22",
-            file_store,
-            gdal,
-            validation,
-            tiles_dir,
-        )
+        output = validate.compressed_tiles_validation(*args)
 
     assert isinstance(output, Output)
     assert output.value == export_dir / "validate_compressed_files.csv"
+    assert output.metadata["3D Tiles feature rows by LoD"].value == dict.fromkeys(
+        ("lod12", "lod13", "lod22"), 7
+    )
+    reports = output.metadata["Cesium 3D Tiles reports by LoD"].value
+    files = output.metadata["artifact files"].value
+    assert isinstance(reports, dict)
+    assert isinstance(files, list)
+    assert set(reports) == {"lod12", "lod13", "lod22"}
+    for report in reports.values():
+        assert isinstance(report, dict)
+        assert report["warnings"] == 1
+        assert report["path"] in files
     with output.value.open(newline="") as stream:
         row = next(csv.DictReader(stream))
     prefix = "https://data.3dbag.nl/20261125/custom-tiles/10/434/716/10-434-716"
@@ -134,6 +167,31 @@ def test_compressed_tiles_validation_uses_configured_directory(tmp_path, monkeyp
     assert row["ifc_nr_buildingpart"] == "1"
     assert list(tile.parent.glob("*.obj*")) == [raw_obj]
     assert raw_obj.read_text(encoding="utf-8") == "raw export\n"
+
+
+def test_tileset_feature_count_deduplicates_content(tmp_path, specs):
+    (tmp_path / "tileset.json").write_text(
+        json.dumps(
+            {"root": {"contents": [{"uri": "tile.gltf"}, {"uri": "./tile.gltf"}]}}
+        )
+    )
+    (tmp_path / "tile.gltf").write_text(
+        json.dumps(
+            {
+                "extensions": {
+                    "EXT_structural_metadata": {
+                        "schema": {"classes": {"building": {"properties": {}}}},
+                        "propertyTables": [
+                            {"class": "building", "count": 3, "properties": {}},
+                            {"class": "other", "count": 5, "properties": {}},
+                        ],
+                    }
+                }
+            }
+        )
+    )
+    _, feature_rows = inspect_tileset(tmp_path, "lod12", specs)
+    assert feature_rows == 3
 
 
 def test_ifc_counts_buildings_and_buildingparts_across_lods(tmp_path, specs):
