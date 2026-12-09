@@ -115,6 +115,10 @@ _SOFTWARE_TOOLS = (
 )
 _LIBRARIES = {
     "val3dity": ("https://github.com/tudelft3d/val3dity", "3D geometry validation"),
+    "3d-tiles-validator": (
+        "https://github.com/CesiumGS/3d-tiles-validator",
+        "3D Tiles validation",
+    ),
     "IfcOpenShell": (
         "https://github.com/IfcOpenShell/IfcOpenShell",
         "IFC file writing",

@@ -1,0 +1,7 @@
+{
+  "name": "bag3d-tiles-validation",
+  "private": true,
+  "dependencies": {
+    "3d-tiles-validator": "0.6.1"
+  }
+}

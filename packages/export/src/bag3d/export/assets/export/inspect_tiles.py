@@ -183,15 +183,19 @@ def _values(
 
 def inspect_tileset(
     directory: Path, lod: str, specs: Specs3DBAGResource
-) -> Iterator[Result]:
+) -> tuple[set[Result], int]:
+    """Return attribute findings and the number of building feature rows."""
     projected = specs.tileset(lod)
-    found_content = False
-    for path in _content_paths(directory / "tileset.json", set()):
-        found_content = True
+    findings: set[Result] = set()
+    feature_rows = 0
+    paths = dict.fromkeys(
+        path.resolve() for path in _content_paths(directory / "tileset.json", set())
+    )
+    for path in paths:
         model, buffers = _read_gltf(path)
         metadata = model.get("extensions", {}).get("EXT_structural_metadata")
         if metadata is None:
-            yield Result(str(path), Outcome.MISSING_CONTAINER)
+            findings.add(Result(str(path), Outcome.MISSING_CONTAINER))
             continue
         schema = metadata.get("schema")
         if schema is None and "schemaUri" in metadata:
@@ -200,19 +204,24 @@ def inspect_tileset(
             raise ValueError(f"No metadata schema in {path}")
         classes = schema["classes"]
         if projected.class_name not in classes:
-            yield Result(f"{path}:{projected.class_name}", Outcome.MISSING_CONTAINER)
+            findings.add(
+                Result(f"{path}:{projected.class_name}", Outcome.MISSING_CONTAINER)
+            )
         for name in classes.keys() - {projected.class_name}:
-            yield Result(f"{path}:{name}", Outcome.UNEXPECTED_CONTAINER)
+            findings.add(Result(f"{path}:{name}", Outcome.UNEXPECTED_CONTAINER))
         tables = metadata.get("propertyTables", [])
         if not tables:
-            yield Result(f"{path}:propertyTables", Outcome.MISSING_CONTAINER)
+            findings.add(Result(f"{path}:propertyTables", Outcome.MISSING_CONTAINER))
         for table in tables:
             class_name = table["class"]
             if class_name != projected.class_name:
-                yield Result(f"{path}:{class_name}", Outcome.UNEXPECTED_CONTAINER)
+                findings.add(
+                    Result(f"{path}:{class_name}", Outcome.UNEXPECTED_CONTAINER)
+                )
                 continue
             if class_name not in classes:
                 continue
+            feature_rows += table["count"]
             properties = classes[class_name]["properties"]
             expected = {
                 entry.property: (name, entry)
@@ -220,9 +229,13 @@ def inspect_tileset(
             }
             for source in (properties, table["properties"]):
                 for name in expected.keys() - source.keys():
-                    yield Result(f"{path}:{name}", Outcome.BUILDING_MISSING_ATTRIBUTES)
+                    findings.add(
+                        Result(f"{path}:{name}", Outcome.BUILDING_MISSING_ATTRIBUTES)
+                    )
                 for name in source.keys() - expected.keys():
-                    yield Result(f"{path}:{name}", Outcome.BUILDING_EXTRA_ATTRIBUTES)
+                    findings.add(
+                        Result(f"{path}:{name}", Outcome.BUILDING_EXTRA_ATTRIBUTES)
+                    )
             for name in (
                 expected.keys() & properties.keys() & table["properties"].keys()
             ):
@@ -240,12 +253,12 @@ def inspect_tileset(
                         else "SCALAR"
                     )
                 ):
-                    yield Result(f"{path}:{name}", Outcome.INCORRECT_DATA_TYPE)
+                    findings.add(Result(f"{path}:{name}", Outcome.INCORRECT_DATA_TYPE))
                     continue
                 if prop.get("noData") != entry.no_data or "default" in prop:
-                    yield Result(f"{path}:{name}", Outcome.INCORRECT_NULLABLE)
+                    findings.add(Result(f"{path}:{name}", Outcome.INCORRECT_NULLABLE))
                 if prop.get("normalized", False) or "offset" in prop or "scale" in prop:
-                    yield Result(f"{path}:{name}", Outcome.INCORRECT_VALUE)
+                    findings.add(Result(f"{path}:{name}", Outcome.INCORRECT_VALUE))
                 try:
                     values = _values(
                         model, buffers, prop, table["properties"][name], table["count"]
@@ -269,9 +282,13 @@ def inspect_tileset(
                         value, specs.attributes[semantic_name], entry.encoding
                     )
                     if outcome != Outcome.OK:
-                        yield Result(f"{path}:{name}", outcome)
+                        findings.add(Result(f"{path}:{name}", outcome))
                         break
-    if not found_content:
-        yield Result(
-            f"{directory}:no serialized content for {lod}", Outcome.MISSING_CONTAINER
+    if not paths:
+        findings.add(
+            Result(
+                f"{directory}:no serialized content for {lod}",
+                Outcome.MISSING_CONTAINER,
+            )
         )
+    return findings, feature_rows

@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from os import getenv
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 from urllib.parse import quote
 
 from bag3d.common.resources.executables import (
@@ -62,6 +62,7 @@ from bag3d.export.assets.export.metadata import (
 from bag3d.export.lineage import ARCHIVES, INDEX, TILESETS, export_inputs
 
 logger = get_dagster_logger("export.validate")
+CESIUM_VALIDATOR = "3d-tiles-validator"
 
 
 @dataclass
@@ -991,21 +992,17 @@ def compressed_tiles_validation(
         file directly
     - CityJSON schema validation
     - CityJSON LoD-s present in the file
+    - Cesium validation and 3DBAG metadata checks for all three 3D Tiles exports
 
     The computed attributes are described at the members of the TileResults class.
     """
     identity = read_release_identity(release_identity)
-    paths = dict(
-        zip(
-            TILESETS,
-            (
-                reconstruction_output_3dtiles_lod12,
-                reconstruction_output_3dtiles_lod13,
-                reconstruction_output_3dtiles_lod22,
-            ),
-            strict=True,
-        )
-    )
+    tilesets = {
+        "lod12": reconstruction_output_3dtiles_lod12,
+        "lod13": reconstruction_output_3dtiles_lod13,
+        "lod22": reconstruction_output_3dtiles_lod22,
+    }
+    paths = dict(zip(TILESETS, tilesets.values(), strict=True))
     with export_inputs(context, ARCHIVES, **{INDEX: export_index, **paths}) as refs:
         path_export_dir = identity.export_dir(file_store)
         path_tiles_dir = path_export_dir / tiles_dir.name
@@ -1013,6 +1010,38 @@ def compressed_tiles_validation(
         version_str = identity.edition
         validation_runner = validation.runner
         gdal_runner = gdal.runner
+        # Keep each attempt's reports available, including failed validations.
+        cesium_report_dir = Path(
+            mkdtemp(prefix="validate_3dtiles_", dir=path_export_dir)
+        )
+        cesium_reports = {}
+        failures = []
+        for lod, directory in tilesets.items():
+            tileset = directory / "tileset.json"
+            report_path = cesium_report_dir / f"{lod}.json"
+            try:
+                result = validation_runner.run_executable(
+                    CESIUM_VALIDATOR,
+                    ["--tilesetFile", str(tileset), "--reportFile", str(report_path)],
+                )
+                _require_success(result, CESIUM_VALIDATOR, tileset)
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                errors, warnings = report["numErrors"], report["numWarnings"]
+            except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
+                failures.append(f"{lod} ({report_path}): {exc}")
+                continue
+            if type(errors) is not int or errors != 0:
+                failures.append(f"{lod}: numErrors={errors!r} in {report_path}")
+            cesium_reports[lod] = {
+                "errors": errors,
+                "warnings": warnings,
+                "path": str(report_path),
+            }
+        if failures:
+            raise RuntimeError(
+                "Cesium 3D Tiles validation failed:\n" + "\n".join(failures)
+            )
+
         tile_ids = read_indexed_tile_ids(export_index)
         inputs = (
             (
@@ -1043,16 +1072,13 @@ def compressed_tiles_validation(
         specs = Specs3DBAGResource()
         tileset_report = path_export_dir / "validate_3dtiles.csv"
         tileset_findings = {}
+        feature_rows = {}
         with tileset_report.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow(["lod", "attribute", "outcome"])
-            for lod, directory in (
-                ("lod12", reconstruction_output_3dtiles_lod12),
-                ("lod13", reconstruction_output_3dtiles_lod13),
-                ("lod22", reconstruction_output_3dtiles_lod22),
-            ):
+            for lod, directory in tilesets.items():
                 try:
-                    outcomes = set(inspect_tileset(directory, lod, specs))
+                    outcomes, feature_rows[lod] = inspect_tileset(directory, lod, specs)
                 except Exception as exc:
                     raise RuntimeError(
                         f"Could not inspect 3D Tiles metadata for {lod} under {directory}. {exc}"
@@ -1128,12 +1154,20 @@ def compressed_tiles_validation(
         output_path,
         metadata={
             "artifact path": MetadataValue.path(output_path),
-            **artifact_metadata(output_path, [output_path, tileset_report]),
+            **artifact_metadata(
+                output_path,
+                [
+                    output_path,
+                    tileset_report,
+                    *(Path(report["path"]) for report in cesium_reports.values()),
+                ],
+            ),
             **references_metadata(refs),
             TOOLS: MetadataValue.json(
                 {
                     "gdal": tool_version(gdal.runner, "ogrinfo"),
                     "val3dity": tool_version(validation.runner, "val3dity"),
+                    CESIUM_VALIDATOR: tool_version(validation_runner, CESIUM_VALIDATOR),
                 }
             ),
             "release key": identity.release_key,
@@ -1143,5 +1177,7 @@ def compressed_tiles_validation(
             "tiles checked": len(tile_ids),
             "tiles failing checks by format": MetadataValue.json(failed_formats),
             "3D Tiles findings by LoD": MetadataValue.json(tileset_findings),
+            "3D Tiles feature rows by LoD": MetadataValue.json(feature_rows),
+            "Cesium 3D Tiles reports by LoD": MetadataValue.json(cesium_reports),
         },
     )

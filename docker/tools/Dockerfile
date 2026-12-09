@@ -14,6 +14,15 @@ FROM ${TYLER_DB_IMAGE} AS tyler-db-source
 FROM ${ROOFER_IMAGE} AS roofer-source
 FROM ${CJVAL_IMAGE} AS cjval-source
 
+FROM node:24.15.0-bookworm-slim AS cesium-validator-source
+
+WORKDIR /validator
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && \
+    rm -rf /var/lib/apt/lists/*
+COPY docker/tools/3d-tiles-validator/package*.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm_config_nodedir=/usr/local npm ci --omit=dev --no-audit --no-fund
+
 FROM ubuntu:24.04 AS dependencies
 
 ARG VERSION=latest
@@ -166,6 +175,14 @@ COPY --from=cjconvert-source /usr/local/share/proj/ $BAG3D_PIPELINE_LOCATION/too
 RUN printf '%s\n' '#!/bin/sh' 'tools_dir=$(dirname "$0")/..' \
       'unset PROJ_LIB' 'export PROJ_DATA="$tools_dir/share/cjconvert/proj"' 'exec "$tools_dir/libexec/cjconvert" "$@"' \
       > "$BAG3D_PIPELINE_LOCATION/tools/bin/cjconvert" && chmod +x "$BAG3D_PIPELINE_LOCATION/tools/bin/cjconvert"
+
+COPY --from=cesium-validator-source /usr/local/bin/node $BAG3D_PIPELINE_LOCATION/tools/libexec/node
+COPY --from=cesium-validator-source /validator/node_modules $BAG3D_PIPELINE_LOCATION/tools/libexec/3d-tiles-validator/node_modules
+RUN printf '%s\n' '#!/bin/sh' 'tools_dir=$(dirname "$0")/..' \
+      'exec "$tools_dir/libexec/node" "$tools_dir/libexec/3d-tiles-validator/node_modules/3d-tiles-validator/build/main" "$@"' \
+      > "$BAG3D_PIPELINE_LOCATION/tools/bin/3d-tiles-validator" && \
+    chmod +x "$BAG3D_PIPELINE_LOCATION/tools/bin/3d-tiles-validator"
+ENV EXE_PATH_3D_TILES_VALIDATOR=$BAG3D_PIPELINE_LOCATION/tools/bin/3d-tiles-validator
 
 FROM cjconvert AS test-tools
 # Clean up the image
