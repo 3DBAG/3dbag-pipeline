@@ -701,20 +701,30 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
         height_sources = (
             ["AHN 5 m DTM", "Street LiDAR"] if point_cloud == "AHN6" else []
         )
+        reconstruction_refs = [reconstruction_input]
+        if height_sources:
+            reconstruction_refs.append(
+                record(AssetKey(["underpasses", "heights"]), Rows=1)
+            )
         partitions = [
             record(
                 RECONSTRUCTION,
-                [reconstruction_input],
+                reconstruction_refs,
                 partition=partition,
                 **{
                     TOOLS: {"roofer": "old-roofer"},
                     "underpass height sources": height_sources,
+                    "buildings": count,
                 },
             )
-            for partition in ("10/434/716", "10/434/717")
+            for partition, count in zip(
+                ("10/434/716", "10/434/717"),
+                (3, 5 if height_sources else None),
+                strict=True,
+            )
         ]
-        party = record(PARTY_WALLS, partitions)
-        floors = record(FLOORS, [party, external])
+        party = record(PARTY_WALLS, partitions, **{"Nr. features": 8})
+        floors = record(FLOORS, [party, external], **{"Nr. features": 8})
         latest_bag = record(bag_key, Rows=22, Timeliness="2026-12-08")
         latest_bgt = record(bgt_key, **{"Timeliness [pand]": "2026-11-09"})
         latest_key_figures = record(
@@ -758,6 +768,7 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             "validate_compressed_files.csv",
             [index, archives, *tilesets],
             release=identity.edition,
+            **{"tiles checked": 1},
         )
         artifact(
             FEATURES,
@@ -793,18 +804,53 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             document = json.load(stream)
         assert document["identificationInfo"]["citation"]["identifier"] == identity.uuid
         lineage = document["dataQualityInfo"]["lineage"]
-        event_ids = {step["eventId"] for step in lineage["processStep"]}
-        assert {bag.storage_id, *(ref.storage_id for ref in partitions)} <= event_ids
+        steps = lineage["processStep"]
+        assert [step["name"] for step in steps] == [
+            "preprocessing",
+            *(["underpasses"] if height_sources else []),
+            "reconstruct",
+            "party_walls",
+            "floors_estimation",
+            "export",
+        ]
+        assert all(step["description"] and step["dateTime"] for step in steps)
+        assert all(
+            set(step).isdisjoint({"eventId", "assetKey", "runId", "partition"})
+            for step in steps
+        )
+        reconstruction = next(step for step in steps if step["name"] == "reconstruct")
+        assert reconstruction["partitionCount"] == 2
+        assert reconstruction["featureCount"] == (8 if height_sources else None)
+        assert steps[-1]["tileCount"] == 1
+        assert any(
+            tool["name"].lower() == "roofer" and tool["version"] == "old-roofer"
+            for tool in lineage["software"]
+        )
+
+        state_path = tmp_path / "release-state" / "metadata-attempt.json"
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        events = {entry["eventId"]: entry for entry in state["materializations"]}
+        assert events[bag.storage_id]["assetKey"] == list(bag_key.path)
+        assert {
+            entry["partition"]
+            for entry in events.values()
+            if entry["assetKey"] == list(RECONSTRUCTION.path)
+        } == {"10/434/716", "10/434/717"}
+        assert {ref.storage_id for ref in partitions} <= events.keys()
         assert {
             latest_bag.storage_id,
             latest_bgt.storage_id,
             latest_key_figures.storage_id,
-        }.isdisjoint(event_ids)
+        }.isdisjoint(events)
         assert {
-            step["softwareVersions"]["roofer"]
-            for step in lineage["processStep"]
-            if "roofer" in step.get("softwareVersions", {})
+            entry["softwareVersions"]["roofer"]
+            for entry in events.values()
+            if "roofer" in entry.get("softwareVersions", {})
         } == {"old-roofer"}
+        metadata_event = result.asset_materializations_for_node("metadata")[0]
+        assert metadata_event.metadata["release state path"] == MetadataValue.path(
+            state_path
+        )
         sources = {item["source"]["name"]: item["source"] for item in lineage["source"]}
         assert set(sources) == {
             "BAG 2.0 Extract",

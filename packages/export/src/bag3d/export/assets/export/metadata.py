@@ -533,10 +533,73 @@ _UNDERPASS_SOURCES = {
 }
 
 
+# The job names describe production stages. Each key identifies the output
+# that demonstrates the stage contributed to this release.
+_PROCESS_STEPS = (
+    (
+        "preprocessing",
+        tuple(RECONSTRUCTION_INPUT.path),
+        "Bereidt de brongegevens voor en combineert pandgeometrieën en kenmerken uit BAG, BGT en TOP10NL tot invoer voor de reconstructie.",
+    ),
+    (
+        "underpasses",
+        ("underpasses", "heights"),
+        "Detecteert overbouwingen en schat waar mogelijk de plafondhoogte met straatlidar en het AHN-maaiveldmodel.",
+    ),
+    (
+        "reconstruct",
+        tuple(RECONSTRUCTION.path),
+        "Reconstrueert 3D-gebouwmodellen per tegel op meerdere detailniveaus uit pandgeometrieën en AHN-puntenwolken.",
+    ),
+    (
+        "party_walls",
+        ("party_walls", "building_surfaces"),
+        "Bepaalt scheidingsmuren tussen aangrenzende gebouwen en berekent de oppervlakten van de gebouwonderdelen.",
+    ),
+    (
+        "floors_estimation",
+        tuple(FLOORS.path),
+        "Schat het aantal bouwlagen met gebouwkenmerken en CBS-buurtgegevens en voegt die schatting toe aan de modellen.",
+    ),
+    (
+        "export",
+        ("export", "compressed_tiles_validation"),
+        "Maakt de distributietegels, 3D Tiles en het landelijke GeoPackage en controleert de tegelarchieven en hun inhoud.",
+    ),
+)
+
+_MaterializationsByAsset = dict[
+    tuple[str, ...], list[tuple[MaterializationRef, dict[str, Any], dict[str, Any]]]
+]
+
+
+def _build_process_steps(by_asset: _MaterializationsByAsset) -> list[dict]:
+    steps = []
+    for job, asset_key, description in _PROCESS_STEPS:
+        outputs = by_asset.get(asset_key)
+        if not outputs:
+            continue
+        records = [record for _, _, record in outputs]
+        step = {
+            "name": job,
+            "description": description,
+            "dateTime": max(record["dateTime"] for record in records),
+        }
+        if job == "export":
+            step["tileCount"] = outputs[0][1].get("tiles checked")
+        else:
+            counts = [record["featureCount"] for record in records]
+            step["featureCount"] = (
+                sum(counts) if all(type(count) is int for count in counts) else None
+            )
+        if job == "reconstruct":
+            step["partitionCount"] = len({ref.partition for ref, _, _ in outputs})
+        steps.append(step)
+    return steps
+
+
 def _build_sources(
-    by_asset: dict[
-        tuple[str, ...], list[tuple[MaterializationRef, dict[str, Any], dict[str, Any]]]
-    ],
+    by_asset: _MaterializationsByAsset,
     point_clouds: Collection[str],
     underpass_sources: Collection[str],
 ) -> list[dict]:
@@ -600,9 +663,8 @@ def metadata(
                 raise handoff_error(context, f"Artifact {path} is outside {output_dir}")
 
     lineage = walk_references(context, refs)
-    resolved_ids = {ref.storage_id for ref, _ in lineage}
-    by_asset = {}
-    process_step_list = []
+    by_asset: _MaterializationsByAsset = {}
+    materializations = []
     measurements: dict[str, set[str]] = {}
     for ref, event in lineage:
         materialization = event.asset_materialization
@@ -642,8 +704,8 @@ def metadata(
                 context, f"Event {ref.storage_id} belongs to another release"
             )
         tags = materialization.tags or {}
-        step = {
-            "name": ".".join(ref.asset_key),
+        record = {
+            "assetKey": ref.asset_key,
             "runId": ref.run_id,
             "eventId": ref.storage_id,
             "partition": ref.partition,
@@ -654,9 +716,9 @@ def metadata(
             "dataVersion": tags.get("dagster/data_version"),
         }
         if tools:
-            step["softwareVersions"] = tools
-        process_step_list.append(step)
-        by_asset.setdefault(tuple(ref.asset_key), []).append((ref, values, step))
+            record["softwareVersions"] = tools
+        materializations.append(record)
+        by_asset.setdefault(tuple(ref.asset_key), []).append((ref, values, record))
 
     for required in (
         ("bag", "extract_bag"),
@@ -749,21 +811,25 @@ def metadata(
         ],
         "dataQualityInfo": {
             "lineage": {
-                "processStep": process_step_list,
+                "processStep": _build_process_steps(by_asset),
                 "source": _build_sources(by_asset, point_clouds, underpass_sources),
                 "software": _build_software_list(measurements),
             },
         },
     }
     outfile = output_dir / "metadata.json"
-    # Persist the selected archive inputs independently of the public record.
-    state = file_store.create_subdir("release-state")
+    # Keep the exact contributing events and packaging inputs with the release.
+    state_path = (
+        file_store.create_subdir("release-state")
+        / f"metadata-{identity.release_key}.json"
+    )
     write_json_atomic(outfile, metadata)
     write_json_atomic(
-        state / f"metadata-{identity.release_key}.json",
+        state_path,
         {
             "metadata sha256": sha256_file(outfile),
             "references": [asdict(ref) for ref in refs],
+            "materializations": materializations,
         },
     )
     return Output(
@@ -772,7 +838,8 @@ def metadata(
             "artifact path": MetadataValue.path(outfile),
             "release": identity.edition,
             "UUID": identity.uuid,
-            "lineage events": len(resolved_ids),
+            "lineage events": len(materializations),
+            "release state path": MetadataValue.path(state_path),
             "reconstruction partitions": len(by_asset[tuple(RECONSTRUCTION.path)]),
             **artifact_metadata(outfile),
             **references_metadata(refs),

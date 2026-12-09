@@ -101,6 +101,13 @@ to that release and supply its digest as `adopt_metadata_sha256` in the
 must establish the original lineage before metadata can be regenerated. Use a fresh
 release key and staging directory when the original handoffs cannot be established.
 
+Public `metadata.json` describes the production stages in order, from input
+preparation through export and validation. Each contributing stage has a
+description and a completion date. Reconstruction reports its partition count
+in a single step. The corresponding `release-state/metadata-<release-key>.json`
+records the exact Dagster asset, event, run, and partition for every contributing
+materialization.
+
 #### Export artifact inventory
 
 Paths below are relative to the versioned export directory. The inventory explains what each file contains and which steps read it. For the actual path from a run, open the producer's materialization in Dagster.
@@ -115,7 +122,7 @@ Paths below are relative to the versioned export directory. The inventory explai
 | `tiles/{level}/{x}/{y}/` | `export/compressed_tiles` | Distribution archives for the indexed CityJSON, GeoPackage, OBJ, and IFC tiles. | `artifact path` |
 | `ogc3dtiles/lod12/`, `ogc3dtiles/lod13/`, `ogc3dtiles/lod22/` | `export/reconstruction_output_3dtiles_lod12`, `export/reconstruction_output_3dtiles_lod13`, `export/reconstruction_output_3dtiles_lod22` | Tilesets and their content for each LoD. | `artifact path` |
 | `3dbag_nl.gpkg.zip` | `export/geopackage` | National GeoPackage used by downloads and webservice publication. | `artifact path` |
-| `metadata.json` | `export/metadata` | Published dataset record with the saved citation and exact contributing events. Written after validation and read by packaging. | `artifact path` |
+| `metadata.json` | `export/metadata` | Published dataset record with the saved citation, contributing sources, and a description of each processing stage. Written after validation and read by packaging. | `artifact path` |
 | `tile_index.fgb` | `deploy/tile_index` on `deploy-publish` | Public spatial download index used by the viewer and GIS clients. [Issue #584](https://github.com/3DBAG/3dbag-pipeline/issues/584) moves generation to export and combines footprints with validated download information. | `artifact path` |
 
 The national `3dbag_nl.gpkg.zip` remains part of the export. New archives exclude
