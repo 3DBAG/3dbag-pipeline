@@ -6,9 +6,11 @@ import re
 import shlex
 import shutil
 import zipfile
+import zlib
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
+from enum import StrEnum
 from os import getenv
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
@@ -26,14 +28,18 @@ from bag3d.common.resources.files import (
     TilesDirResource,
 )
 from bag3d.common.resources.specs import Specs3DBAGResource
-from bag3d.common.resources.version import read_release_identity
+from bag3d.common.resources.version import (
+    read_release_identity,
+    write_atomic,
+    write_json_atomic,
+)
 from bag3d.common.utils.lineage import (
     TOOLS,
     artifact_metadata,
     references_metadata,
     tool_version,
 )
-from bag3d.common.utils.files import tile_basename
+from bag3d.common.utils.files import read_nonempty_quadtree_leaves, tile_basename
 from dagster import (
     AssetExecutionContext,
     AssetIn,
@@ -59,10 +65,51 @@ from bag3d.export.assets.export.metadata import (
     read_indexed_tile_ids,
 )
 
-from bag3d.export.lineage import ARCHIVES, INDEX, TILESETS, export_inputs
+from bag3d.export.lineage import ARCHIVES, INDEX, QUADTREE, TILESETS, export_inputs
 
 logger = get_dagster_logger("export.validate")
 CESIUM_VALIDATOR = "3d-tiles-validator"
+
+# Declared validation criteria (fixed): every tile must carry all these LoDs in
+# every format. An absent LoD is always a failure, never a pass.
+REQUIRED_LODS = frozenset({"1.2", "1.3", "2.2"})
+LOD_SUFFIXES = {"1.2": "12", "1.3": "13", "2.2": "22"}
+LOD_BY_SUFFIX = {suffix: lod for lod, suffix in LOD_SUFFIXES.items()}
+
+
+class FormatStatus(StrEnum):
+    """Validation outcome of one distribution format for a single tile.
+
+    Attributes:
+        OK: archive valid and all declared content checks pass.
+        CORRUPT: the archive is present but unreadable or failed its integrity check.
+        MISSING: a required artifact or LoD is absent from the export although it
+            is available in the source tile (export error).
+        INVALID: present but failed a schema, attribute or geometry check.
+        MISSING_SOURCE_LOD: a required LoD is absent and was already unavailable in
+            the source tile (reconstruction / missing-data error).
+    """
+
+    OK = "ok"
+    CORRUPT = "corrupt"
+    MISSING = "missing"
+    INVALID = "invalid"
+    MISSING_SOURCE_LOD = "missing_source_lod"
+
+
+def _lod_failure_status(
+    missing_lods: set[str] | frozenset[str], source_lods: set[str] | None
+) -> FormatStatus:
+    """Classify absent LoDs: unavailable in the source tile vs lost in the export."""
+    if source_lods is not None and missing_lods.isdisjoint(source_lods):
+        return FormatStatus.MISSING_SOURCE_LOD
+    return FormatStatus.MISSING
+
+
+def _ifc_lods() -> tuple[str, ...]:
+    from bag3d.export.ifc.convert import LODS
+
+    return tuple(LODS)
 
 
 def _json_or_none(value: object) -> str | None:
@@ -75,6 +122,8 @@ class CityJSONFileResults:
     """Results of the compressed CityJSON file validation for a single tile.
 
     Attributes:
+        status (FormatStatus): The validation outcome; ok / corrupt / missing /
+            invalid / missing_source_lod.
         zip_ok (bool): Whether the file is successfully compressed.
         file_ok (bool): Whether the CityJSON file itself is valid.
         nr_building (int): Number of building features.
@@ -104,6 +153,7 @@ class CityJSONFileResults:
         sha256 (str): The SHA256 of the zipfile.
     """
 
+    status: FormatStatus | None = None
     zip_ok: bool | None = None
     file_ok: bool | None = None
     nr_building: int | None = None
@@ -142,7 +192,10 @@ class OBJFileResults:
     """Results of the compressed OBJ files validation for a single tile.
 
     Attributes:
-        zip_ok (bool): Whether the file is successfully compressed.
+        status (FormatStatus): The validation outcome; ok / corrupt / missing /
+            invalid / missing_source_lod.
+        zip_ok (bool): Whether the archive is valid and contains the three LoD
+            members.
         file_ok (bool): Whether the OBJ file itself is valid.
         nr_building (int): Number of building features.
         nr_buildingpart (int): Number of building part features.
@@ -158,6 +211,7 @@ class OBJFileResults:
         sha256 (str): The SHA256 of the zipfile.
     """
 
+    status: FormatStatus | None = None
     zip_ok: bool | None = None
     file_ok: bool | None = None
     nr_building: int | None = None
@@ -184,6 +238,8 @@ class GPKGFileResults:
     """Results of the compressed GPKG file validation for a single tile.
 
     Attributes:
+        status (FormatStatus): The validation outcome; ok / corrupt / missing /
+            invalid / missing_source_lod.
         zip_ok (bool): Whether the file is successfully compressed.
         file_ok (bool): Whether the GeoPackage file itself is valid. True only when
             the schema, attribute-value and geometry checks all pass and the
@@ -207,6 +263,7 @@ class GPKGFileResults:
         sha256 (str): The SHA256 of the zipfile.
     """
 
+    status: FormatStatus | None = None
     zip_ok: bool | None = None
     file_ok: bool | None = None
     nr_building: int | None = None
@@ -236,6 +293,8 @@ class IFCFileResults:
     """Results of the IFC archive validation for a single tile.
 
     Attributes:
+        status (FormatStatus): The validation outcome; ok / corrupt / missing /
+            invalid / missing_source_lod.
         zip_ok (bool): Whether the archive is valid and contains the expected
             number of IFC files (one per LoD).
         nr_ifc_files (int): Number of IFC files in the archive.
@@ -252,6 +311,7 @@ class IFCFileResults:
         sha256 (str): The SHA256 of the zipfile.
     """
 
+    status: FormatStatus | None = None
     zip_ok: bool | None = None
     nr_ifc_files: int | None = None
     nr_building: int | None = None
@@ -320,10 +380,9 @@ def _record_cityjson_report(
     cityobjects: dict,
 ) -> None:
     """Join val3dity's flat geometry error IDs to the source CityJSON LoDs."""
-    lod_suffixes = {"1.2": "12", "1.3": "13", "2.2": "22"}
     invalid = Counter()
     mismatches = Counter()
-    tile_codes: dict[str, set[int]] = {lod: set() for lod in lod_suffixes}
+    tile_codes: dict[str, set[int]] = {lod: set() for lod in LOD_SUFFIXES}
     results.nr_invalid_building = 0
     for feature in report["features"]:
         if feature["type"] != "Building":
@@ -342,11 +401,11 @@ def _record_cityjson_report(
         for oid in (fid, *building.get("children", [])):
             for index, geom in enumerate(cityobjects[oid].get("geometry", [])):
                 lod = str(geom["lod"])
-                if lod in lod_suffixes:
+                if lod in LOD_SUFFIXES:
                     codes = geometry_errors.get((oid, index), set())
                     building_codes.setdefault(lod, set()).update(codes)
                     invalid[lod] += int(bool(codes))
-        for lod, suffix in lod_suffixes.items():
+        for lod, suffix in LOD_SUFFIXES.items():
             expected = building_codes.get(lod)
             if expected is None:
                 # As in the existing release metrics, count a missing LoD as invalid.
@@ -358,7 +417,7 @@ def _record_cityjson_report(
             ):
                 mismatches[lod] += 1
 
-    for lod, suffix in lod_suffixes.items():
+    for lod, suffix in LOD_SUFFIXES.items():
         setattr(results, f"nr_invalid_buildingpart_lod{suffix}", invalid[lod])
         setattr(results, f"errors_lod{suffix}", sorted(tile_codes[lod]))
         setattr(results, f"nr_mismatch_errors_lod{suffix}", mismatches[lod])
@@ -402,7 +461,9 @@ def cityjson(
     *,
     tiles_dir_name: str = DEFAULT_TILES_DIR_NAME,
 ) -> CityJSONFileResults:
-    """Validate a single CityJSON file.
+    """Validate a single CityJSON archive.
+
+    Never raises: the outcome is reported in ``CityJSONFileResults.status``.
 
     Args:
         system: CommandRunner for system tools
@@ -417,10 +478,13 @@ def cityjson(
     """
     results = CityJSONFileResults()
     inputzipfile = dirpath.joinpath(file_id).with_suffix(".city.json.gz")
-    inputfile = dirpath / f"{file_id}.city.json"
-    inputfile.unlink(missing_ok=True)  # in case a prev run failed
+    if not inputzipfile.is_file():
+        results.status = FormatStatus.MISSING
+        logger.error("CityJSON archive %s is missing.", inputzipfile)
+        return results
 
     # test zip
+    result = None
     try:
         cmd = shlex.join(["gunzip", "-t", str(inputzipfile)])
         result = system.run(cmd, cwd=str(dirpath))
@@ -429,119 +493,173 @@ def cityjson(
         logger.error(
             "Could not run gunzip -t for CityJSON archive %s. %s", inputzipfile, exc
         )
-        inputfile.unlink(missing_ok=True)
-        return results
-
+        results.zip_ok = False
     if not results.zip_ok:
         results.file_ok = False
+        results.status = FormatStatus.CORRUPT
+        detail = (
+            _command_diagnostic(result)
+            if result is not None
+            else "gunzip -t did not run"
+        )
         logger.error(
             "CityJSON archive %s failed the gunzip integrity check (%s). "
             "Check the compressed tile.",
             inputzipfile,
-            _command_diagnostic(result),
+            detail,
         )
         return results
 
-    # unzip
-    try:
-        cmd = shlex.join(["gunzip", "--keep", str(inputzipfile)])
-        _require_success(system.run(cmd, cwd=str(dirpath)), "gunzip", inputzipfile)
-    except Exception as exc:  # noqa: BLE001
-        logger.error(
-            "Could not extract CityJSON archive %s to %s. %s",
-            inputzipfile,
-            inputfile,
-            exc,
-        )
-        inputfile.unlink(missing_ok=True)
-        return results
+    # The raw tile path is never touched: extraction goes to a private directory.
+    with TemporaryDirectory(prefix=f".validate-{file_id}-", dir=dirpath) as temporary:
+        workdir = Path(temporary)
+        inputfile = workdir / f"{file_id}.city.json"
 
-    # download link and sha256
-    try:
-        cmd = shlex.join(["sha256sum", str(inputzipfile)])
-        result = system.run(cmd, cwd=str(dirpath))
-        _require_success(result, "sha256sum", inputzipfile)
-        sha256 = result.stdout.split(" ")[0]
-        results.sha256 = sha256
-        results.download = create_download_link(
-            url_root=url_root,
-            format="cityjson",
-            file_id=file_id,
-            version=version,
-            tiles_dir_name=tiles_dir_name,
-        )
-    except Exception as exc:  # noqa: BLE001
-        logger.error(
-            "Could not record the SHA-256 or download link for CityJSON archive %s. %s",
-            inputzipfile,
-            exc,
-        )
-        inputfile.unlink(missing_ok=True)
-        return results
-
-    with inputfile.open("r", encoding="utf-8") as fo:
-        cm = json.load(fo)
-    cityobjects = cm["CityObjects"]
-    results.nr_building = sum(co["type"] == "Building" for co in cityobjects.values())
-    results.nr_buildingpart = sum(
-        co["type"] == "BuildingPart" for co in cityobjects.values()
-    )
-    results.lod = sorted(
-        {
-            str(g["lod"])
-            for co in cityobjects.values()
-            for g in co.get("geometry", [])
-            if "lod" in g
-        }
-    )
-    for co in cityobjects.values():
-        for outcome in cityobject_validate_attributes(specs, co):
-            results.attributes_with_errors.add_error(outcome)
-
-    # val3dity & attribute validation
-    reportfile = dirpath / "report.json"
-    logfile = dirpath / "val3dity.log"
-    try:
-        result, report = _read_val3dity_report(validation_runner, inputfile, reportfile)
-        results.file_ok = result.success and report["validity"]
-        _record_cityjson_report(results, report, cityobjects)
-    except Exception as exc:
-        inputfile.unlink(missing_ok=True)
-        raise RuntimeError(
-            f"Could not validate CityJSON geometry in {inputfile} with val3dity. {exc}"
-        ) from exc
-    finally:
-        reportfile.unlink(missing_ok=True)
-        logfile.unlink(missing_ok=True)
-
-    # cjval
-    try:
-        cmd = shlex.join(["{exe}", str(inputfile), "-v"])
-        result = validation_runner.run(cmd, exe_name="cjval", local_path=dirpath)
-        pos = result.stdout.find("SUMMARY")
-        summary = result.stdout[pos:]
-        results.schema_valid = result.success and pos >= 0 and summary.find("valid") > 0
-        results.schema_warnings = summary.find("warnings") > 0
-        if pos < 0 or not result.success:
+        # unzip
+        try:
+            with (
+                gzip.open(inputzipfile, "rb") as source,
+                inputfile.open("wb") as target,
+            ):
+                shutil.copyfileobj(source, target)
+        except (OSError, EOFError, zlib.error) as exc:
+            results.file_ok = False
+            results.status = FormatStatus.CORRUPT
             logger.error(
-                "cjval did not complete a successful schema check for %s (%s). "
-                "Check the CityJSON file and the cjval executable.",
+                "Could not extract CityJSON archive %s to %s. %s",
+                inputzipfile,
                 inputfile,
-                _command_diagnostic(result),
+                exc,
             )
-    except Exception as exc:
-        inputfile.unlink(missing_ok=True)
-        raise RuntimeError(
-            f"Could not run cjval on CityJSON tile {inputfile}."
-        ) from exc
+            return results
 
-    results.file_ok = bool(
-        results.file_ok
-        and results.schema_valid
-        and results.attributes_with_errors.all_ok()
-    )
-    # clean up
-    inputfile.unlink()
+        # download link and sha256
+        try:
+            cmd = shlex.join(["sha256sum", str(inputzipfile)])
+            result = system.run(cmd, cwd=str(dirpath))
+            _require_success(result, "sha256sum", inputzipfile)
+            results.sha256 = result.stdout.split(" ")[0]
+            results.download = create_download_link(
+                url_root=url_root,
+                format="cityjson",
+                file_id=file_id,
+                version=version,
+                tiles_dir_name=tiles_dir_name,
+            )
+        except Exception as exc:  # noqa: BLE001
+            results.file_ok = False
+            results.status = FormatStatus.CORRUPT
+            logger.error(
+                "Could not record the SHA-256 or download link for CityJSON archive %s. %s",
+                inputzipfile,
+                exc,
+            )
+            return results
+
+        try:
+            with inputfile.open("r", encoding="utf-8") as fo:
+                cm = json.load(fo)
+            cityobjects = cm["CityObjects"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            results.file_ok = False
+            results.status = FormatStatus.INVALID
+            logger.error(
+                "Could not parse the CityJSON tile %s from %s. %s",
+                inputfile,
+                inputzipfile,
+                exc,
+            )
+            return results
+
+        try:
+            results.nr_building = sum(
+                co["type"] == "Building" for co in cityobjects.values()
+            )
+            results.nr_buildingpart = sum(
+                co["type"] == "BuildingPart" for co in cityobjects.values()
+            )
+            results.lod = sorted(
+                {
+                    str(g["lod"])
+                    for co in cityobjects.values()
+                    for g in co.get("geometry", [])
+                    if "lod" in g
+                }
+            )
+            for co in cityobjects.values():
+                for outcome in cityobject_validate_attributes(specs, co):
+                    results.attributes_with_errors.add_error(outcome)
+        except Exception as exc:  # noqa: BLE001
+            results.file_ok = False
+            logger.error(
+                "Could not read the CityObjects of %s from %s. %s",
+                inputfile,
+                inputzipfile,
+                exc,
+            )
+
+        # val3dity & attribute validation
+        reportfile = workdir / "report.json"
+        logfile = workdir / "val3dity.log"
+        try:
+            result, report = _read_val3dity_report(
+                validation_runner, inputfile, reportfile
+            )
+            results.file_ok = result.success and report["validity"]
+            _record_cityjson_report(results, report, cityobjects)
+        except Exception as exc:  # noqa: BLE001
+            results.file_ok = False
+            logger.error(
+                "Could not validate CityJSON geometry in %s with val3dity. %s",
+                inputfile,
+                exc,
+            )
+        finally:
+            reportfile.unlink(missing_ok=True)
+            logfile.unlink(missing_ok=True)
+
+        # cjval
+        try:
+            cmd = shlex.join(["{exe}", str(inputfile), "-v"])
+            result = validation_runner.run(cmd, exe_name="cjval", local_path=workdir)
+            pos = result.stdout.find("SUMMARY")
+            summary = result.stdout[pos:]
+            results.schema_valid = (
+                result.success and pos >= 0 and summary.find("valid") > 0
+            )
+            results.schema_warnings = summary.find("warnings") > 0
+            if pos < 0 or not result.success:
+                logger.error(
+                    "cjval did not complete a successful schema check for %s (%s). "
+                    "Check the CityJSON file and the cjval executable.",
+                    inputfile,
+                    _command_diagnostic(result),
+                )
+        except Exception as exc:  # noqa: BLE001
+            results.schema_valid = False
+            logger.error("Could not run cjval on CityJSON tile %s. %s", inputfile, exc)
+
+        results.file_ok = bool(
+            results.file_ok
+            and results.schema_valid
+            and results.attributes_with_errors.all_ok()
+        )
+
+    missing_lods = REQUIRED_LODS.difference(results.lod or ())
+    if missing_lods:
+        # The tile's own CityJSON is the source for the other formats: a LoD absent
+        # here was already unavailable in the source (reconstruction / missing data).
+        results.status = FormatStatus.MISSING_SOURCE_LOD
+        logger.error(
+            "CityJSON tile %s from %s has no geometry for LoDs %s.",
+            file_id,
+            inputzipfile,
+            sorted(missing_lods),
+        )
+    elif results.file_ok:
+        results.status = FormatStatus.OK
+    else:
+        results.status = FormatStatus.INVALID
     return results
 
 
@@ -554,18 +672,32 @@ def obj(
     version: str,
     *,
     tiles_dir_name: str = DEFAULT_TILES_DIR_NAME,
+    source_lods: set[str] | None = None,
 ) -> OBJFileResults:
+    """Validate a single OBJ archive. Never raises: the outcome is in ``status``."""
     results = OBJFileResults()
     inputzipfile = dirpath / f"{file_id}-obj.zip"
-    results.zip_ok = False
+    obj_names = {
+        "12": f"{file_id}-lod12.obj",
+        "13": f"{file_id}-lod13.obj",
+        "22": f"{file_id}-lod22.obj",
+    }
+    if not inputzipfile.is_file():
+        results.status = _lod_failure_status(REQUIRED_LODS, source_lods)
+        logger.error(
+            "OBJ archive %s is missing (%s). Every tile must have all of LoDs %s.",
+            inputzipfile,
+            results.status,
+            sorted(REQUIRED_LODS),
+        )
+        return results
 
     # download link and sha256
     try:
         cmd = shlex.join(["sha256sum", str(inputzipfile)])
         result = system.run(cmd, cwd=str(dirpath))
         _require_success(result, "sha256sum", inputzipfile)
-        sha256 = result.stdout.split(" ")[0]
-        results.sha256 = sha256
+        results.sha256 = result.stdout.split(" ")[0]
         results.download = create_download_link(
             url_root=url_root,
             format="obj",
@@ -574,6 +706,7 @@ def obj(
             tiles_dir_name=tiles_dir_name,
         )
     except Exception as exc:  # noqa: BLE001
+        results.status = FormatStatus.CORRUPT
         logger.error(
             "Could not record the SHA-256 or download link for OBJ archive %s. %s",
             inputzipfile,
@@ -581,43 +714,61 @@ def obj(
         )
         return results
 
-    obj_names = {
-        "12": f"{file_id}-lod12.obj",
-        "13": f"{file_id}-lod13.obj",
-        "22": f"{file_id}-lod22.obj",
-    }
     with TemporaryDirectory(prefix=f".validate-{file_id}-", dir=dirpath) as temporary:
         workdir = Path(temporary)
         try:
             with zipfile.ZipFile(inputzipfile) as archive:
-                missing_names = sorted(
-                    set(obj_names.values()) - set(archive.namelist())
-                )
-                if missing_names:
-                    logger.error(
-                        "OBJ archive %s is missing required files: %s.",
-                        inputzipfile,
-                        ", ".join(missing_names),
-                    )
-                    return results
-
+                names = set(archive.namelist())
+                missing_names = sorted(set(obj_names.values()) - names)
                 bad_member = archive.testzip()
                 if bad_member is not None:
+                    results.zip_ok = False
+                    results.file_ok = False
+                    results.status = FormatStatus.CORRUPT
                     logger.error(
                         "Corrupt OBJ archive %s at member %s.", inputzipfile, bad_member
                     )
                     return results
-
                 for name in obj_names.values():
-                    archive.extract(name, workdir)
+                    if name in names:
+                        archive.extract(name, workdir)
         except (OSError, RuntimeError, zipfile.BadZipFile) as exc:
+            results.zip_ok = False
+            results.file_ok = False
+            results.status = FormatStatus.CORRUPT
             logger.error("Could not read OBJ archive %s. %s", inputzipfile, exc)
             return results
 
         results.zip_ok = True
+        present_suffixes = {
+            suffix for suffix, name in obj_names.items() if name in names
+        }
         _validate_obj_geometry(
-            validation_runner, workdir, inputzipfile, obj_names, results
+            validation_runner,
+            workdir,
+            inputzipfile,
+            obj_names,
+            present_suffixes,
+            results,
         )
+
+    missing_lods = REQUIRED_LODS.difference(
+        LOD_BY_SUFFIX[suffix] for suffix in present_suffixes
+    )
+    if missing_lods:
+        results.zip_ok = False
+        results.file_ok = False
+        results.status = _lod_failure_status(missing_lods, source_lods)
+        logger.error(
+            "OBJ archive %s is missing LoD files %s (%s).",
+            inputzipfile,
+            sorted(missing_names),
+            results.status,
+        )
+    elif results.file_ok:
+        results.status = FormatStatus.OK
+    else:
+        results.status = FormatStatus.INVALID
     return results
 
 
@@ -626,36 +777,30 @@ def _validate_obj_geometry(
     dirpath: Path,
     inputzipfile: Path,
     obj_names: dict[str, str],
+    present_suffixes: set[str],
     results: OBJFileResults,
 ) -> None:
-    # val3dity
+    """Validate the present LoD files; totals count distinct IDs across all LoDs."""
     reportfile = dirpath / "report.json"
     logfile = dirpath / "val3dity.log"
-    nr_building_all = []
-    nr_buildingpart_all = []
-    nr_invalid_building_all = []
+    building_ids: set[str] = set()
+    buildingpart_ids: set[str] = set()
+    invalid_building_ids: set[str] = set()
+    results.file_ok = True
     for current_lod, name in obj_names.items():
+        if current_lod not in present_suffixes:
+            continue
         inputfile = dirpath / name
         try:
-            building_ids = set()
-            buildingpart_ids_temp_until_obj_fix = []
-            buildingpart_ids = set()
             with inputfile.open("r", encoding="utf-8") as obj_file:
                 for line in obj_file:
-                    bid_match = re.search(r"(?<=o )NL\.IMBAG\.Pand\.\d{16}", line)
-                    # For now, the OBJ object IDs do not contain the building part suffix, which
-                    # should be fixed. Once they contain the suffix, the same set-setup needs to be
-                    # used like with building_ids.
-                    bpid_match = re.search(r"(?<=o )NL\.IMBAG\.Pand\.\d{16}-\d+", line)
-                    if bid_match:
-                        building_ids.add(bid_match.group(0))
-                        buildingpart_ids_temp_until_obj_fix.append(
-                            bid_match.group(0)
-                        )  # this can be removed after the OBJ fix
-                    elif bpid_match:
-                        buildingpart_ids.add(bpid_match.group(0))
-            nr_building_all.append(len(building_ids))
-            nr_buildingpart_all.append(len(buildingpart_ids_temp_until_obj_fix))
+                    match = re.search(r"(?<=o )NL\.IMBAG\.Pand\.\d{16}(-\d+)?", line)
+                    if match is None:
+                        continue
+                    object_id = match.group(0)
+                    building_ids.add(object_id.partition("-")[0])
+                    if "-" in object_id:
+                        buildingpart_ids.add(object_id)
         except Exception as exc:  # noqa: BLE001
             logger.error(
                 "Could not read building and building part IDs from %s in archive %s. %s",
@@ -664,38 +809,39 @@ def _validate_obj_geometry(
                 exc,
             )
             results.file_ok = False
-            return
+            continue
         try:
             result, report = _read_val3dity_report(
                 validation_runner, inputfile, reportfile
             )
-            results.file_ok = (
-                results.file_ok is not False and result.success and report["validity"]
-            )
+            results.file_ok = results.file_ok and result.success and report["validity"]
             # Each OBJ object is one report feature, including repeated building IDs.
             invalid_parts = [f for f in report["features"] if not f["validity"]]
-            invalid_buildings = {f["id"].partition("-")[0] for f in invalid_parts}
+            invalid_building_ids.update(
+                f["id"].partition("-")[0] for f in invalid_parts
+            )
             codes = {error["code"] for f in invalid_parts for error in f["errors"]}
-            nr_invalid_building_all.append(len(invalid_buildings))
             setattr(
                 results,
                 f"nr_invalid_buildingpart_lod{current_lod}",
                 len(invalid_parts),
             )
             setattr(results, f"errors_lod{current_lod}", sorted(codes))
-            reportfile.unlink()
-            logfile.unlink(missing_ok=True)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
+            results.file_ok = False
+            logger.error(
+                "Could not validate OBJ geometry in %s from %s with val3dity. %s",
+                inputfile,
+                inputzipfile,
+                exc,
+            )
+        finally:
             reportfile.unlink(missing_ok=True)
             logfile.unlink(missing_ok=True)
-            raise RuntimeError(
-                f"Could not validate OBJ geometry in {inputfile} from {inputzipfile} "
-                f"with val3dity. {exc}"
-            ) from exc
-    if nr_building_all and nr_buildingpart_all and nr_invalid_building_all:
-        results.nr_building = min(nr_building_all)
-        results.nr_buildingpart = min(nr_buildingpart_all)
-        results.nr_invalid_building = max(nr_invalid_building_all)
+    if building_ids or buildingpart_ids:
+        results.nr_building = len(building_ids)
+        results.nr_buildingpart = len(buildingpart_ids)
+        results.nr_invalid_building = len(invalid_building_ids)
     else:
         results.file_ok = False
         logger.error(
@@ -714,21 +860,51 @@ def gpkg(
     specs: Specs3DBAGResource,
     *,
     tiles_dir_name: str = DEFAULT_TILES_DIR_NAME,
+    source_lods: set[str] | None = None,
 ) -> GPKGFileResults:
+    """Validate a single GeoPackage archive. Never raises: the outcome is in ``status``."""
     results = GPKGFileResults()
     archive = dirpath / f"{file_id}.gpkg.gz"
+    if not archive.is_file():
+        results.status = _lod_failure_status(REQUIRED_LODS, source_lods)
+        logger.error(
+            "GeoPackage archive %s is missing (%s). Every tile must have the per-LoD "
+            "layers for LoDs %s.",
+            archive,
+            results.status,
+            sorted(REQUIRED_LODS),
+        )
+        return results
     results.download = create_download_link(
         url_root, "gpkg", file_id, version, tiles_dir_name=tiles_dir_name
     )
-    with archive.open("rb") as stream:
-        results.sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+    try:
+        with archive.open("rb") as stream:
+            results.sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+    except OSError as exc:
+        results.status = FormatStatus.CORRUPT
+        logger.error("Could not read GeoPackage archive %s. %s", archive, exc)
+        return results
     # A private directory avoids clobbering an uncompressed export on retries.
     with TemporaryDirectory(prefix=f".validate-{file_id}-", dir=dirpath) as temporary:
         path = Path(temporary) / f"{file_id}.gpkg"
-        with gzip.open(archive, "rb") as source, path.open("wb") as target:
-            shutil.copyfileobj(source, target)
+        try:
+            with gzip.open(archive, "rb") as source, path.open("wb") as target:
+                shutil.copyfileobj(source, target)
+        except (OSError, EOFError, zlib.error) as exc:
+            results.zip_ok = False
+            results.file_ok = False
+            results.status = FormatStatus.CORRUPT
+            logger.error("Could not extract GeoPackage archive %s. %s", archive, exc)
+            return results
         results.zip_ok = True
-        inspection = inspect_geopackage(path, specs, gdal_runner)
+        try:
+            inspection = inspect_geopackage(path, specs, gdal_runner)
+        except Exception as exc:  # noqa: BLE001
+            results.file_ok = False
+            results.status = FormatStatus.INVALID
+            logger.error("Could not inspect GeoPackage archive %s. %s", archive, exc)
+            return results
         schema_outcomes = list(gpkg_validate_attributes(specs, inspection.info))
         for outcome in schema_outcomes:
             results.attributes_with_errors.add_error(outcome)
@@ -751,6 +927,28 @@ def gpkg(
             and results.values_valid is True
             and results.geometry_valid is True
         )
+        # Per-LoD layer coverage against the declared criteria.
+        lod_layers = {
+            container.selector.lod: container.name
+            for container in specs.geopackage.containers
+            if container.selector is not None
+            and container.selector.lod in REQUIRED_LODS
+        }
+        observed = {layer["name"] for layer in inspection.info.get("layers", [])}
+        missing_lods = {lod for lod, name in lod_layers.items() if name not in observed}
+        if missing_lods:
+            results.file_ok = False
+            results.status = _lod_failure_status(missing_lods, source_lods)
+            logger.error(
+                "GeoPackage archive %s has no layers for LoDs %s (%s).",
+                archive,
+                sorted(missing_lods),
+                results.status,
+            )
+        elif results.file_ok:
+            results.status = FormatStatus.OK
+        else:
+            results.status = FormatStatus.INVALID
     return results
 
 
@@ -813,8 +1011,9 @@ def ifc(
     specs: Specs3DBAGResource,
     *,
     tiles_dir_name: str = DEFAULT_TILES_DIR_NAME,
+    source_lods: set[str] | None = None,
 ) -> IFCFileResults:
-    """Validate a single IFC archive.
+    """Validate a single IFC archive. Never raises: the outcome is in ``status``.
 
     Args:
         system: CommandRunner for system tools
@@ -828,24 +1027,40 @@ def ifc(
     """
     results = IFCFileResults()
     inputzipfile = dirpath / f"{file_id}-ifc.zip"
+    ifc_lods = _ifc_lods()
+    if not inputzipfile.is_file():
+        results.status = _lod_failure_status(set(ifc_lods), source_lods)
+        logger.error(
+            "IFC archive %s is missing (%s). Every tile must have the LoD files %s.",
+            inputzipfile,
+            results.status,
+            list(ifc_lods),
+        )
+        return results
 
     # test zip
+    test_failed = False
     try:
         cmd = shlex.join(["unzip", "-t", str(inputzipfile)])
         result = system.run(cmd, cwd=str(dirpath))
         entries_ok = result.stdout.count("OK")
-        results.zip_ok = result.success and entries_ok == 4
+        results.zip_ok = result.success and entries_ok == len(ifc_lods)
+        if not result.success:
+            test_failed = True
         if not results.zip_ok:
             logger.error(
-                "IFC archive %s has %d of 4 expected entries passing unzip -t (%s). "
-                "Check the IFC export for LoDs 0, 1.2, 1.3 and 2.2.",
+                "IFC archive %s has %d of %d expected entries passing unzip -t (%s). "
+                "Check the IFC export for LoDs %s.",
                 inputzipfile,
                 entries_ok,
+                len(ifc_lods),
                 _command_diagnostic(result),
+                list(ifc_lods),
             )
     except Exception as exc:  # noqa: BLE001
         logger.error("Could not run unzip -t for IFC archive %s. %s", inputzipfile, exc)
-        return results
+        results.zip_ok = False
+        test_failed = True
 
     # download link and sha256
     try:
@@ -861,6 +1076,7 @@ def ifc(
             tiles_dir_name=tiles_dir_name,
         )
     except Exception as exc:  # noqa: BLE001
+        results.status = FormatStatus.CORRUPT
         logger.error(
             "Could not record the SHA-256 or download link for IFC archive %s. %s",
             inputzipfile,
@@ -869,37 +1085,73 @@ def ifc(
         return results
 
     # number of IFC files and property set validation
+    names: list[str] = []
+    corrupt = False
     try:
         with (
             zipfile.ZipFile(inputzipfile) as zf,
             TemporaryDirectory(prefix=f".validate-ifc-{file_id}-", dir=dirpath) as temp,
         ):
-            results.nr_ifc_files = len(zf.namelist())
-            zf.extractall(temp)
-            property_sets: dict[str, dict[str, str]] = {}
-            buildings: set[str] = set()
-            buildingparts: set[str] = set()
-            for member in zf.namelist():
-                if not member.lower().endswith(".ifc"):
-                    continue
-                contents = _read_ifc_contents(Path(temp) / member)
-                buildings |= contents.buildings
-                buildingparts |= contents.buildingparts
-                for name, properties in contents.property_sets.items():
-                    aggregated = property_sets.setdefault(name, {})
-                    for prop_name, value_type in properties.items():
-                        aggregated.setdefault(prop_name, value_type)
-            results.nr_building = len(buildings)
-            results.nr_buildingpart = len(buildingparts)
-            for outcome in ifc_validate_attributes(specs, property_sets):
-                results.attributes_with_errors.add_error(outcome)
+            names = zf.namelist()
+            results.nr_ifc_files = len(names)
+            if (bad_member := zf.testzip()) is not None:
+                corrupt = True
+                logger.error(
+                    "Corrupt IFC archive %s at member %s.", inputzipfile, bad_member
+                )
+            else:
+                zf.extractall(temp)
+                property_sets: dict[str, dict[str, str]] = {}
+                buildings: set[str] = set()
+                buildingparts: set[str] = set()
+                for member in names:
+                    if not member.lower().endswith(".ifc"):
+                        continue
+                    contents = _read_ifc_contents(Path(temp) / member)
+                    buildings |= contents.buildings
+                    buildingparts |= contents.buildingparts
+                    for name, properties in contents.property_sets.items():
+                        aggregated = property_sets.setdefault(name, {})
+                        for prop_name, value_type in properties.items():
+                            aggregated.setdefault(prop_name, value_type)
+                results.nr_building = len(buildings)
+                results.nr_buildingpart = len(buildingparts)
+                for outcome in ifc_validate_attributes(specs, property_sets):
+                    results.attributes_with_errors.add_error(outcome)
     except Exception as exc:  # noqa: BLE001
         logger.error(
             "Could not list or validate the files in IFC archive %s. %s",
             inputzipfile,
             exc,
         )
+        results.status = FormatStatus.INVALID
+        return results
 
+    present_lods = {
+        lod for lod in ifc_lods if any(name.endswith(f"-{lod}.ifc") for name in names)
+    }
+    missing_lods = set(ifc_lods).difference(present_lods)
+    if corrupt or test_failed:
+        results.zip_ok = False
+        results.status = FormatStatus.CORRUPT
+    elif missing_lods:
+        results.zip_ok = False
+        results.status = _lod_failure_status(missing_lods, source_lods)
+        logger.error(
+            "IFC archive %s is missing the LoD files for LoDs %s (%s).",
+            inputzipfile,
+            sorted(missing_lods),
+            results.status,
+        )
+    elif not results.zip_ok:
+        results.status = FormatStatus.CORRUPT
+    elif (
+        results.nr_ifc_files == len(ifc_lods)
+        and results.attributes_with_errors.all_ok()
+    ):
+        results.status = FormatStatus.OK
+    else:
+        results.status = FormatStatus.INVALID
     return results
 
 
@@ -931,7 +1183,8 @@ def create_download_link(
 
 
 def _check_formats(inputs) -> TileResults:
-    """Worker function - no Dagster context available."""
+    """Worker function - no Dagster context available. Never raises: each format
+    worker reports its own explicit status instead of aborting the whole run."""
     (
         validation_runner,
         gdal_runner,
@@ -959,6 +1212,9 @@ def _check_formats(inputs) -> TileResults:
         specs=specs,
         tiles_dir_name=tiles_dir_name,
     )
+    # The tile's own CityJSON carries the source LoDs used to classify absent LoDs
+    # in the other formats (source unavailable vs lost in the export).
+    source_lods = set(cj_results.lod) if cj_results.lod is not None else None
     obj_results = obj(
         system,
         validation_runner,
@@ -967,6 +1223,7 @@ def _check_formats(inputs) -> TileResults:
         url_root=url_root,
         version=version,
         tiles_dir_name=tiles_dir_name,
+        source_lods=source_lods,
     )
     gpkg_results = gpkg(
         system,
@@ -977,6 +1234,7 @@ def _check_formats(inputs) -> TileResults:
         version=version,
         specs=specs,
         tiles_dir_name=tiles_dir_name,
+        source_lods=source_lods,
     )
     ifc_results = ifc(
         system,
@@ -986,17 +1244,9 @@ def _check_formats(inputs) -> TileResults:
         version=version,
         specs=specs,
         tiles_dir_name=tiles_dir_name,
+        source_lods=source_lods,
     )
     return TileResults(tile_id, cj_results, obj_results, gpkg_results, ifc_results)
-
-
-def check_formats(inputs) -> TileResults:
-    try:
-        return _check_formats(inputs)
-    except Exception as exc:
-        raise RuntimeError(
-            f"Could not validate exported tile {inputs[3]} under {inputs[2]}. {exc}"
-        ) from exc
 
 
 class ValidationConfig(Config):
@@ -1009,6 +1259,7 @@ class ValidationConfig(Config):
 @asset(
     ins={
         "export_index": AssetIn(key_prefix="export"),
+        "merged_quadtree": AssetIn(key_prefix="export"),
         "release_identity": AssetIn(key_prefix="export"),
         "reconstruction_output_3dtiles_lod12": AssetIn(key_prefix="export"),
         "reconstruction_output_3dtiles_lod13": AssetIn(key_prefix="export"),
@@ -1021,6 +1272,7 @@ def compressed_tiles_validation(
     context: AssetExecutionContext,
     config: ValidationConfig,
     export_index: Path,
+    merged_quadtree: Path,
     release_identity: Path,
     reconstruction_output_3dtiles_lod12: Path,
     reconstruction_output_3dtiles_lod13: Path,
@@ -1031,8 +1283,11 @@ def compressed_tiles_validation(
     tiles_dir: TilesDirResource,
 ) -> Output[Path]:
     """Validates the compressed distribution tiles, for each format.
-    Save the validation results to a CSV.
-    Validation is done concurrently per tile.
+    Save the validation results to a CSV, written atomically so a failed run leaves
+    the previous report untouched.
+    Validation is done concurrently per tile; one bad tile never aborts the run —
+    every indexed tile gets a row with an explicit per-format status.
+    A machine-readable coverage summary is written to validation_coverage.json.
 
     Validation:
 
@@ -1057,7 +1312,9 @@ def compressed_tiles_validation(
         "lod22": reconstruction_output_3dtiles_lod22,
     }
     paths = dict(zip(TILESETS, tilesets.values(), strict=True))
-    with export_inputs(context, ARCHIVES, **{INDEX: export_index, **paths}) as refs:
+    with export_inputs(
+        context, ARCHIVES, **{INDEX: export_index, QUADTREE: merged_quadtree, **paths}
+    ) as refs:
         path_export_dir = identity.export_dir(file_store)
         path_tiles_dir = path_export_dir / tiles_dir.name
         url_root = "https://data.3dbag.nl"
@@ -1096,6 +1353,9 @@ def compressed_tiles_validation(
                 "Cesium 3D Tiles validation failed:\n" + "\n".join(failures)
             )
 
+        expected_tile_ids = [
+            tile_id for tile_id, _ in read_nonempty_quadtree_leaves(merged_quadtree)
+        ]
         tile_ids = read_indexed_tile_ids(export_index)
         inputs = (
             (
@@ -1127,7 +1387,8 @@ def compressed_tiles_validation(
         tileset_report = path_export_dir / "validate_3dtiles.csv"
         tileset_findings = {}
         feature_rows = {}
-        with tileset_report.open("w", encoding="utf-8", newline="") as stream:
+
+        def write_tileset_report(stream) -> None:
             writer = csv.writer(stream)
             writer.writerow(["lod", "attribute", "outcome"])
             for lod, directory in tilesets.items():
@@ -1160,15 +1421,19 @@ def compressed_tiles_validation(
                 else:
                     writer.writerow([lod, "", "OK"])
 
+        write_atomic(tileset_report, write_tileset_report)
+
         output_path = path_export_dir.joinpath("validate_compressed_files.csv")
-        failed_formats: dict[str, int] = {
-            "CityJSON": 0,
-            "OBJ": 0,
-            "GeoPackage": 0,
-            "IFC": 0,
-        }
+        coverage_path = path_export_dir.joinpath("validation_coverage.json")
+        format_names = ("CityJSON", "OBJ", "GeoPackage", "IFC")
+        failed_formats: dict[str, int] = dict.fromkeys(format_names, 0)
+        missing_artifacts: dict[str, list[str]] = {name: [] for name in format_names}
         first_failed = {}
-        with output_path.open("w", encoding="utf-8", newline="") as stream:
+        validated_tiles = 0
+        tiles_failing = []
+
+        def write_validation_report(stream) -> None:
+            nonlocal validated_tiles
             csvwriter = csv.DictWriter(
                 stream,
                 quoting=csv.QUOTE_NONNUMERIC,
@@ -1176,34 +1441,54 @@ def compressed_tiles_validation(
             )
             csvwriter.writeheader()
             with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
-                for result in executor.map(check_formats, inputs):
+                for result in executor.map(_check_formats, inputs):
                     csvwriter.writerow(result.asdict())
-                    for data_format, checks in (
-                        ("CityJSON", (result.cityjson.zip_ok, result.cityjson.file_ok)),
-                        ("OBJ", (result.obj.zip_ok, result.obj.file_ok)),
-                        ("GeoPackage", (result.gpkg.zip_ok, result.gpkg.file_ok)),
-                        (
-                            "IFC",
-                            (
-                                result.ifc.zip_ok,
-                                result.ifc.nr_ifc_files == 4,
-                                result.ifc.attributes_with_errors.all_ok(),
-                            ),
-                        ),
-                    ):
-                        if not all(checks):
+                    validated_tiles += 1
+                    if result.tile_id is None:
+                        continue
+                    format_results = (
+                        ("CityJSON", result.cityjson),
+                        ("OBJ", result.obj),
+                        ("GeoPackage", result.gpkg),
+                        ("IFC", result.ifc),
+                    )
+                    if any(fmt.status != FormatStatus.OK for _, fmt in format_results):
+                        tiles_failing.append(result.tile_id)
+                    for data_format, fmt in format_results:
+                        if fmt.status != FormatStatus.OK:
                             failed_formats[data_format] += 1
                             first_failed.setdefault(data_format, result.tile_id)
+                        if fmt.status in (
+                            FormatStatus.MISSING,
+                            FormatStatus.MISSING_SOURCE_LOD,
+                        ):
+                            missing_artifacts[data_format].append(result.tile_id)
+
+        write_atomic(output_path, write_validation_report)
         for data_format, tile_id in first_failed.items():
             logger.warning(
-                "%d of %d tiles did not pass %s archive or file checks (example tile %s). "
-                "See %s for the tile IDs and check results.",
+                "%d of %d tiles did not pass the %s checks (example tile %s). "
+                "See %s for the tile IDs and per-format statuses.",
                 failed_formats[data_format],
                 len(tile_ids),
                 data_format,
                 tile_id,
                 output_path,
             )
+        coverage = {
+            "expected tiles": len(expected_tile_ids),
+            "indexed tiles": len(tile_ids),
+            "validated tiles": validated_tiles,
+            "tiles missing from the index": sorted(
+                set(expected_tile_ids).difference(tile_ids)
+            ),
+            "missing artifacts by format": {
+                name: sorted(tile_ids_) for name, tile_ids_ in missing_artifacts.items()
+            },
+            "validation failures by format": failed_formats,
+            "tiles failing validation": sorted(tiles_failing),
+        }
+        write_json_atomic(coverage_path, coverage)
     return Output(
         output_path,
         metadata={
@@ -1213,6 +1498,7 @@ def compressed_tiles_validation(
                 [
                     output_path,
                     tileset_report,
+                    coverage_path,
                     *(Path(report["path"]) for report in cesium_reports.values()),
                 ],
             ),
@@ -1226,10 +1512,12 @@ def compressed_tiles_validation(
             ),
             "release key": identity.release_key,
             "3D Tiles report": MetadataValue.path(tileset_report),
+            "coverage summary": MetadataValue.path(coverage_path),
             "export index": MetadataValue.path(export_index),
             "release": version_str,
             "tiles checked": len(tile_ids),
             "tiles failing checks by format": MetadataValue.json(failed_formats),
+            "validation coverage": MetadataValue.json(coverage),
             "3D Tiles findings by LoD": MetadataValue.json(tileset_findings),
             "3D Tiles feature rows by LoD": MetadataValue.json(feature_rows),
             "Cesium 3D Tiles reports by LoD": MetadataValue.json(cesium_reports),

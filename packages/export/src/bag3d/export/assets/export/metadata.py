@@ -16,7 +16,11 @@ from bag3d.common.resources.cjindex import (
 )
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
-from bag3d.common.resources.version import read_release_identity, write_json_atomic
+from bag3d.common.resources.version import (
+    read_release_identity,
+    write_atomic,
+    write_json_atomic,
+)
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.lineage import (
     FLOORS,
@@ -395,8 +399,9 @@ def export_index(
 ) -> Output[Path]:
     """Index of the distribution tiles.
 
-    Checks format availability for nonempty leaves in the merged CityJSON quadtree.
-    The index is written to export_index.csv.
+    Every nonempty leaf of the merged CityJSON quadtree gets a row, whether or not
+    its files exist; the `has_*` flags check the exported tile files. The index is
+    written atomically to export_index.csv.
     """
     path_export_dir = quadtree_export_dir(merged_quadtree)
     path_export_index = path_export_dir.joinpath("export_index.csv")
@@ -408,25 +413,30 @@ def export_index(
     with export_inputs(
         context, CITYJSON, GPKG, OBJ, IFC, **{QUADTREE: merged_quadtree}
     ) as refs:
-        with path_export_index.open("w") as fw:
+
+        def write_index(stream) -> None:
+            nonlocal indexed_tiles
             csvwriter = csv.DictWriter(
-                fw, fieldnames=EXPORT_INDEX_FIELDS, extrasaction="ignore"
+                stream, fieldnames=EXPORT_INDEX_FIELDS, extrasaction="ignore"
             )
             csvwriter.writeheader()
-            try:
-                for result in check_export_results(
-                    merged_quadtree, path_export_dir, tiles_dir_name=tiles_dir.name
-                ):
-                    row = dict(result)
-                    csvwriter.writerow(row)
-                    indexed_tiles += 1
-                    for field in format_fields:
-                        missing_formats[field] += not row[field]
-            except (OSError, KeyError, ValueError) as exc:
-                raise RuntimeError(
-                    f"Could not build {path_export_index} from quadtree {merged_quadtree} "
-                    f"and tile directory {path_tiles_dir}."
-                ) from exc
+            for result in check_export_results(
+                merged_quadtree, path_export_dir, tiles_dir_name=tiles_dir.name
+            ):
+                row = dict(result)
+                csvwriter.writerow(row)
+                indexed_tiles += 1
+                for field in format_fields:
+                    missing_formats[field] += not row[field]
+
+        try:
+            # Written atomically: a failed run leaves the previous index untouched.
+            write_atomic(path_export_index, write_index)
+        except (OSError, KeyError, ValueError) as exc:
+            raise RuntimeError(
+                f"Could not build {path_export_index} from quadtree {merged_quadtree} "
+                f"and tile directory {path_tiles_dir}."
+            ) from exc
     if not indexed_tiles:
         logger.warning(
             "No exported tiles from %s were indexed in %s. Check that Tyler "

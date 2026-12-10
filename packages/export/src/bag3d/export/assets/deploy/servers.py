@@ -39,7 +39,12 @@ from psycopg.conninfo import make_conninfo
 from bag3d.export.assets.export.metadata import EXPORT_INDEX_FIELDS
 from bag3d.export.assets.export.national_geopackage import GEOPACKAGE_MEMBER
 from bag3d.export.assets.export.validate import TileResults
-from bag3d.export.lineage import PUBLISHED_ASSETS, RETIRED_FILES, export_key
+from bag3d.export.lineage import (
+    PUBLISHED_ASSETS,
+    RELEASE_FILES,
+    RETIRED_FILES,
+    export_key,
+)
 
 logger = get_dagster_logger("deploy")
 
@@ -62,6 +67,36 @@ def compressed_export(
     if metadata != export_dir / "metadata.json":
         raise handoff_error(
             context, f"Metadata {metadata} does not belong to {export_dir}"
+        )
+    # The release inventory is fixed: a staging directory must contain every
+    # release file and no retired file (e.g. a stale metadata.gpkg).
+    retired_present = sorted(
+        name for name in RETIRED_FILES if (export_dir / name).exists()
+    )
+    if retired_present:
+        raise handoff_error(
+            context,
+            f"Retired files are present in {export_dir}: {retired_present}. "
+            "Remove them before packaging the release.",
+        )
+    missing_release_files = sorted(
+        name for name in RELEASE_FILES if not (export_dir / name).is_file()
+    )
+    if missing_release_files:
+        raise handoff_error(
+            context,
+            f"Missing required release artifacts in {export_dir}: "
+            f"{missing_release_files}. Rerun the export stage for this release.",
+        )
+    coverage_path = export_dir / "validation_coverage.json"
+    coverage = json.loads(coverage_path.read_text(encoding="utf-8"))
+    publishable_failures = coverage.get("validation failures by format", {})
+    if any(publishable_failures.values()):
+        logger.warning(
+            "Release %s has validation failures that are packaged explicitly in %s: %s",
+            identity.edition,
+            coverage_path,
+            publishable_failures,
         )
     metadata_ref = select_input(context, export_key("metadata"))
     verify_artifact(context, metadata_ref, metadata)
@@ -108,7 +143,6 @@ def compressed_export(
     flatgeobuf = export_dir / "tile_index.fgb"
     if flatgeobuf.is_file():
         files.add(flatgeobuf)
-    files.difference_update(export_dir / filename for filename in RETIRED_FILES)
     if not all(path.is_relative_to(export_dir) for path in files):
         raise handoff_error(context, f"Selected files are outside {export_dir}")
 
@@ -141,6 +175,7 @@ def compressed_export(
             "source directory": MetadataValue.path(export_dir),
             "release": identity.edition,
             "UUID": identity.uuid,
+            "validation coverage": MetadataValue.json(coverage),
         },
     )
 
