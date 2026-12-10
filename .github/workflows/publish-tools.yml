@@ -107,7 +107,7 @@ jobs:
           file: ./docker/tools/Dockerfile
           builder: ${{ steps.buildx.outputs.name }}
           build-args: |
-            JOBS=2
+            JOBS=4
             VERSION=${{ steps.manifest.outputs.TOOLS_VERSION }}
             ${{ steps.manifest.outputs.BUILD_ARGS }}
           push: true

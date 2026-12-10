@@ -3,7 +3,7 @@
   "images": {
     "tools": {
       "repository": "3dgi/3dbag-pipeline-tools",
-      "version": "2026.12.10",
+      "version": "2026.12.10.1",
       "digest": "sha256:b6578454558a477c9c4ce2fd811deef3114706bfa6df1fc33e989a2aa9149772"
     },
     "core": { "repository": "3dgi/3dbag-pipeline-core" },
