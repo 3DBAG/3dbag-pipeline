@@ -10,6 +10,13 @@ from enum import Enum
 from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.specs.semantic import ArrayItemDefinition, Attribute, BaseType
 
+from bag3d.export.assets.export.geopackage_types import (
+    allowed_declared_types,
+    geometry_family_types,
+    ogr_field_types,
+    parse_declared_type,
+)
+
 _LOD_ERROR_FIELDS = frozenset(
     {"b3_val3dity_lod12", "b3_val3dity_lod13", "b3_val3dity_lod22"}
 )
@@ -175,6 +182,22 @@ def validate_value(
         if type(value) is not int or value not in (0, 1):
             return AttributeValidationOutcome.INCORRECT_VALUE
         value = bool(value)
+    if value is not None and encoding in ("%Y", "YYYY"):
+        # Year-only dates follow the writer contract: an INTEGER year or a
+        # four-digit TEXT year.
+        if type(value) is bool or not isinstance(value, (int, str)):
+            return AttributeValidationOutcome.INCORRECT_DATA_TYPE
+        if isinstance(value, int):
+            return (
+                AttributeValidationOutcome.OK
+                if 1000 <= value <= 9999
+                else AttributeValidationOutcome.INCORRECT_VALUE
+            )
+        return (
+            AttributeValidationOutcome.OK
+            if len(value) == 4 and value.isdigit() and value != "0000"
+            else AttributeValidationOutcome.INCORRECT_VALUE
+        )
     return _semantic_value(value, definition)
 
 
@@ -266,10 +289,152 @@ def cityobject_validate_attributes(
             yield from _cityjson_values(specs, observed, applicable, surface=True)
 
 
-def gpkg_validate_attributes(
-    specs: Specs3DBAGResource, gpkg_info: dict
+def _declared_column(
+    info: dict, table: str, column: str
+) -> tuple[str | None, dict | None]:
+    """The declared SQLite type and PRAGMA row of one column, if the table exists."""
+    for row in info.get("tables", {}).get(table, []):
+        if row["name"] == column:
+            return row["type"], row
+    return None, None
+
+
+def _gpkg_standard_findings(
+    info: dict,
 ) -> Generator[AttributeValidationResultOne, None, None]:
-    observed = {layer["name"]: layer for layer in gpkg_info["layers"]}
+    """OGC 12-128 standard-conformance findings for the whole GeoPackage.
+
+    Every column of every table must be declared with a Table 1 type, the
+    mandatory ``gpkg_*`` metadata must be present and consistent, feature tables
+    must carry the standard's integer primary key, and ``PRAGMA integrity_check``
+    is the physical backstop.
+    """
+    tables: dict[str, list[dict]] = info.get("tables", {})
+    contents: list[dict] = info.get("contents", [])
+    geometry_columns: list[dict] = info.get("geometry_columns", [])
+    srs_rows: list[dict] = info.get("spatial_ref_sys", [])
+    integrity = info.get("integrity")
+
+    def internal(name: str) -> bool:
+        return name.startswith(("sqlite_", "rtree_"))
+
+    for table, columns in sorted(tables.items()):
+        if internal(table):
+            continue
+        for column in columns:
+            if parse_declared_type(column["type"]) is None:
+                yield AttributeValidationResultOne(
+                    f"{table}.{column['name']}",
+                    AttributeValidationOutcome.INCORRECT_DATA_TYPE,
+                )
+    if integrity is not None and integrity != [("ok",)]:
+        yield AttributeValidationResultOne(
+            "PRAGMA integrity_check", AttributeValidationOutcome.INCORRECT_DATA_TYPE
+        )
+    for required in ("gpkg_spatial_ref_sys", "gpkg_contents", "gpkg_geometry_columns"):
+        if required not in tables:
+            yield AttributeValidationResultOne(
+                required, AttributeValidationOutcome.INCORRECT_DATA_TYPE
+            )
+    contents_by_name = {row["table_name"]: row for row in contents}
+    registrations: dict[str, list[dict]] = {}
+    for row in geometry_columns:
+        registrations.setdefault(row["table_name"], []).append(row)
+    srs_ids = {row["srs_id"] for row in srs_rows}
+    feature_srs = {row["srs_id"] for row in contents if row["data_type"] == "features"}
+    if len(feature_srs) > 1:
+        yield AttributeValidationResultOne(
+            "gpkg_contents.srs_id", AttributeValidationOutcome.INCORRECT_DATA_TYPE
+        )
+    tile_srs = next(iter(feature_srs)) if feature_srs else None
+    if tile_srs is not None and tile_srs not in srs_ids:
+        yield AttributeValidationResultOne(
+            f"gpkg_spatial_ref_sys srs_id={tile_srs}",
+            AttributeValidationOutcome.INCORRECT_DATA_TYPE,
+        )
+    user_tables = {
+        name for name in tables if not internal(name) and not name.startswith("gpkg_")
+    }
+    for table in sorted(user_tables - contents_by_name.keys()):
+        yield AttributeValidationResultOne(
+            f"gpkg_contents.{table}", AttributeValidationOutcome.INCORRECT_DATA_TYPE
+        )
+    for row in contents:
+        table = row["table_name"]
+        if table not in tables:
+            yield AttributeValidationResultOne(
+                f"gpkg_contents.{table}", AttributeValidationOutcome.INCORRECT_DATA_TYPE
+            )
+            continue
+        if row["data_type"] != "features":
+            continue
+        columns = tables[table]
+        primary_keys = [column for column in columns if column["pk"]]
+        parsed_keys = [parse_declared_type(column["type"]) for column in primary_keys]
+        if (
+            len(primary_keys) != 1
+            or parsed_keys[0] is None
+            or parsed_keys[0].storage_class != "integer"
+        ):
+            yield AttributeValidationResultOne(
+                f"{table} primary key", AttributeValidationOutcome.INCORRECT_DATA_TYPE
+            )
+        geometry_columns_of_table = [
+            column
+            for column in columns
+            if (parsed := parse_declared_type(column["type"])) is not None
+            and parsed.is_geometry
+        ]
+        table_registrations = registrations.get(table, [])
+        if len(geometry_columns_of_table) != 1 or len(table_registrations) != 1:
+            yield AttributeValidationResultOne(
+                f"{table} gpkg_geometry_columns",
+                AttributeValidationOutcome.INCORRECT_DATA_TYPE,
+            )
+            continue
+        column = geometry_columns_of_table[0]
+        registration = table_registrations[0]
+        parsed = parse_declared_type(column["type"])
+        assert parsed is not None and parsed.is_geometry
+        # A declared geometry type without Z/M suffix is registered as 3D (z=1,
+        # m=0) by the pinned writer; an explicit suffix must match the flags.
+        if parsed.z or parsed.m:
+            expected_z, expected_m = int(parsed.z), int(parsed.m)
+        else:
+            expected_z, expected_m = 1, 0
+        if (
+            registration["column_name"] != column["name"]
+            or str(registration["geometry_type_name"]).upper() != parsed.name
+            or registration["srs_id"] != tile_srs
+            or int(registration["z"]) != expected_z
+            or int(registration["m"]) != expected_m
+        ):
+            yield AttributeValidationResultOne(
+                f"{table}.{column['name']} gpkg_geometry_columns",
+                AttributeValidationOutcome.INCORRECT_DATA_TYPE,
+            )
+    for row in geometry_columns:
+        if contents_by_name.get(row["table_name"], {}).get("data_type") != "features":
+            yield AttributeValidationResultOne(
+                f"gpkg_geometry_columns.{row['table_name']}",
+                AttributeValidationOutcome.INCORRECT_DATA_TYPE,
+            )
+
+
+def gpkg_validate_attributes(
+    specs: Specs3DBAGResource, info: dict
+) -> Generator[AttributeValidationResultOne, None, None]:
+    """Validate the schema of an inspected GeoPackage against the specs.
+
+    Runs the OGC 12-128 standard-conformance tier (declared Table 1 types,
+    consistent ``gpkg_*`` metadata, integer primary keys, SQLite integrity) and
+    the projection-conformance tier (expected layers and columns, declared types
+    within the allowed set of each projected type, GDAL cross-check, geometry
+    family). Physical nullability is not compared: a physically nullable
+    attribute column is allowed even when the specs require a value in every row;
+    requiredness is a value-level rule.
+    """
+    observed = {layer["name"]: layer for layer in info["layers"]}
     expected = {container.name: container for container in specs.geopackage.containers}
     for name in expected.keys() - observed.keys():
         yield AttributeValidationResultOne(
@@ -280,15 +445,15 @@ def gpkg_validate_attributes(
             yield AttributeValidationResultOne(
                 name, AttributeValidationOutcome.UNEXPECTED_CONTAINER
             )
-    ogr_types = {
-        "TEXT": {"String"},
-        "REAL": {"Real"},
-        "FLOAT": {"Real"},
-        "INTEGER": {"Integer", "Integer64"},
-        "BOOLEAN": {"Integer(Boolean)"},
-        "DATE": {"Date"},
-        "DATETIME": {"DateTime"},
+    yield from _gpkg_standard_findings(info)
+    contents_by_name = {row["table_name"]: row for row in info.get("contents", [])}
+    feature_srs = {
+        row["srs_id"]
+        for row in info.get("contents", [])
+        if row["data_type"] == "features"
     }
+    tile_srs = next(iter(feature_srs)) if feature_srs else None
+    date_time_names = {BaseType.DATE: "DATE", BaseType.DATETIME: "DATETIME"}
     for name in expected.keys() & observed.keys():
         container = expected[name]
         layer = observed[name]
@@ -302,28 +467,62 @@ def gpkg_validate_attributes(
             fields.keys() - structural,
             surface=container.kind == "semantics",
         )
+        contents_row = contents_by_name.get(name)
+        if contents_row is not None:
+            geometry_fields = layer.get("geometryFields") or []
+            expected_data_type = "features" if geometry_fields else "attributes"
+            expected_srs = tile_srs if geometry_fields else None
+            if (
+                contents_row["data_type"] != expected_data_type
+                or contents_row["srs_id"] != expected_srs
+            ):
+                yield AttributeValidationResultOne(
+                    f"gpkg_contents.{name}",
+                    AttributeValidationOutcome.INCORRECT_DATA_TYPE,
+                )
         for column in projected.keys() & fields.keys():
             attr_name = projected[column]
             entry = container.attributes[attr_name]
+            definition = specs.attributes[attr_name]
             observed_field = fields[column]
-            # OGR reports BOOLEAN as Integer + Boolean subtype in JSON output.
-            observed_type = observed_field["type"]
-            if observed_field.get("subType") == "Boolean":
-                observed_type = "Integer(Boolean)"
-            if observed_type not in ogr_types[entry.type]:
+            encoding = entry.encoding or definition.value_format
+            date_time = date_time_names.get(definition.type.base_type)
+            allowed = allowed_declared_types(
+                entry.type, encoding=encoding, date_time=date_time
+            )
+            parsed = parse_declared_type(observed_field.get("storageType"))
+            if parsed is None or parsed.name not in allowed:
                 yield AttributeValidationResultOne(
                     f"{name}.{column}", AttributeValidationOutcome.INCORRECT_DATA_TYPE
                 )
+                continue
+            # Cross-check the Table 1 model against GDAL's own field mapping.
+            ogr_types, ogr_subtypes = ogr_field_types(parsed)
             if (
-                "storageType" in observed_field
-                and observed_field["storageType"].upper() != entry.type
+                observed_field["type"] not in ogr_types
+                or observed_field.get("subType") not in ogr_subtypes
             ):
                 yield AttributeValidationResultOne(
                     f"{name}.{column}", AttributeValidationOutcome.INCORRECT_DATA_TYPE
                 )
-            if observed_field.get("nullable") != specs.attributes[attr_name].nullable:
+        geometry_fields = layer.get("geometryFields") or []
+        if container.kind in ("layer", "semantics") and geometry_fields:
+            geometry_column = geometry_fields[0]["name"]
+            declared, _ = _declared_column(info, name, geometry_column)
+            parsed = parse_declared_type(declared)
+            family = (
+                geometry_family_types(container.selector.geometry_family)
+                if container.selector is not None
+                else None
+            )
+            if (
+                parsed is None
+                or not parsed.is_geometry
+                or (family is not None and parsed.name not in family)
+            ):
                 yield AttributeValidationResultOne(
-                    f"{name}.{column}", AttributeValidationOutcome.INCORRECT_NULLABLE
+                    f"{name}.{geometry_column}",
+                    AttributeValidationOutcome.INCORRECT_DATA_TYPE,
                 )
 
 

@@ -23,6 +23,7 @@ from bag3d.export.assets.export.attributes import (
     gpkg_validate_attributes,
     ifc_validate_attributes,
 )
+from bag3d.export.assets.export.inspect_geopackage import GeoPackageInspection
 from bag3d.export.assets.export.validate import (
     CityJSONFileResults,
     ValidationConfig,
@@ -107,7 +108,20 @@ def test_compressed_tiles_validation_uses_configured_directory(
     gdal = SimpleNamespace(runner=MagicMock())
     monkeypatch.setattr(validate, "_read_val3dity_report", fake_val3dity)
     monkeypatch.setattr(
-        validate, "inspect_geopackage", lambda *args: ({"layers": []}, {}, [])
+        validate,
+        "inspect_geopackage",
+        lambda *args: GeoPackageInspection(
+            info={"layers": []},
+            counts={
+                "nr_building": None,
+                "nr_buildingpart": None,
+                "nr_invalid_2d_geom": None,
+            },
+            value_errors={},
+            values_complete=False,
+            geometry_valid=None,
+            failures=[],
+        ),
     )
     monkeypatch.setattr(validate, "inspect_tileset", lambda *args: (set(), 7))
 
@@ -137,6 +151,15 @@ def test_compressed_tiles_validation_uses_configured_directory(
 
     assert isinstance(output, Output)
     assert output.value == export_dir / "validate_compressed_files.csv"
+    # The mocked GeoPackage inspection reports no layers, so the tile counts as a
+    # GeoPackage failure in the summary. The synthetic IFC files carry buildings
+    # but no property sets, so the IFC attribute check also reports a failure.
+    assert output.metadata["tiles failing checks by format"].value == {
+        "CityJSON": 0,
+        "OBJ": 0,
+        "GeoPackage": 1,
+        "IFC": 1,
+    }
     assert output.metadata["3D Tiles feature rows by LoD"].value == dict.fromkeys(
         ("lod12", "lod13", "lod22"), 7
     )
@@ -161,6 +184,18 @@ def test_compressed_tiles_validation_uses_configured_directory(
     assert row["obj_nr_building"] == "1"
     for lod in ("12", "13", "22"):
         assert row[f"obj_nr_invalid_buildingpart_lod{lod}"] == "0"
+    for column in (
+        "gpkg_schema_valid",
+        "gpkg_values_valid",
+        "gpkg_geometry_valid",
+        "gpkg_value_errors",
+    ):
+        assert column in row
+    # The mocked inspection reports no layers, so the GeoPackage checks fail.
+    assert row["gpkg_file_ok"] == "False"
+    assert row["gpkg_schema_valid"] == "False"
+    assert row["gpkg_values_valid"] == ""  # could not be determined
+    assert row["gpkg_geometry_valid"] == ""  # could not be determined
     assert row["ifc_zip_ok"] == "True"
     assert row["ifc_nr_ifc_files"] == "4"
     assert row["ifc_nr_building"] == "1"
@@ -509,11 +544,31 @@ class TestCityobjectValidateAttributes:
 class TestGpkgValidateAttributes:
     """Test gpkg_validate_attributes function."""
 
+    @staticmethod
+    def _info(specs, layers):
+        """An inspection dict in the shape inspect_geopackage produces."""
+        return {
+            "layers": layers,
+            "tables": {
+                name: []
+                for name in (
+                    "gpkg_spatial_ref_sys",
+                    "gpkg_contents",
+                    "gpkg_geometry_columns",
+                )
+            },
+            "contents": [],
+            "geometry_columns": [],
+            "spatial_ref_sys": [],
+            "integrity": [("ok",)],
+        }
+
     def test_building_layer_validation(self, specs):
         """Test validation of building layers in GPKG."""
         # Valid GPKG info
-        gpkg_info_valid = {
-            "layers": [
+        gpkg_info_valid = self._info(
+            specs,
+            [
                 {
                     "name": "building_multisurface_lod0",
                     "fields": [
@@ -522,11 +577,12 @@ class TestGpkgValidateAttributes:
                             "name": "attribute__b3_bag_bag_overlap",
                             "type": "Real",
                             "nullable": False,
+                            "storageType": "REAL",
                         },
                     ],
                 }
-            ]
-        }
+            ],
+        )
         results = list(gpkg_validate_attributes(specs, gpkg_info_valid))
         # Will have missing attributes since we only include two fields
         assert any(
@@ -538,16 +594,17 @@ class TestGpkgValidateAttributes:
         )
 
         # GPKG with extra fields
-        gpkg_info_extra = {
-            "layers": [
+        gpkg_info_extra = self._info(
+            specs,
+            [
                 {
                     "name": "building_multisurface_lod0",
                     "fields": [
                         {"name": "extra_field", "type": "String", "nullable": True}
                     ],
                 }
-            ]
-        }
+            ],
+        )
         results = list(gpkg_validate_attributes(specs, gpkg_info_extra))
         assert any(
             r.outcome == AttributeValidationOutcome.BUILDING_EXTRA_ATTRIBUTES
@@ -557,8 +614,9 @@ class TestGpkgValidateAttributes:
 
     def test_surface_layer_validation(self, specs):
         """Test validation of surface layers in GPKG."""
-        gpkg_info = {
-            "layers": [
+        gpkg_info = self._info(
+            specs,
+            [
                 {
                     "name": "semantics",  # This is a surface layer
                     "fields": [
@@ -570,8 +628,8 @@ class TestGpkgValidateAttributes:
                         },
                     ],
                 }
-            ]
-        }
+            ],
+        )
         results = list(gpkg_validate_attributes(specs, gpkg_info))
         # Should detect extra attributes as surface layer errors
         assert any(
@@ -580,9 +638,10 @@ class TestGpkgValidateAttributes:
         )
 
     def test_field_type_validation(self, specs):
-        """Test validation of field types and nullable settings."""
-        gpkg_info = {
-            "layers": [
+        """Test validation of field types; physical nullability is not compared."""
+        gpkg_info = self._info(
+            specs,
+            [
                 {
                     "name": "building_multisurface_lod0",
                     "fields": [
@@ -590,20 +649,21 @@ class TestGpkgValidateAttributes:
                             "name": "attribute__b3_val3dity_lod22",
                             "type": "StringList",
                             "nullable": True,
-                        },  # Wrong type
+                            "storageType": "TEXT",
+                        },  # Wrong OGR type for the declared TEXT
                         {
                             "name": "attribute__identificatie",
                             "type": "String",
                             "nullable": True,
-                        },  # Wrong nullable
+                            "storageType": "TEXT",
+                        },  # Physically nullable although required: allowed
                         {"name": "identificatie", "type": "String", "nullable": False},
                     ],
                 }
-            ]
-        }
+            ],
+        )
         results = list(gpkg_validate_attributes(specs, gpkg_info))
 
-        # Check for type and nullable errors
         type_errors = [
             r
             for r in results
@@ -615,8 +675,83 @@ class TestGpkgValidateAttributes:
             if r.outcome == AttributeValidationOutcome.INCORRECT_NULLABLE
         ]
 
+        # The StringList OGR type disagrees with the declared TEXT column.
         assert len(type_errors) == 1
-        assert len(nullable_errors) == 1
+        assert type_errors[0].attribute_name == (
+            "building_multisurface_lod0.attribute__b3_val3dity_lod22"
+        )
+        # Nullability is a value-level rule, not a schema rule.
+        assert nullable_errors == []
+
+    def test_non_table1_declared_type_is_a_schema_finding(self, specs):
+        """A VARCHAR(20) column is accepted by SQLite but not by OGC 12-128."""
+        gpkg_info = self._info(
+            specs,
+            [
+                {
+                    "name": "building_multisurface_lod0",
+                    "fields": [
+                        {
+                            "name": "attribute__b3_dak_type",
+                            "type": "String",
+                            "nullable": False,
+                            "storageType": "VARCHAR(20)",
+                        },
+                    ],
+                }
+            ],
+        )
+        gpkg_info["tables"] = {
+            "building_multisurface_lod0": [
+                {
+                    "name": "attribute__b3_dak_type",
+                    "type": "VARCHAR(20)",
+                    "notnull": 0,
+                    "pk": 0,
+                }
+            ]
+        }
+        results = list(gpkg_validate_attributes(specs, gpkg_info))
+        assert any(
+            r.attribute_name == "building_multisurface_lod0.attribute__b3_dak_type"
+            and r.outcome == AttributeValidationOutcome.INCORRECT_DATA_TYPE
+            for r in results
+        )
+
+    def test_writer_contract_declared_types_pass(self, specs):
+        """INTEGER for a BOOLEAN attribute and MEDIUMINT for an INTEGER attribute."""
+        gpkg_info = self._info(
+            specs,
+            [
+                {
+                    "name": "building_multisurface_lod0",
+                    "fields": [
+                        {
+                            "name": "attribute__geconstateerd",
+                            "type": "Integer64",
+                            "nullable": True,
+                            "storageType": "INTEGER",
+                        },
+                        {
+                            "name": "attribute__b3_bouwlagen",
+                            "type": "Integer",
+                            "nullable": True,
+                            "storageType": "MEDIUMINT",
+                        },
+                    ],
+                }
+            ],
+        )
+        results = [
+            r
+            for r in gpkg_validate_attributes(specs, gpkg_info)
+            if r.attribute_name
+            in (
+                "building_multisurface_lod0.attribute__geconstateerd",
+                "building_multisurface_lod0.attribute__b3_bouwlagen",
+            )
+        ]
+        assert results == []
 
 
 class TestIfcValidateAttributes:
@@ -743,3 +878,259 @@ def test_flat_report_maps_errors_to_each_parts_actual_lod():
     assert results.errors_lod22 == [302, 601]
     assert results.nr_mismatch_errors_lod12 == results.nr_mismatch_errors_lod22 == 0
     assert results.nr_mismatch_errors_lod13 == 0
+
+
+class TestGeoPackageTileValidation:
+    """End-to-end GeoPackage tile validation against synthetic writer-contract tiles."""
+
+    @pytest.fixture
+    def offline_gdal(self, monkeypatch):
+        """Replace the ogrinfo schema read and the ST_IsValid query offline."""
+        import bag3d.export.assets.export.inspect_geopackage as igp
+        import gpkg_tile
+
+        monkeypatch.setattr(
+            igp,
+            "_ogr_json",
+            lambda runner, path, **kwargs: gpkg_tile.ogr_json_for(path),
+        )
+        monkeypatch.setattr(igp, "ogr_sql_rows", gpkg_tile.fake_ogr_sql_rows)
+        return igp
+
+    @staticmethod
+    def _validate_gpkg(tmp_path, specs, name="10-434-716", post=None, **tile_kwargs):
+        import gzip
+        import sqlite3
+
+        import gpkg_tile
+        from bag3d.common.resources.executables import CommandRunner
+
+        tile = gpkg_tile.make_tile(tmp_path / f"{name}.gpkg", specs, **tile_kwargs)
+        if post is not None:
+            with sqlite3.connect(tile) as con:
+                post(con)
+        (tmp_path / f"{name}.gpkg.gz").write_bytes(gzip.compress(tile.read_bytes()))
+        return validate.gpkg(
+            CommandRunner(),
+            CommandRunner(),
+            tmp_path,
+            name,
+            "https://data.3dbag.nl",
+            "2026.11.25",
+            specs,
+        )
+
+    def test_valid_tile_passes_all_checks(self, tmp_path, specs, offline_gdal):
+        """A pinned-converter tile passes, with a required attribute populated in a
+        physically nullable column and a permitted NULL in an optional one."""
+        results = self._validate_gpkg(tmp_path, specs)
+        assert results.zip_ok is True
+        assert results.file_ok is True
+        assert results.schema_valid is True
+        assert results.values_valid is True
+        assert results.geometry_valid is True
+        assert results.value_errors == {}
+        assert results.attributes_with_errors.all_ok()
+        assert results.nr_building == 1
+        assert results.nr_buildingpart == 0
+        assert results.nr_invalid_2d_geom == 0
+        assert json.loads(results.asdict()["gpkg_value_errors"]) == {}
+
+    def test_null_in_required_attribute_fails_values(
+        self, tmp_path, specs, offline_gdal
+    ):
+        results = self._validate_gpkg(tmp_path, specs, row_values={"b3_dak_type": None})
+        assert results.file_ok is False
+        assert results.schema_valid is True
+        assert results.values_valid is False
+        assert results.geometry_valid is True
+        assert results.value_errors == {
+            "building_multisurface_lod0": {
+                "attribute__b3_dak_type": {"INCORRECT_NULLABLE": 1}
+            }
+        }
+
+    def test_invalid_encoded_values_fail_values(self, tmp_path, specs, offline_gdal):
+        for attr, value, outcome in (
+            ("geconstateerd", 2, "INCORRECT_VALUE"),
+            ("b3_val3dity_lod12", "not json", "INCORRECT_VALUE"),
+            ("b3_dak_type", "invalid-roof", "INCORRECT_VALUE"),
+            ("begingeldigheid", "2023-13-01", "INCORRECT_VALUE"),
+        ):
+            workdir = tmp_path / attr
+            workdir.mkdir()
+            results = self._validate_gpkg(workdir, specs, row_values={attr: value})
+            assert results.file_ok is False, attr
+            assert results.schema_valid is True, attr
+            assert results.values_valid is False, attr
+            column = f"attribute__{attr}"
+            value_errors = results.value_errors
+            assert value_errors is not None
+            assert value_errors["building_multisurface_lod0"][column] == {outcome: 1}, (
+                attr
+            )
+
+    def test_non_table1_declared_type_fails_schema(self, tmp_path, specs, offline_gdal):
+        results = self._validate_gpkg(
+            tmp_path,
+            specs,
+            declared_overrides={
+                "building_multisurface_lod0.attribute__b3_dak_type": "VARCHAR(20)"
+            },
+        )
+        assert results.file_ok is False
+        assert results.schema_valid is False
+        assert results.values_valid is True
+        assert any(
+            r.attribute_name == "building_multisurface_lod0.attribute__b3_dak_type"
+            and r.outcome == AttributeValidationOutcome.INCORRECT_DATA_TYPE
+            for r in results.attributes_with_errors.results.values()
+            for r in r
+        )
+
+    def test_table1_equivalences_pass_schema(self, tmp_path, specs, offline_gdal):
+        """BOOLEAN declared as INTEGER (writer contract) and MEDIUMINT for an
+        integer attribute both pass the schema tier."""
+        results = self._validate_gpkg(
+            tmp_path,
+            specs,
+            declared_overrides={
+                "building_multisurface_lod0.attribute__geconstateerd": "INTEGER",
+                "building_multisurface_lod0.attribute__b3_bouwlagen": "MEDIUMINT",
+            },
+        )
+        assert results.schema_valid is True
+        assert results.file_ok is True
+
+    def test_boolean_two_fails_values_but_not_schema(
+        self, tmp_path, specs, offline_gdal
+    ):
+        results = self._validate_gpkg(tmp_path, specs, row_values={"geconstateerd": 2})
+        assert results.schema_valid is True
+        assert results.values_valid is False
+        assert results.file_ok is False
+
+    def test_corrupt_geometry_registration_fails_schema(
+        self, tmp_path, specs, offline_gdal
+    ):
+        def corrupt(con):
+            con.execute(
+                "UPDATE gpkg_geometry_columns SET geometry_type_name = 'POINT' "
+                "WHERE table_name = 'building_multisurface_lod0'"
+            )
+
+        results = self._validate_gpkg(tmp_path, specs, post=corrupt)
+        assert results.schema_valid is False
+        assert results.file_ok is False
+        assert any(
+            "gpkg_geometry_columns" in name
+            for name in results.attributes_with_errors.results
+        )
+
+    def test_self_intersecting_footprint_fails_geometry(
+        self, tmp_path, specs, offline_gdal
+    ):
+        import gpkg_tile
+
+        bowtie = [(0, 0, 0), (10, 10, 0), (10, 0, 0), (0, 10, 0), (0, 0, 0)]
+        results = self._validate_gpkg(
+            tmp_path,
+            specs,
+            footprint_wkb=gpkg_tile.wkb_multipolygonz([[bowtie]]),
+        )
+        assert results.geometry_valid is False
+        assert results.nr_invalid_2d_geom == 1
+        assert results.schema_valid is True
+        assert results.values_valid is True
+        assert results.file_ok is False
+
+    def test_empty_footprint_layer_passes_with_zero(
+        self, tmp_path, specs, offline_gdal
+    ):
+        results = self._validate_gpkg(tmp_path, specs, empty_footprint=True)
+        assert results.geometry_valid is True
+        assert results.nr_invalid_2d_geom == 0
+        assert results.file_ok is True
+
+    def test_missing_footprint_layer_cannot_pass(self, tmp_path, specs, offline_gdal):
+        results = self._validate_gpkg(
+            tmp_path, specs, drop_layers=("building_multisurface_lod0",)
+        )
+        assert results.geometry_valid is None
+        assert results.nr_invalid_2d_geom is None
+        assert results.schema_valid is False
+        assert results.file_ok is False
+        assert results.asdict()["gpkg_geometry_valid"] is None
+
+    def test_failed_geometry_query_cannot_pass(
+        self, tmp_path, specs, offline_gdal, monkeypatch
+    ):
+        def boom(runner, path, sql, member=None):
+            raise RuntimeError("ogrinfo exploded")
+
+        monkeypatch.setattr(offline_gdal, "ogr_sql_rows", boom)
+        results = self._validate_gpkg(tmp_path, specs)
+        assert results.geometry_valid is None
+        assert results.nr_invalid_2d_geom is None
+        assert results.schema_valid is True
+        assert results.values_valid is True
+        assert results.file_ok is False
+
+    def test_vertical_wall_does_not_affect_footprint_validity(
+        self, tmp_path, specs, offline_gdal
+    ):
+        """A vertical semantic face collapses to a line in XY; the 2D criterion
+        uses the LoD0 footprint layer only."""
+        import gpkg_tile
+
+        wall = gpkg_tile.wkb_polygonz(
+            [[(0, 0, 0), (0, 0, 10), (10, 0, 10), (10, 0, 0), (0, 0, 0)]]
+        )
+
+        def add_wall(con):
+            con.execute(
+                "INSERT INTO semantics (id, cityobject_id, geometry_id, semantic_id, "
+                "primitive_ix, geometry_type, geometry_lod, semantic_type, geom) "
+                "VALUES (1, 'x', 1, 1, 0, 'Wall', '2.2', 'Wall', ?)",
+                (gpkg_tile.gpkg_blob(wall),),
+            )
+
+        results = self._validate_gpkg(tmp_path, specs, post=add_wall)
+        assert results.geometry_valid is True
+        assert results.nr_invalid_2d_geom == 0
+        assert results.file_ok is True
+
+    def test_real_gdal_inspection(self, tmp_path, specs):
+        """Run the inspection through a real ogrinfo when it is available."""
+        import os
+        from shutil import which
+
+        from bag3d.common.resources.executables import CommandRunner
+        import bag3d.export.assets.export.inspect_geopackage as igp
+        import gpkg_tile
+
+        exe = which(os.getenv("EXE_PATH_OGRINFO", "ogrinfo"))
+        if not exe:
+            pytest.skip("ogrinfo is not available")
+        tile = gpkg_tile.make_tile(tmp_path / "t.gpkg", specs)
+        inspection = igp.inspect_geopackage(
+            tile, specs, CommandRunner(exes={"ogrinfo": exe})
+        )
+        assert inspection.failures == []
+        assert inspection.geometry_valid is True
+        assert inspection.counts["nr_invalid_2d_geom"] == 0
+        assert inspection.value_errors == {}
+        assert inspection.values_complete is True
+        assert list(gpkg_validate_attributes(specs, inspection.info)) == []
+
+        bowtie = [(0, 0, 0), (10, 10, 0), (10, 0, 0), (0, 10, 0), (0, 0, 0)]
+        tile = gpkg_tile.make_tile(
+            tmp_path / "bowtie.gpkg",
+            specs,
+            footprint_wkb=gpkg_tile.wkb_multipolygonz([[bowtie]]),
+        )
+        inspection = igp.inspect_geopackage(
+            tile, specs, CommandRunner(exes={"ogrinfo": exe})
+        )
+        assert inspection.geometry_valid is False
+        assert inspection.counts["nr_invalid_2d_geom"] == 1
