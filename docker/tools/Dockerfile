@@ -25,35 +25,7 @@ RUN --mount=type=cache,target=/root/.npm \
 
 FROM ubuntu:24.04 AS dependencies
 
-ARG VERSION=latest
-ARG JOBS=2
 ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
-
-ARG GDAL_VERSION
-ARG PROJ_VERSION
-ARG GEOS_VERSION
-ARG GEOTIFF_VERSION
-ARG LASTOOLS_VERSION
-ARG PDAL_VERSION
-ARG VAL3DITY_VERSION
-ARG CJIO_VERSION
-
-ENV GDAL_VERSION=$GDAL_VERSION
-ENV PROJ_VERSION=$PROJ_VERSION
-ENV GEOS_VERSION=$GEOS_VERSION
-ENV GEOTIFF_VERSION=$GEOTIFF_VERSION
-ENV LASTOOLS_VERSION=$LASTOOLS_VERSION
-ENV PDAL_VERSION=$PDAL_VERSION
-ENV VAL3DITY_VERSION=$VAL3DITY_VERSION
-ENV CJIO_VERSION=$CJIO_VERSION
-
-LABEL org.opencontainers.image.authors="Balázs Dukai <balazs.dukai@3dgi.nl>"
-LABEL org.opencontainers.image.vendor="3DBAG"
-LABEL org.opencontainers.image.title="3dbag-pipeline-tools"
-LABEL org.opencontainers.image.description="Builder image for building the 3dbag-pipeline workflow images, also containing all the external tools that are required by the pipeline (roofer, GDAL etc.). Plus, it contains the dagster packages and the virtual environment for running a dagster grpc server for the workflow packages."
-LABEL org.opencontainers.image.version=$VERSION
-LABEL org.opencontainers.image.licenses="(MIT OR Apache-2.0)"
-
 
 RUN --mount=target=/var/lib/apt/lists,type=cache,sharing=locked \
     --mount=target=/var/cache/apt,type=cache,sharing=locked \
@@ -78,32 +50,87 @@ COPY --from=uv-source /uv /bin/uv
 RUN uv python install 3.12
 
 RUN mkdir -p $BAG3D_PIPELINE_LOCATION/tools
-COPY ./tools-build.sh $BAG3D_PIPELINE_LOCATION
-COPY ./tools-test.sh $BAG3D_PIPELINE_LOCATION
 
 
 FROM dependencies AS tools
-ARG JOBS=2
+ARG JOBS=4
 ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
 
+COPY ./tools-build.sh $BAG3D_PIPELINE_LOCATION
 WORKDIR $BAG3D_PIPELINE_LOCATION/tools
+
+ARG PROJ_VERSION
 RUN bash $BAG3D_PIPELINE_LOCATION/tools-build.sh \
     --dir $BAG3D_PIPELINE_LOCATION/tools \
-    --build-gdal \
-    --build-lastools \
-    --build-pdal \
-    --build-val3dity \
-    --build-cjio \
     --build-proj \
     --jobs $JOBS \
     --clean
 
+ARG GDAL_VERSION
+RUN bash $BAG3D_PIPELINE_LOCATION/tools-build.sh \
+    --dir $BAG3D_PIPELINE_LOCATION/tools \
+    --build-gdal \
+    --jobs $JOBS \
+    --clean
+
+ARG PDAL_VERSION
+RUN bash $BAG3D_PIPELINE_LOCATION/tools-build.sh \
+    --dir $BAG3D_PIPELINE_LOCATION/tools \
+    --build-pdal \
+    --jobs $JOBS \
+    --clean
+
+ARG LASTOOLS_VERSION
+RUN bash $BAG3D_PIPELINE_LOCATION/tools-build.sh \
+    --dir $BAG3D_PIPELINE_LOCATION/tools \
+    --build-lastools \
+    --jobs $JOBS \
+    --clean
+
+ARG VAL3DITY_VERSION
+RUN bash $BAG3D_PIPELINE_LOCATION/tools-build.sh \
+    --dir $BAG3D_PIPELINE_LOCATION/tools \
+    --build-val3dity \
+    --jobs $JOBS \
+    --clean
+
+ARG CJIO_VERSION
+RUN bash $BAG3D_PIPELINE_LOCATION/tools-build.sh \
+    --dir $BAG3D_PIPELINE_LOCATION/tools \
+    --build-cjio \
+    --clean
+
 ENV GDAL_DATA=$BAG3D_PIPELINE_LOCATION/tools/share/gdal
 ENV PROJ_DATA=$BAG3D_PIPELINE_LOCATION/tools/share/proj
-RUN echo $BAG3D_PIPELINE_LOCATION/tools/lib >> /etc/ld.so.conf.d/3dbag-pipeline-tools.conf
+RUN echo $BAG3D_PIPELINE_LOCATION/tools/lib >> /etc/ld.so.conf.d/3dbag-pipeline-tools.conf && \
+    ldconfig && \
+    apt-get -y remove \
+      make ninja-build gcc g++ cmake wget autoconf-archive autoconf libtool curl && \
+    apt-get -y clean && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* $HOME/.cache/*
 
-FROM tools AS tyler
-ARG JOBS=2
+
+FROM tools AS dagster
+
+ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
+
+# Activate the virtual environment
+ENV VIRTUAL_ENV=$BAG3D_PIPELINE_LOCATION/venv
+ENV PATH=$VIRTUAL_ENV/bin:$PATH
+# Set DAGSTER_HOME, because the dagster grpc server needs it
+ENV DAGSTER_HOME=/opt/dagster/dagster_home/
+
+RUN mkdir -p $DAGSTER_HOME && \
+    touch $DAGSTER_HOME/dagster.yaml
+
+# Create a virtual environment, otherwise python complains
+RUN uv venv --python 3.12 $VIRTUAL_ENV
+# Install packages into the virtual environment
+COPY docker/tools/requirements.txt .
+RUN --mount=type=cache,mode=0755,target=/root/.cache/uv uv pip install -r requirements.txt
+
+
+FROM dagster AS tyler
 ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
 
 COPY --from=tyler-source /lib/ /tyler/lib/
@@ -124,46 +151,13 @@ RUN echo /tyler/usr/local/lib >> /etc/ld.so.conf.d/tyler.conf; \
     echo /tyler/lib64 >> /etc/ld.so.conf.d/tyler.conf; \
     ldconfig
 
-FROM tyler AS roofer
-ARG JOBS=2
-ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
 
-# Roofer's Nix loader and runtime dependencies require this exact store path.
-COPY --from=roofer-source /nix/store/ /nix/store/
-COPY --from=roofer-source /bin/roofer $BAG3D_PIPELINE_LOCATION/tools/bin/roofer-nix
-
-# Keep Roofer's bundled GDAL/PROJ resources separate from the Ubuntu tools.
-RUN printf '%s\n' '#!/bin/sh' \
-      'unset PROJ_DATA PROJ_LIB GDAL_DATA GDAL_DRIVER_PATH LD_LIBRARY_PATH' \
-      'exec "$(dirname "$0")/roofer-nix" "$@"' \
-      > "$BAG3D_PIPELINE_LOCATION/tools/bin/roofer" && \
-    chmod +x "$BAG3D_PIPELINE_LOCATION/tools/bin/roofer"
-
-FROM roofer AS dagster
-
-ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
-
-# Activate the virtual environment
-ENV VIRTUAL_ENV=$BAG3D_PIPELINE_LOCATION/venv
-ENV PATH=$VIRTUAL_ENV/bin:$PATH
-# Set DAGSTER_HOME, because the dagster grpc server needs it
-ENV DAGSTER_HOME=/opt/dagster/dagster_home/
-
-RUN mkdir -p $DAGSTER_HOME && \
-    touch $DAGSTER_HOME/dagster.yaml
-
-# Create a virtual environment, otherwise python complains
-RUN uv venv --python 3.12 $VIRTUAL_ENV
-# Install packages into the virtual environment
-COPY docker/tools/requirements.txt .
-RUN --mount=type=cache,mode=0755,target=/root/.cache/uv uv pip install -r requirements.txt
-
-
-FROM dagster AS cjval
+FROM tyler AS cjval
 
 ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
 
 COPY --from=cjval-source /usr/local/bin/cjval $BAG3D_PIPELINE_LOCATION/tools/bin/cjval
+
 
 FROM cjval AS cjconvert
 
@@ -184,12 +178,33 @@ RUN printf '%s\n' '#!/bin/sh' 'tools_dir=$(dirname "$0")/..' \
     chmod +x "$BAG3D_PIPELINE_LOCATION/tools/bin/3d-tiles-validator"
 ENV EXE_PATH_3D_TILES_VALIDATOR=$BAG3D_PIPELINE_LOCATION/tools/bin/3d-tiles-validator
 
-FROM cjconvert AS test-tools
-# Clean up the image
-RUN rm -rf $HOME/.cache/*; \
-    apt-get -y remove \
-      make ninja-build gcc g++ cmake wget autoconf-archive autoconf libtool curl; \
-    apt-get -y clean; \
-    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*;
 
+FROM cjconvert AS roofer
+ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
+
+# Roofer's Nix loader and runtime dependencies require this exact store path.
+COPY --from=roofer-source /nix/store/ /nix/store/
+COPY --from=roofer-source /bin/roofer $BAG3D_PIPELINE_LOCATION/tools/bin/roofer-nix
+
+# Keep Roofer's bundled GDAL/PROJ resources separate from the Ubuntu tools.
+RUN printf '%s\n' '#!/bin/sh' \
+      'unset PROJ_DATA PROJ_LIB GDAL_DATA GDAL_DRIVER_PATH LD_LIBRARY_PATH' \
+      'exec "$(dirname "$0")/roofer-nix" "$@"' \
+      > "$BAG3D_PIPELINE_LOCATION/tools/bin/roofer" && \
+    chmod +x "$BAG3D_PIPELINE_LOCATION/tools/bin/roofer"
+
+
+FROM roofer AS test-tools
+ARG BAG3D_PIPELINE_LOCATION=/opt/3dbag-pipeline
+
+COPY ./tools-test.sh $BAG3D_PIPELINE_LOCATION
 RUN bash $BAG3D_PIPELINE_LOCATION/tools-test.sh --dir $BAG3D_PIPELINE_LOCATION/tools
+
+# Apply the mutable tools-image version label last so bumping it never busts build cache.
+ARG VERSION=latest
+LABEL org.opencontainers.image.authors="Balázs Dukai <balazs.dukai@3dgi.nl>"
+LABEL org.opencontainers.image.vendor="3DBAG"
+LABEL org.opencontainers.image.title="3dbag-pipeline-tools"
+LABEL org.opencontainers.image.description="Builder image for building the 3dbag-pipeline workflow images, also containing all the external tools that are required by the pipeline (roofer, GDAL etc.). Plus, it contains the dagster packages and the virtual environment for running a dagster grpc server for the workflow packages."
+LABEL org.opencontainers.image.version=$VERSION
+LABEL org.opencontainers.image.licenses="(MIT OR Apache-2.0)"
