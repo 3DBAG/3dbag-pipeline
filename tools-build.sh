@@ -23,13 +23,16 @@ build_val3dity=false
 build_cjval=false
 build_cjio=false
 
-geos_version="${GEOS_VERSION:?GEOS_VERSION must be set from 3dbag-manifest.json}"
-geotiff_version="${GEOTIFF_VERSION:?GEOTIFF_VERSION must be set from 3dbag-manifest.json}"
-proj_version="${PROJ_VERSION:?PROJ_VERSION must be set from 3dbag-manifest.json}"
-lastools_version="${LASTOOLS_VERSION:?LASTOOLS_VERSION must be set from 3dbag-manifest.json}"
-gdal_version="${GDAL_VERSION:?GDAL_VERSION must be set from 3dbag-manifest.json}"
-pdal_version="${PDAL_VERSION:?PDAL_VERSION must be set from 3dbag-manifest.json}"
-val3dity_version="${VAL3DITY_VERSION:?VAL3DITY_VERSION must be set from 3dbag-manifest.json}"
+# Version variables are validated per enabled tool below so individual tools
+# can be built in isolated Docker layers without requiring unrelated args.
+geos_version="${GEOS_VERSION:-}"
+geotiff_version="${GEOTIFF_VERSION:-}"
+proj_version="${PROJ_VERSION:-}"
+lastools_version="${LASTOOLS_VERSION:-}"
+gdal_version="${GDAL_VERSION:-}"
+pdal_version="${PDAL_VERSION:-}"
+val3dity_version="${VAL3DITY_VERSION:-}"
+cjio_version="${CJIO_VERSION:-}"
 
 jobs=8
 root_dir=$PWD
@@ -175,6 +178,7 @@ if [ "$build_tyler_db" = true ] ; then
 fi
 
 if [ "$build_geos" = true ] ; then
+  geos_version="${GEOS_VERSION:?GEOS_VERSION must be set from 3dbag-manifest.json}"
   rm -rf geos-${geos_version}
   wget --no-verbose https://download.osgeo.org/geos/geos-${geos_version}.tar.bz2
   tar xfj geos-${geos_version}.tar.bz2
@@ -194,6 +198,7 @@ if [ "$build_geos" = true ] ; then
 fi
 
 if [ "$build_lastools" = true ] ; then
+  lastools_version="${LASTOOLS_VERSION:?LASTOOLS_VERSION must be set from 3dbag-manifest.json}"
   printf "\n\nInstalling LAStools...\n\n"
   cd $root_dir || exit
   rm -rf LAStools
@@ -214,6 +219,7 @@ if [ "$build_lastools" = true ] ; then
 fi
 
 if [ "$build_proj" = true ] ; then
+  proj_version="${PROJ_VERSION:?PROJ_VERSION must be set from 3dbag-manifest.json}"
   printf "\n\nInstalling proj...\n\n"
   cd $root_dir || exit
   rm -rf proj-${proj_version}
@@ -232,6 +238,7 @@ if [ "$build_proj" = true ] ; then
 fi
 
 if [ "$build_geotiff" = true ] ; then
+  geotiff_version="${GEOTIFF_VERSION:?GEOTIFF_VERSION must be set from 3dbag-manifest.json}"
   printf "\n\nInstalling GeoTIFF...\n\n"
   cd $root_dir || exit
   rm -rf libgeotiff-${geotiff_version}
@@ -251,6 +258,7 @@ if [ "$build_geotiff" = true ] ; then
 fi
 
 if [ "$build_gdal" = true ] ; then
+  gdal_version="${GDAL_VERSION:?GDAL_VERSION must be set from 3dbag-manifest.json}"
   printf "\n\nInstalling GDAL...\n\n"
   cd $root_dir || exit
   rm -rf gdal-${gdal_version}
@@ -273,6 +281,7 @@ if [ "$build_gdal" = true ] ; then
 fi
 
 if [ "$build_pdal" = true ] ; then
+  pdal_version="${PDAL_VERSION:?PDAL_VERSION must be set from 3dbag-manifest.json}"
   printf "\n\nInstalling PDAL...\n\n"
   cd $root_dir || exit
   rm -rf PDAL-${pdal_version}-src
@@ -292,6 +301,7 @@ if [ "$build_pdal" = true ] ; then
 fi
 
 if [ "$build_val3dity" = true ] ; then
+  val3dity_version="${VAL3DITY_VERSION:?VAL3DITY_VERSION must be set from 3dbag-manifest.json}"
   printf "\n\nInstalling Val3dity...\n\n"
   cd $root_dir || exit
   src="val3dity-${val3dity_version}"
@@ -312,10 +322,11 @@ if [ "$build_cjval" = true ] ; then
 fi
 
 if [ "$build_cjio" = true ] ; then
+  cjio_version="${CJIO_VERSION:?CJIO_VERSION must be set from 3dbag-manifest.json}"
   printf "\n\nInstalling cjio...\n\n"
   export PIPX_HOME="$root_dir/.pipx"
   export PIPX_BIN_DIR="$root_dir/bin"
-  pipx install "cjio==${CJIO_VERSION:-0.9.0}"
+  pipx install "cjio==${cjio_version}"
   pipx ensurepath
 fi
 
@@ -323,21 +334,13 @@ if [ "$clean_up" = true ] ; then
   cd $root_dir || exit
   printf "\n\nDeleting build artifacts...\n\n"
 
-  rm geos-${geos_version}.tar.bz2 || true
-  rm -rf geos-${geos_version} || true
-  rm LAStools.zip || true
-  rm -rf LAStools-${lastools_version} || true
-  rm proj-${proj_version}.tar.gz || true
-  rm -rf proj-${proj_version} || true
-  rm gdal-${gdal_version}.tar.gz || true
-  rm -rf gdal-${gdal_version} || true
-  rm gdal-${gdal_version}.tar.gz || true
-  rm -rf gdal-${gdal_version} || true
-  rm libgeotiff-${geotiff_version}.tar.gz || true
-  rm -rf libgeotiff-${geotiff_version} || true
-  rm PDAL-${pdal_version}-src.tar.gz || true
-  rm -rf PDAL-${pdal_version}-src || true
-  rm -rf val3dity-${val3dity_version} || true
+  [ -n "$geos_version" ] && rm -rf "geos-${geos_version}" "geos-${geos_version}.tar.bz2" || true
+  [ -n "$lastools_version" ] && rm -rf "LAStools-${lastools_version}" LAStools.zip || true
+  [ -n "$proj_version" ] && rm -rf "proj-${proj_version}" "proj-${proj_version}.tar.gz" || true
+  [ -n "$gdal_version" ] && rm -rf "gdal-${gdal_version}" "gdal-${gdal_version}.tar.gz" || true
+  [ -n "$geotiff_version" ] && rm -rf "libgeotiff-${geotiff_version}" "libgeotiff-${geotiff_version}.tar.gz" || true
+  [ -n "$pdal_version" ] && rm -rf "PDAL-${pdal_version}-src" "PDAL-${pdal_version}-src.tar.gz" || true
+  [ -n "$val3dity_version" ] && rm -rf "val3dity-${val3dity_version}" "val3dity-${val3dity_version}.zip" || true
   rm -rf build || true
   rm -rf vcpkg || true
 fi
