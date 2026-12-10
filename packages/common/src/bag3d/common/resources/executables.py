@@ -474,7 +474,7 @@ class CjconvertResource(ConfigurableResource):
 class ValidationResource(ConfigurableResource):
     """
     A ValidationResource can be configured by providing the paths to
-    the val3dity, cjval and cjio executables on the local system.
+    the val3dity, cjval, cjio and Cesium 3D Tiles validator executables.
 
     For the local exes you can use:
 
@@ -491,6 +491,11 @@ class ValidationResource(ConfigurableResource):
     exe_val3dity: str | None = None
     exe_cjval: str | None = None
     exe_cjio: str | None = None
+    exe_3d_tiles_validator: str = Field(
+        default_factory=lambda: os.getenv(
+            "EXE_PATH_3D_TILES_VALIDATOR", "3d-tiles-validator"
+        )
+    )
 
     @property
     def exes(self) -> dict[str, str]:
@@ -501,6 +506,7 @@ class ValidationResource(ConfigurableResource):
             "val3dity": self.exe_val3dity,
             "cjval": self.exe_cjval,
             "cjio": self.exe_cjio,
+            "3d-tiles-validator": self.exe_3d_tiles_validator,
         }
 
     @property

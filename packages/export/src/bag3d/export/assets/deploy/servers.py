@@ -12,6 +12,7 @@ from pathlib import Path
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.server_transfer import ServerTransferResource
 from bag3d.common.resources.files import FileStoreResource
+from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.common.resources.version import read_release_identity
 from bag3d.common.utils.lineage import (
     INPUTS,
@@ -33,7 +34,9 @@ from dagster import (
     asset,
     get_dagster_logger,
 )
+from psycopg.conninfo import make_conninfo
 
+from bag3d.export.assets.export.national_geopackage import GEOPACKAGE_MEMBER
 from bag3d.export.assets.export.validate import TileResults
 from bag3d.export.lineage import PUBLISHED_ASSETS, RETIRED_FILES, export_key
 
@@ -277,6 +280,7 @@ def webservice_publication(
     computation_db: DatabaseResource,
     publication_server: ServerTransferResource,
     publication_db: DatabaseResource,
+    specs: Specs3DBAGResource,
 ) -> Output[tuple[str, str, str, str]]:
     """
     Load the layers for WFS, WMS to the database on the publication server.
@@ -286,7 +290,8 @@ def webservice_publication(
     """
     schema = "webservice_dev"
     deploy_dir, _ = transfer_to_publication
-    archive = deploy_dir / "3dbag_nl.gpkg.zip"
+    archive = deploy_dir / f"{GEOPACKAGE_MEMBER}.zip"
+    dataset = f"/vsizip/{{{archive}}}/{GEOPACKAGE_MEMBER}"
     database = f"{publication_db.host}:{publication_db.port}/{publication_db.dbname}"
     psql = [
         "psql",
@@ -318,49 +323,81 @@ def webservice_publication(
     def execute_sql(statement: str, operation: str) -> None:
         run_remote(shlex.join([*psql, "-c", statement]), operation)
 
+    layers = [container.name for container in specs.geopackage.containers]
+    inventory = json.loads(
+        run_remote(
+            shlex.join(
+                [
+                    "/opt/bin/ogrinfo",
+                    "-ro",
+                    "-json",
+                    "-so",
+                    "-al",
+                    "-nocount",
+                    "-noextent",
+                    dataset,
+                ]
+            ),
+            f"Inspect the layer inventory of {archive}",
+            hide=True,
+        )
+    )
+    observed = [layer["name"] for layer in inventory["layers"]]
+    if inventory["driverShortName"] != "GPKG" or sorted(observed) != sorted(layers):
+        raise ValueError(
+            f"Publication archive {archive} has layers {sorted(observed)}. "
+            f"Expected the GeoPackage projection {sorted(layers)}."
+        )
+
     sql = f"drop schema if exists {schema} cascade; create schema {schema};"
     execute_sql(sql, f"Recreate staging schema {schema}")
 
-    for layer in ["pand", "lod12_2d", "lod13_2d", "lod22_2d"]:
-        cmd = " ".join(
+    pg_dataset = (
+        "PG:"
+        + make_conninfo(
+            dbname=publication_db.dbname,
+            port=publication_db.port,
+            host=publication_db.host,
+            user=publication_db.user,
+        )
+        + f" active_schema={schema}"
+    )
+    for container in specs.geopackage.containers:
+        layer = container.name
+        layer_options = ["-lco", "FID64=YES"]
+        if container.kind != "hierarchy":
+            layer_options += ["-lco", "FID=id", "-lco", "GEOMETRY_NAME=geom"]
+        cmd = shlex.join(
             [
                 "PG_USE_COPY=YES",
-                "OGR_TRUNCATE=YES",
                 "/opt/bin/ogr2ogr",
+                "-update",
                 "-gt",
                 "65536",
                 "-lco",
                 "SPATIAL_INDEX=NONE",
+                *layer_options,
                 "-f",
                 "PostgreSQL",
-                f'PG:"dbname={publication_db.dbname} port={publication_db.port} host={publication_db.host} user={publication_db.user} active_schema={schema}"',
-                f"/vsizip/{archive}",
+                pg_dataset,
+                dataset,
                 layer,
-                "-nln",
-                layer + "_tmp",
             ]
         )
-        run_remote(cmd, f"Load {layer} from {archive} into {schema}.{layer}_tmp")
+        run_remote(cmd, f"Load {layer} from {archive} into {schema}.{layer}")
 
-    pand_table = PostgresTableIdentifier(schema, "pand_tmp")
-    lod12_2d_tmp = PostgresTableIdentifier(schema, "lod12_2d_tmp")
-    lod13_2d_tmp = PostgresTableIdentifier(schema, "lod13_2d_tmp")
-    lod22_2d_tmp = PostgresTableIdentifier(schema, "lod22_2d_tmp")
-    lod12_2d = PostgresTableIdentifier(schema, "lod12_2d")
-    lod13_2d = PostgresTableIdentifier(schema, "lod13_2d")
-    lod22_2d = PostgresTableIdentifier(schema, "lod22_2d")
-
-    # Create the LoD tables
     sql = load_sql(
         filename="webservice_lod.sql",
         query_params={
-            "pand_table": pand_table,
-            "lod12_2d_tmp": lod12_2d_tmp,
-            "lod13_2d_tmp": lod13_2d_tmp,
-            "lod22_2d_tmp": lod22_2d_tmp,
-            "lod12_2d": lod12_2d,
-            "lod13_2d": lod13_2d,
-            "lod22_2d": lod22_2d,
+            name: PostgresTableIdentifier(schema, name)
+            for name in (
+                "semantics",
+                "building_multisurface_lod0",
+                "cityobject_hierarchy",
+                "lod12_2d",
+                "lod13_2d",
+                "lod22_2d",
+            )
         },
     )
     sql = computation_db.connection.print_query(sql)
