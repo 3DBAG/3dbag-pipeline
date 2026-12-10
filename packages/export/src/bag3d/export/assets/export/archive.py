@@ -1,34 +1,38 @@
 import gzip
 import json
 import zipfile
+import zlib
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 from fcntl import LOCK_EX, flock
 from os import getenv
 from pathlib import Path
-from shutil import copyfile, copyfileobj
+from shutil import copyfileobj
 from tempfile import TemporaryDirectory
+from typing import Literal
 from zipfile import ZipFile
 
 from bag3d.common.resources.executables import GDALResource
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.common.resources.version import write_json_atomic
-from bag3d.common.utils.lineage import (
-    TOOLS,
-    artifact_metadata,
-    artifact_revision,
-    handoff_error,
-    executing,
-    references_metadata,
-    select_input,
-    tool_version,
-    verify_artifact,
-)
 from bag3d.common.utils.files import (
     read_nonempty_quadtree_leaves,
     tile_basename,
     tile_sidecars,
+)
+from bag3d.common.utils.lineage import (
+    TOOLS,
+    artifact_metadata,
+    artifact_revision,
+    executing,
+    handoff_error,
+    references_metadata,
+    select_input,
+    tool_version,
+    verify_artifact,
 )
 from dagster import (
     AssetExecutionContext,
@@ -157,19 +161,61 @@ def compress_files(input_tile_path: tuple[str, Path]) -> dict[str, Path]:
         ) from exc
 
 
-def _tile_formats(basename: Path) -> dict[str, tuple[Path, tuple[Path, ...]]]:
+@dataclass(frozen=True)
+class TileFormat:
+    """The archive layout of one distribution format for a single tile."""
+
+    name: str
+    target: Path
+    candidates: tuple[Path, ...]
+    kind: Literal["gzip", "zip"]
+    required: frozenset[str] = frozenset()
+    allowed: Callable[[str], bool] | None = None
+
+
+def _is_mtl_member(name: str) -> bool:
+    return name.endswith(".mtl")
+
+
+def _ifc_lods() -> tuple[str, ...]:
+    from bag3d.export.ifc.convert import LODS
+
+    return tuple(LODS)
+
+
+def _tile_formats(basename: Path) -> dict[str, TileFormat]:
+    name = basename.name
     cityjson = basename.with_suffix(".city.json")
     gpkg = basename.with_suffix(".gpkg")
     return {
-        "CityJSON": (basename.with_suffix(".city.json.gz"), (cityjson,)),
-        "GeoPackage": (basename.with_suffix(".gpkg.gz"), (gpkg,)),
-        "OBJ": (
-            basename.with_name(f"{basename.name}-obj.zip"),
-            tile_sidecars(basename, ".obj", ".mtl"),
+        "CityJSON": TileFormat(
+            "CityJSON",
+            basename.with_suffix(".city.json.gz"),
+            (cityjson,),
+            "gzip",
+            frozenset({cityjson.name}),
         ),
-        "IFC": (
-            basename.with_name(f"{basename.name}-ifc.zip"),
+        "GeoPackage": TileFormat(
+            "GeoPackage",
+            basename.with_suffix(".gpkg.gz"),
+            (gpkg,),
+            "gzip",
+            frozenset({gpkg.name}),
+        ),
+        "OBJ": TileFormat(
+            "OBJ",
+            basename.with_name(f"{name}-obj.zip"),
+            tile_sidecars(basename, ".obj", ".mtl"),
+            "zip",
+            frozenset(f"{name}-lod{lod}.obj" for lod in ("12", "13", "22")),
+            _is_mtl_member,
+        ),
+        "IFC": TileFormat(
+            "IFC",
+            basename.with_name(f"{name}-ifc.zip"),
             tile_sidecars(basename, ".ifc"),
+            "zip",
+            frozenset(f"{name}-{lod}.ifc" for lod in _ifc_lods()),
         ),
     }
 
@@ -179,42 +225,154 @@ def _compress_files(
 ) -> dict[str, Path]:
     basename = tile_basename(tiles_dir, tile_id)
     missing = {}
-    for data_format, (target, candidates) in _tile_formats(basename).items():
-        sources = [path for path in candidates if path.is_file()]
-        if not sources:
-            if not remove_sources:
-                target.unlink(missing_ok=True)
-            if not target.is_file():
-                missing[data_format] = basename
-            continue
-        resume_zip = remove_sources and target.suffix == ".zip" and target.is_file()
-        if not (resume_zip and data_format == "OBJ"):
-            with TemporaryDirectory(dir=target.parent) as directory:
-                pending = Path(directory) / target.name
-                if target.suffix == ".gz":
-                    with (
-                        sources[0].open("rb") as source,
-                        gzip.open(pending, "wb") as stream,
-                    ):
-                        copyfileobj(source, stream)
-                else:
-                    if resume_zip:
-                        copyfile(target, pending)
-                    with ZipFile(
-                        pending,
-                        "a" if resume_zip else "w",
-                        compression=zipfile.ZIP_DEFLATED,
-                        compresslevel=9,
-                    ) as archive:
-                        existing = set(archive.namelist())
-                        for source in sorted(sources):
-                            if source.name not in existing:
-                                archive.write(source, arcname=source.name)
-                pending.replace(target)
-        if remove_sources:
-            for source in sources:
-                source.unlink()
+    for data_format, fmt in _tile_formats(basename).items():
+        sources = [path for path in fmt.candidates if path.is_file()]
+        if not _compress_format(fmt, sources, remove_sources=remove_sources):
+            missing[data_format] = basename
     return missing
+
+
+def _compress_format(
+    fmt: TileFormat, sources: list[Path], *, remove_sources: bool
+) -> bool:
+    """Build ``fmt.target`` from the available sources, or resume an earlier build.
+
+    The archive is always written fresh from a complete set of sources into a
+    temporary file, verified, and only then renamed over the destination, so
+    re-exporting a tile replaces the previous archive instead of appending to it.
+    Sources are deleted only after a verified replacement is in place.
+
+    When the sources are incomplete, an existing archive is reused only if it is
+    complete and the remaining sources match its contents (an interrupted cleanup);
+    an empty, partial or corrupt archive is removed and the format reported missing.
+
+    Returns True when the tile has a complete archive, False when inputs are absent.
+    """
+    available = {
+        path.name: path
+        for path in sources
+        if path.name in fmt.required or (fmt.allowed and fmt.allowed(path.name))
+    }
+    unexpected = sorted(path.name for path in sources if path.name not in available)
+    if unexpected:
+        logger.warning(
+            "Ignoring %s files that are not part of the expected archive for tile %s: %s",
+            fmt.name,
+            fmt.target.name,
+            ", ".join(unexpected),
+        )
+
+    if fmt.required <= set(available):
+        _build_archive(fmt, available)
+        if remove_sources:
+            for source in available.values():
+                source.unlink()
+        return True
+
+    if not remove_sources:
+        # A selected export must only ever publish archives built from its verified
+        # inputs; never fall back to an archive from an earlier selection.
+        fmt.target.unlink(missing_ok=True)
+        return False
+
+    if _archive_problem(fmt.target, fmt) is None:
+        # A complete archive whose sources were only partially removed: finish the
+        # interrupted cleanup instead of reporting the inputs as missing.
+        if _members_match(fmt, available):
+            for source in available.values():
+                source.unlink()
+            return True
+        # The archive is complete but no longer matches the (partial) sources, so
+        # keep it out of the rebuild and report the format as missing.
+        return False
+    # Never treat an empty or partial archive as an existing one.
+    fmt.target.unlink(missing_ok=True)
+    return False
+
+
+def _build_archive(fmt: TileFormat, available: dict[str, Path]) -> None:
+    """Write and verify the archive, then atomically replace the destination."""
+    with TemporaryDirectory(
+        prefix=f".{fmt.target.name}-", dir=fmt.target.parent
+    ) as directory:
+        pending = Path(directory) / fmt.target.name
+        if fmt.kind == "gzip":
+            source = next(iter(available.values()))
+            with source.open("rb") as stream, gzip.open(pending, "wb") as out:
+                copyfileobj(stream, out)
+        else:
+            with ZipFile(
+                pending,
+                "w",
+                compression=zipfile.ZIP_DEFLATED,
+                compresslevel=9,
+            ) as archive:
+                for name in sorted(available):
+                    archive.write(available[name], arcname=name)
+        if problem := _archive_problem(pending, fmt):
+            raise ValueError(
+                f"New {fmt.name} archive {pending} is not valid: {problem}."
+            )
+        pending.replace(fmt.target)
+
+
+def _archive_problem(path: Path, fmt: TileFormat) -> str | None:
+    """Describe why ``path`` is not a complete, valid archive for ``fmt``."""
+    if fmt.kind == "gzip":
+        return _gzip_archive_problem(path)
+    return _zip_archive_problem(path, fmt.required, fmt.allowed)
+
+
+def _zip_archive_problem(
+    path: Path, required: frozenset[str], allowed: Callable[[str], bool] | None
+) -> str | None:
+    try:
+        with ZipFile(path) as archive:
+            infos = archive.infolist()
+            names = [info.filename for info in infos]
+            if len(names) != len(set(names)):
+                return "duplicate members"
+            if not required <= set(names):
+                return f"missing members {sorted(required - set(names))}"
+            unexpected = sorted(
+                name
+                for name in names
+                if name not in required and not (allowed and allowed(name))
+            )
+            if unexpected:
+                return f"unexpected members {unexpected}"
+            empty = sorted(info.filename for info in infos if info.file_size == 0)
+            if empty:
+                return f"empty members {empty}"
+            if (bad_member := archive.testzip()) is not None:
+                return f"corrupt member {bad_member}"
+    except (OSError, zipfile.BadZipFile) as exc:
+        return str(exc)
+    return None
+
+
+def _gzip_archive_problem(path: Path) -> str | None:
+    try:
+        total = 0
+        with gzip.open(path, "rb") as stream:
+            while chunk := stream.read(1 << 20):
+                total += len(chunk)
+    except (OSError, EOFError, zlib.error) as exc:
+        return str(exc)
+    if total == 0:
+        return "empty archive"
+    return None
+
+
+def _members_match(fmt: TileFormat, available: dict[str, Path]) -> bool:
+    if fmt.kind == "gzip":
+        source = next(iter(available.values()))
+        with gzip.open(fmt.target, "rb") as stream:
+            return stream.read() == source.read_bytes()
+    with ZipFile(fmt.target) as archive:
+        return all(
+            archive.read(name) == path.read_bytes() for name, path in available.items()
+        )
 
 
 def _compress_selected_files(input_tile_path: tuple[str, Path]) -> dict[str, Path]:
@@ -299,8 +457,8 @@ def compressed_tiles(
     if refs:
         for tile_id in tile_ids:
             basename = tile_basename(path_tiles_dir, tile_id)
-            for _, files in _tile_formats(basename).values():
-                for path in files:
+            for fmt in _tile_formats(basename).values():
+                for path in fmt.candidates:
                     if path.is_file() and str(path) not in source_paths:
                         raise handoff_error(
                             context,
@@ -318,10 +476,10 @@ def compressed_tiles(
         logger.warning("Missing export inputs by format: %s", dict(missing_counts))
 
     archives = [
-        target
+        fmt.target
         for tile_id in tile_ids
-        for target, _ in _tile_formats(tile_basename(path_tiles_dir, tile_id)).values()
-        if target.is_file()
+        for fmt in _tile_formats(tile_basename(path_tiles_dir, tile_id)).values()
+        if fmt.target.is_file()
     ]
     if refs:
         for ref in refs:
@@ -346,8 +504,8 @@ def _remove_sources(
     tile_ids: list[str], tiles_dir: Path, revisions: dict[str, str]
 ) -> None:
     for tile_id in tile_ids:
-        for _, paths in _tile_formats(tile_basename(tiles_dir, tile_id)).values():
-            for path in paths:
+        for fmt in _tile_formats(tile_basename(tiles_dir, tile_id)).values():
+            for path in fmt.candidates:
                 if (
                     path.is_file()
                     and revisions.get(str(path)) == artifact_revision(path)["revision"]
