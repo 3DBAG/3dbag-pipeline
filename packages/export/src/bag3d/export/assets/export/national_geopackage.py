@@ -19,6 +19,11 @@ from bag3d.export.assets.export.inspect_geopackage import (
     gdal_directory,
     ogr_sql_rows,
 )
+from bag3d.export.assets.export.geopackage_types import (
+    YEAR_FORMATS,
+    allowed_declared_types,
+    invalid_value_condition,
+)
 
 GEOPACKAGE_MEMBER = "3dbag_nl.gpkg"
 SRS_ID = 7415
@@ -31,12 +36,6 @@ CITYOBJECT_HIERARCHY = "cityobject_hierarchy"
 
 _INTEGER = {"id", GEOMETRY_ID, SEMANTIC_ID, "primitive_ix"}
 _NULLABLE = {"lod", "geometry_lod"}
-_STORAGE_CLASSES = {
-    "INTEGER": ("integer",),
-    "BOOLEAN": ("integer",),
-    "REAL": ("integer", "real"),
-    "TEXT": ("text",),
-}
 _EXTENT_COLUMNS = "min_x, min_y, max_x, max_y"
 
 type Extent = tuple[float, float, float, float]
@@ -307,22 +306,19 @@ def _invalid_geometry(layer: Layer) -> str:
     )
 
 
-def _invalid_value(name: str, column: Column, storage: str, layer: Layer) -> str:
+def _invalid_value(name: str, column: Column, layer: Layer) -> str:
     field = _identifier(name)
     if name == "geom":
         return _invalid_geometry(layer)
-    types = ", ".join(repr(kind) for kind in _STORAGE_CLASSES[storage])
-    conditions = [f"typeof({field}) NOT IN ({types})"]
-    if column.boolean:
-        conditions.append(f"{field} NOT IN (0, 1)")
-    if column.encoding == "%Y":
-        conditions.append(
-            f"{field} NOT BETWEEN 1000 AND 9999"
-            if storage == "INTEGER"
-            else f"{field} NOT GLOB '[0-9][0-9][0-9][0-9]' OR {field} = '0000'"
+    conditions = [
+        invalid_value_condition(
+            field,
+            column.storage,
+            encoding=column.encoding,
+            boolean=column.boolean,
+            nullable=False,
         )
-    if column.encoding == "json":
-        conditions.append(f"NOT json_valid({field})")
+    ]
     if name in _INTEGER - {"id"} or (
         layer.name == SEMANTIC_HIERARCHY and name in {"parent_id", "child_id"}
     ):
@@ -362,15 +358,12 @@ def _source_columns(
             continue
 
         storage, not_null, key = observed[name]
-        compatible_integer = storage == "INTEGER" and (
-            name == "attribute__geconstateerd"
-            and column.storage == "BOOLEAN"
-            or name == "attribute__b3_pw_datum"
-            and column.encoding == "%Y"
-            and column.storage == "TEXT"
-        )
+        # The shared Table 1 model owns the writer-contract equivalences: a
+        # BOOLEAN attribute declared as INTEGER, and a %Y year column declared
+        # as INTEGER even though it is projected as TEXT.
+        allowed = allowed_declared_types(column.storage, encoding=column.encoding)
         if (
-            (storage != column.storage and not compatible_integer)
+            storage not in allowed
             or key != column.primary_key
             or (
                 name in layer.projection.structural_columns
@@ -384,10 +377,12 @@ def _source_columns(
                 (column.storage, not column.nullable, column.primary_key),
                 observed[name],
             )
-        checks[name] = _invalid_value(name, column, storage, layer)
+        checks[name] = _invalid_value(name, column, layer)
         expressions[name] = (
             f"CAST({field} AS TEXT)"
-            if compatible_integer and column.encoding == "%Y"
+            if column.storage == "TEXT"
+            and column.encoding in YEAR_FORMATS
+            and storage != "TEXT"
             else field
         )
 

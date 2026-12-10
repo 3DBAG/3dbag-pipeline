@@ -304,3 +304,47 @@ def test_national_merges_real_converter_tiles_and_verifies_sozip(
             build()
     assert result.value.read_bytes() == previous
     assert build().metadata["merged tiles"].value == 2
+
+
+def test_national_source_checks_accept_writer_contract_tile(tmp_path):
+    """The shared Table 1 module owns the writer-contract equivalences: the
+    national merge input checks accept a BOOLEAN attribute declared as INTEGER
+    and a %Y year column declared as INTEGER."""
+    import gpkg_tile
+
+    specs = Specs3DBAGResource()
+    tile = gpkg_tile.make_tile(tmp_path / "tile.gpkg", specs)
+    layers = merger._layers(specs)
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute(
+            "ATTACH DATABASE ? AS tile", (f"{tile.absolute().as_uri()}?mode=ro",)
+        )
+        extents, _ = merger._source_inventory(db, layers, "Tile test (tile.gpkg)")
+        for name, layer in layers.items():
+            if name not in extents:
+                continue
+            count, _ = merger._source_columns(db, layer, "Tile test", extents[name])
+            assert count >= 0
+
+
+def test_national_source_checks_reject_boolean_two(tmp_path):
+    """A boolean attribute holding 2 fails the value check, not the schema."""
+    import gpkg_tile
+
+    specs = Specs3DBAGResource()
+    tile = gpkg_tile.make_tile(
+        tmp_path / "tile.gpkg", specs, row_values={"geconstateerd": 2}
+    )
+    layers = merger._layers(specs)
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute(
+            "ATTACH DATABASE ? AS tile", (f"{tile.absolute().as_uri()}?mode=ro",)
+        )
+        extents, _ = merger._source_inventory(db, layers, "Tile test (tile.gpkg)")
+        with pytest.raises(ValueError, match=r"attribute__geconstateerd.*Boolean"):
+            merger._source_columns(
+                db,
+                layers["building_multisurface_lod0"],
+                "Tile test",
+                extents["building_multisurface_lod0"],
+            )

@@ -171,10 +171,24 @@ class GPKGFileResults:
 
     Attributes:
         zip_ok (bool): Whether the file is successfully compressed.
-        file_ok (bool): Whether the GeoPackage file itself is valid.
+        file_ok (bool): Whether the GeoPackage file itself is valid. True only when
+            the schema, attribute-value and geometry checks all pass and the
+            required inspection queries succeed.
         nr_building (int): Number of building features.
         nr_buildingpart (int): Number of building part features.
-        attributes_with_errors (AttributeValidationResults): List of attribute names with the error codes that they have.
+        nr_invalid_2d_geom (int): Number of distinct invalid LoD0 footprint
+            CityObjects. From this change forward this counts the footprint layer
+            only; older releases can also reflect the semantic layer.
+        schema_valid (bool | None): GeoPackage-standard and projection schema
+            conformance. None when it could not be determined.
+        values_valid (bool | None): Attribute-value conformance in the projected
+            columns. None when it could not be fully determined.
+        geometry_valid (bool | None): LoD0 footprint validity. None when the
+            footprint layer is missing or the query failed.
+        value_errors (dict | None): Value findings aggregated by layer, column and
+            error code, serialized as JSON text in the CSV.
+        attributes_with_errors (AttributeValidationResults): Schema findings with
+            the error codes that they have.
         download (str): The URL of the file download.
         sha256 (str): The SHA256 of the zipfile.
     """
@@ -184,6 +198,10 @@ class GPKGFileResults:
     nr_building: int | None = None
     nr_buildingpart: int | None = None
     nr_invalid_2d_geom: int | None = None
+    schema_valid: bool | None = None
+    values_valid: bool | None = None
+    geometry_valid: bool | None = None
+    value_errors: dict | None = None
     attributes_with_errors: AttributeValidationResults = field(
         default_factory=AttributeValidationResults
     )
@@ -191,7 +209,11 @@ class GPKGFileResults:
     sha256: str | None = None
 
     def asdict(self) -> dict:
-        return {f"gpkg_{k}": v for k, v in self.__dict__.items()}
+        result = {f"gpkg_{k}": v for k, v in self.__dict__.items()}
+        result["gpkg_value_errors"] = (
+            json.dumps(self.value_errors) if self.value_errors is not None else None
+        )
+        return result
 
 
 @dataclass
@@ -687,16 +709,29 @@ def gpkg(
         with gzip.open(archive, "rb") as source, path.open("wb") as target:
             shutil.copyfileobj(source, target)
         results.zip_ok = True
-        info, counts, failures = inspect_geopackage(path, specs, gdal_runner)
-        for outcome in gpkg_validate_attributes(specs, info):
+        inspection = inspect_geopackage(path, specs, gdal_runner)
+        schema_outcomes = list(gpkg_validate_attributes(specs, inspection.info))
+        for outcome in schema_outcomes:
             results.attributes_with_errors.add_error(outcome)
-        for key, count in counts.items():
+        results.schema_valid = not schema_outcomes
+        results.value_errors = inspection.value_errors
+        if inspection.value_errors:
+            results.values_valid = False
+        else:
+            results.values_valid = True if inspection.values_complete else None
+        results.geometry_valid = inspection.geometry_valid
+        for key, count in inspection.counts.items():
             setattr(results, key, count)
-        for failure in failures:
+        for failure in inspection.failures:
             logger.error(
                 "GeoPackage archive %s failed validation. %s", archive, failure
             )
-        results.file_ok = not failures and results.attributes_with_errors.all_ok()
+        results.file_ok = (
+            not inspection.failures
+            and results.schema_valid is True
+            and results.values_valid is True
+            and results.geometry_valid is True
+        )
     return results
 
 

@@ -247,21 +247,39 @@ def transfer_to_publication(
 
 def _copy_columns(filename: str, header: str) -> list[str]:
     columns = next(csv.reader([header]))
-    supported = {
-        "export_index.csv": {
+    if filename == "export_index.csv":
+        supported = {
             "tile_id",
             "has_cityjson",
             "has_gpkg",
             "has_ifc",
             "has_obj",
             "wkt",
-        },
-        "validate_compressed_files.csv": set(TileResults().fieldnames()),
-    }[filename]
-    legacy = {
-        key for key in supported if key != "has_ifc" and not key.startswith("ifc_")
-    }
-    if len(columns) != len(set(columns)) or set(columns) not in (supported, legacy):
+        }
+        accepted = {
+            frozenset(supported),
+            frozenset(supported - {"has_ifc"}),
+        }
+    else:
+        # Accept the new header, the current header with IFC (before the
+        # GeoPackage check columns were added), and the pre-IFC header.
+        current = set(TileResults().fieldnames())
+        gpkg_checks = {
+            "gpkg_schema_valid",
+            "gpkg_values_valid",
+            "gpkg_geometry_valid",
+            "gpkg_value_errors",
+        }
+        with_ifc = current - gpkg_checks
+        pre_ifc = (
+            with_ifc - {"has_ifc"} - {key for key in with_ifc if key.startswith("ifc_")}
+        )
+        accepted = {
+            frozenset(current),
+            frozenset(with_ifc),
+            frozenset(pre_ifc),
+        }
+    if len(columns) != len(set(columns)) or frozenset(columns) not in accepted:
         raise ValueError(f"Unsupported CSV columns in {filename}: {columns}")
     return columns
 
