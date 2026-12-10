@@ -65,6 +65,9 @@ from bag3d.export.lineage import (
 
 logger = get_dagster_logger("export.metadata")
 
+EXPORT_INDEX_FORMAT_FIELDS = ("has_cityjson", "has_gpkg", "has_ifc", "has_obj")
+EXPORT_INDEX_FIELDS = ["tile_id", *EXPORT_INDEX_FORMAT_FIELDS, "wkt"]
+
 
 def read_export_edition(metadata_path: Path) -> str:
     """Read the release edition from the generated metadata file."""
@@ -399,15 +402,16 @@ def export_index(
     path_export_index = path_export_dir.joinpath("export_index.csv")
     path_tiles_dir = path_export_dir / tiles_dir.name
 
-    format_fields = ("has_cityjson", "has_gpkg", "has_ifc", "has_obj")
+    format_fields = EXPORT_INDEX_FORMAT_FIELDS
     indexed_tiles = 0
     missing_formats: dict[str, int] = {field: 0 for field in format_fields}
     with export_inputs(
         context, CITYJSON, GPKG, OBJ, IFC, **{QUADTREE: merged_quadtree}
     ) as refs:
         with path_export_index.open("w") as fw:
-            fieldnames = ["tile_id", *format_fields, "wkt"]
-            csvwriter = csv.DictWriter(fw, fieldnames=fieldnames, extrasaction="ignore")
+            csvwriter = csv.DictWriter(
+                fw, fieldnames=EXPORT_INDEX_FIELDS, extrasaction="ignore"
+            )
             csvwriter.writeheader()
             try:
                 for result in check_export_results(

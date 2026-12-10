@@ -36,6 +36,7 @@ from dagster import (
 )
 from psycopg.conninfo import make_conninfo
 
+from bag3d.export.assets.export.metadata import EXPORT_INDEX_FIELDS
 from bag3d.export.assets.export.national_geopackage import GEOPACKAGE_MEMBER
 from bag3d.export.assets.export.validate import TileResults
 from bag3d.export.lineage import PUBLISHED_ASSETS, RETIRED_FILES, export_key
@@ -246,40 +247,17 @@ def transfer_to_publication(
 
 
 def _copy_columns(filename: str, header: str) -> list[str]:
+    """Validate the CSV header against the single header the export emits.
+
+    The names and their order must match the producer exactly; anything else
+    (unknown, duplicate, missing, or reordered columns) is rejected.
+    """
     columns = next(csv.reader([header]))
     if filename == "export_index.csv":
-        supported = {
-            "tile_id",
-            "has_cityjson",
-            "has_gpkg",
-            "has_ifc",
-            "has_obj",
-            "wkt",
-        }
-        accepted = {
-            frozenset(supported),
-            frozenset(supported - {"has_ifc"}),
-        }
+        expected = EXPORT_INDEX_FIELDS
     else:
-        # Accept the new header, the current header with IFC (before the
-        # GeoPackage check columns were added), and the pre-IFC header.
-        current = set(TileResults().fieldnames())
-        gpkg_checks = {
-            "gpkg_schema_valid",
-            "gpkg_values_valid",
-            "gpkg_geometry_valid",
-            "gpkg_value_errors",
-        }
-        with_ifc = current - gpkg_checks
-        pre_ifc = (
-            with_ifc - {"has_ifc"} - {key for key in with_ifc if key.startswith("ifc_")}
-        )
-        accepted = {
-            frozenset(current),
-            frozenset(with_ifc),
-            frozenset(pre_ifc),
-        }
-    if len(columns) != len(set(columns)) or frozenset(columns) not in accepted:
+        expected = TileResults().fieldnames()
+    if columns != expected:
         raise ValueError(f"Unsupported CSV columns in {filename}: {columns}")
     return columns
 

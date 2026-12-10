@@ -44,30 +44,18 @@ WITH validate_compressed_files_cast AS (SELECT tile_id::text
                                              , CASE
                                                    WHEN cj_errors_lod12 ISNULL OR
                                                         length(cj_errors_lod12) = 0
-                                                       THEN NULL::int[]
-                                                   ELSE string_to_array(replace(
-                                                                                replace(cj_errors_lod12, '[', ''),
-                                                                                ']',
-                                                                                ''),
-                                                                        ',')::int[] END            AS cj_errors_lod12
+                                                       THEN NULL::jsonb
+                                                   ELSE cj_errors_lod12::jsonb END             AS cj_errors_lod12
                                              , CASE
                                                    WHEN cj_errors_lod13 ISNULL OR
                                                         length(cj_errors_lod13) = 0
-                                                       THEN NULL::int[]
-                                                   ELSE string_to_array(replace(
-                                                                                replace(cj_errors_lod13, '[', ''),
-                                                                                ']',
-                                                                                ''),
-                                                                        ',')::int[] END            AS cj_errors_lod13
+                                                       THEN NULL::jsonb
+                                                   ELSE cj_errors_lod13::jsonb END             AS cj_errors_lod13
                                              , CASE
                                                    WHEN cj_errors_lod22 ISNULL OR
                                                         length(cj_errors_lod22) = 0
-                                                       THEN NULL::int[]
-                                                   ELSE string_to_array(replace(
-                                                                                replace(cj_errors_lod22, '[', ''),
-                                                                                ']',
-                                                                                ''),
-                                                                        ',')::int[] END            AS cj_errors_lod22
+                                                       THEN NULL::jsonb
+                                                   ELSE cj_errors_lod22::jsonb END             AS cj_errors_lod22
                                              , CASE
                                                    WHEN
                                                        cj_nr_mismatch_errors_lod12 ISNULL OR
@@ -99,16 +87,12 @@ WITH validate_compressed_files_cast AS (SELECT tile_id::text
                                              , CASE
                                                    WHEN cj_attributes_with_errors ISNULL OR
                                                          length(cj_attributes_with_errors) = 0
-                                                         THEN NULL::text[]
-                                                   ELSE string_to_array(
-                                                           replace(replace(cj_attributes_with_errors, '[', ''), ']', ''),
-                                                           ',')::text[] END         AS cj_attributes_with_errors
+                                                         THEN NULL::jsonb
+                                                   ELSE cj_attributes_with_errors::jsonb END  AS cj_attributes_with_errors
                                              , CASE
                                                    WHEN cj_lod ISNULL OR length(cj_lod) = 0
-                                                       THEN NULL::text[]
-                                                   ELSE string_to_array(
-                                                           replace(replace(cj_lod, '[', ''), ']', ''),
-                                                           ',')::text[] END                        AS cj_lod
+                                                       THEN NULL::jsonb
+                                                   ELSE cj_lod::jsonb END                      AS cj_lod
                                              , cj_download::text
                                              , cj_sha256::text
                                              , CASE
@@ -157,30 +141,18 @@ WITH validate_compressed_files_cast AS (SELECT tile_id::text
                                              , CASE
                                                    WHEN obj_errors_lod12 ISNULL OR
                                                         length(obj_errors_lod12) = 0
-                                                       THEN NULL::int[]
-                                                   ELSE string_to_array(replace(
-                                                                                replace(obj_errors_lod12, '[', ''),
-                                                                                ']',
-                                                                                ''),
-                                                                        ',')::int[] END            AS obj_errors_lod12
+                                                       THEN NULL::jsonb
+                                                   ELSE obj_errors_lod12::jsonb END           AS obj_errors_lod12
                                              , CASE
                                                    WHEN obj_errors_lod13 ISNULL OR
                                                         length(obj_errors_lod13) = 0
-                                                       THEN NULL::int[]
-                                                   ELSE string_to_array(replace(
-                                                                                replace(obj_errors_lod13, '[', ''),
-                                                                                ']',
-                                                                                ''),
-                                                                        ',')::int[] END            AS obj_errors_lod13
+                                                       THEN NULL::jsonb
+                                                   ELSE obj_errors_lod13::jsonb END           AS obj_errors_lod13
                                              , CASE
                                                    WHEN obj_errors_lod22 ISNULL OR
                                                         length(obj_errors_lod22) = 0
-                                                       THEN NULL::int[]
-                                                   ELSE string_to_array(replace(
-                                                                                replace(obj_errors_lod22, '[', ''),
-                                                                                ']',
-                                                                                ''),
-                                                                        ',')::int[] END            AS obj_errors_lod22
+                                                       THEN NULL::jsonb
+                                                   ELSE obj_errors_lod22::jsonb END           AS obj_errors_lod22
                                              , obj_download::text
                                              , obj_sha256::text
                                              , CASE
@@ -209,10 +181,8 @@ WITH validate_compressed_files_cast AS (SELECT tile_id::text
                                             , CASE
                                                    WHEN gpkg_attributes_with_errors ISNULL OR
                                                          length(gpkg_attributes_with_errors) = 0
-                                                         THEN NULL::text[]
-                                                   ELSE string_to_array(
-                                                           replace(replace(gpkg_attributes_with_errors, '[', ''), ']', ''),
-                                                           ',')::text[] END         AS gpkg_attributes_with_errors
+                                                         THEN NULL::jsonb
+                                                   ELSE gpkg_attributes_with_errors::jsonb END AS gpkg_attributes_with_errors
                                              , gpkg_download::text
                                              , gpkg_sha256::text
                                         FROM ${validate_compressed_files})

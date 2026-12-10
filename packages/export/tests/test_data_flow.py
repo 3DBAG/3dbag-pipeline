@@ -861,13 +861,14 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
         )
 
 
-@pytest.mark.parametrize("include_ifc", [False, True])
-def test_webservice_copy_uses_the_emitted_csv_header(include_ifc):
+def test_webservice_staging_columns_agree_with_the_emitted_csv_headers():
+    """The staging DDL column order, the producer CSV header, and the header
+    accepted by _copy_columns() are the same ordered list for both CSVs."""
+    import re
     from importlib.resources import files
 
-    from bag3d.common.types import PostgresTableIdentifier
-
-    from bag3d.export.assets.deploy.servers import _copy_sql
+    from bag3d.export.assets.deploy.servers import _copy_columns
+    from bag3d.export.assets.export.metadata import EXPORT_INDEX_FIELDS
     from bag3d.export.assets.export.validate import TileResults
 
     ddl = (
@@ -875,80 +876,33 @@ def test_webservice_copy_uses_the_emitted_csv_header(include_ifc):
         .joinpath("webservice_tiles_intermediary.sql")
         .read_text()
     )
-    for filename, columns in (
+
+    def ddl_columns(table: str) -> list[str]:
+        match = re.search(rf"CREATE TABLE \$\{{{table}}}\s*\(([^;]*?)\);", ddl, re.S)
+        assert match is not None
+        return re.findall(r"^\s*(\w+)", match.group(1), re.M)
+
+    for filename, table, producer_fields in (
+        ("export_index.csv", "export_index", EXPORT_INDEX_FIELDS),
         (
-            "export_index.csv",
-            ["tile_id", "has_cityjson", "has_gpkg", "has_ifc", "has_obj", "wkt"],
+            "validate_compressed_files.csv",
+            "validate_compressed_files",
+            TileResults().fieldnames(),
         ),
-        ("validate_compressed_files.csv", TileResults().fieldnames()),
     ):
-        if not include_ifc:
-            # The pre-IFC header predates both the IFC columns and the
-            # GeoPackage check columns.
-            columns = [
-                name
-                for name in columns
-                if name != "has_ifc"
-                and not name.startswith("ifc_")
-                and name
-                not in {
-                    "gpkg_schema_valid",
-                    "gpkg_values_valid",
-                    "gpkg_geometry_valid",
-                    "gpkg_value_errors",
-                }
-            ]
-        assert all(
-            any(line.strip().startswith(name + " ") for line in ddl.splitlines())
-            for name in columns
-        )
-        assert (
-            _copy_sql(
-                PostgresTableIdentifier("webservice_dev", "stage"),
-                Path("/release") / filename,
-                ",".join(f'"{name}"' for name in columns),
-            )
-            == f"\\copy webservice_dev.stage ({', '.join(columns)}) FROM '/release/{filename}' CSV HEADER"
-        )
-
-
-def test_webservice_copy_accepts_the_new_current_and_pre_ifc_headers():
-    """The staging table and COPY accept the new header, the current header with
-    IFC, and the pre-IFC header of validate_compressed_files.csv."""
-    from bag3d.export.assets.deploy.servers import _copy_columns
-    from bag3d.export.assets.export.validate import TileResults
-
-    current = TileResults().fieldnames()
-    gpkg_checks = [
-        name
-        for name in current
-        if name
-        in {
-            "gpkg_schema_valid",
-            "gpkg_values_valid",
-            "gpkg_geometry_valid",
-            "gpkg_value_errors",
-        }
-    ]
-    assert len(gpkg_checks) == 4
-    with_ifc = [name for name in current if name not in gpkg_checks]
-    pre_ifc = [
-        name for name in with_ifc if name != "has_ifc" and not name.startswith("ifc_")
-    ]
-    for header in (current, with_ifc, pre_ifc):
-        assert (
-            _copy_columns("validate_compressed_files.csv", ",".join(header)) == header
-        )
-    # A header with an unknown column is still rejected.
-    with pytest.raises(ValueError, match="Unsupported CSV columns"):
-        _copy_columns(
-            "validate_compressed_files.csv", ",".join([*current, "gpkg_unknown"])
-        )
-    # The pre-IFC header predates the IFC and GeoPackage check columns.
-    assert "has_ifc" not in pre_ifc and not any(
-        name.startswith("ifc_") for name in pre_ifc
-    )
-    assert not any(name in gpkg_checks for name in pre_ifc)
+        assert ddl_columns(table) == producer_fields
+        header = ",".join(producer_fields)
+        assert _copy_columns(filename, header) == producer_fields
+        # Unknown, duplicate, missing, and reordered columns are rejected.
+        with pytest.raises(ValueError, match="Unsupported CSV columns"):
+            _copy_columns(filename, ",".join([*producer_fields, "unknown_column"]))
+        with pytest.raises(ValueError, match="Unsupported CSV columns"):
+            _copy_columns(filename, ",".join([*producer_fields, producer_fields[0]]))
+        with pytest.raises(ValueError, match="Unsupported CSV columns"):
+            _copy_columns(filename, ",".join(producer_fields[:-1]))
+        reordered = [producer_fields[1], producer_fields[0], *producer_fields[2:]]
+        with pytest.raises(ValueError, match="Unsupported CSV columns"):
+            _copy_columns(filename, ",".join(reordered))
 
 
 def test_release_identity_adopts_only_verified_legacy_metadata(tmp_path):
