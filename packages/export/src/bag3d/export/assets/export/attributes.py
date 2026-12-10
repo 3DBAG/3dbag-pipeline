@@ -92,6 +92,13 @@ class AttributeValidationResults:
                 else:
                     self.results[a_name] = {result}
 
+    def asdict(self) -> dict[str, list[int]]:
+        """JSON-serializable map of attribute name to sorted outcome codes."""
+        return {
+            name: sorted(result.outcome.value for result in results)
+            for name, results in self.results.items()
+        }
+
     def __repr__(self):
         def get_value(x: AttributeValidationResultOne) -> int:
             return x.outcome.value

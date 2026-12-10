@@ -65,6 +65,11 @@ logger = get_dagster_logger("export.validate")
 CESIUM_VALIDATOR = "3d-tiles-validator"
 
 
+def _json_or_none(value: object) -> str | None:
+    """Serialize a structured CSV field as JSON text; None stays empty."""
+    return json.dumps(value) if value is not None else None
+
+
 @dataclass
 class CityJSONFileResults:
     """Results of the compressed CityJSON file validation for a single tile.
@@ -123,7 +128,13 @@ class CityJSONFileResults:
     sha256: str | None = None
 
     def asdict(self) -> dict:
-        return {f"cj_{k}": v for k, v in self.__dict__.items()}
+        result = {f"cj_{k}": v for k, v in self.__dict__.items()}
+        for key in ("errors_lod12", "errors_lod13", "errors_lod22", "lod"):
+            result[f"cj_{key}"] = _json_or_none(getattr(self, key))
+        result["cj_attributes_with_errors"] = json.dumps(
+            self.attributes_with_errors.asdict()
+        )
+        return result
 
 
 @dataclass
@@ -162,7 +173,10 @@ class OBJFileResults:
     sha256: str | None = None
 
     def asdict(self) -> dict:
-        return {f"obj_{k}": v for k, v in self.__dict__.items()}
+        result = {f"obj_{k}": v for k, v in self.__dict__.items()}
+        for key in ("errors_lod12", "errors_lod13", "errors_lod22"):
+            result[f"obj_{key}"] = _json_or_none(getattr(self, key))
+        return result
 
 
 @dataclass
@@ -210,8 +224,9 @@ class GPKGFileResults:
 
     def asdict(self) -> dict:
         result = {f"gpkg_{k}": v for k, v in self.__dict__.items()}
-        result["gpkg_value_errors"] = (
-            json.dumps(self.value_errors) if self.value_errors is not None else None
+        result["gpkg_value_errors"] = _json_or_none(self.value_errors)
+        result["gpkg_attributes_with_errors"] = json.dumps(
+            self.attributes_with_errors.asdict()
         )
         return result
 
@@ -248,7 +263,11 @@ class IFCFileResults:
     sha256: str | None = None
 
     def asdict(self) -> dict:
-        return {f"ifc_{k}": v for k, v in self.__dict__.items()}
+        result = {f"ifc_{k}": v for k, v in self.__dict__.items()}
+        result["ifc_attributes_with_errors"] = json.dumps(
+            self.attributes_with_errors.asdict()
+        )
+        return result
 
 
 @dataclass
