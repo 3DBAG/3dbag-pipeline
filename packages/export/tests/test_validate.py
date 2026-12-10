@@ -152,12 +152,13 @@ def test_compressed_tiles_validation_uses_configured_directory(
     assert isinstance(output, Output)
     assert output.value == export_dir / "validate_compressed_files.csv"
     # The mocked GeoPackage inspection reports no layers, so the tile counts as a
-    # GeoPackage failure in the summary while the other formats pass.
+    # GeoPackage failure in the summary. The synthetic IFC files carry buildings
+    # but no property sets, so the IFC attribute check also reports a failure.
     assert output.metadata["tiles failing checks by format"].value == {
         "CityJSON": 0,
         "OBJ": 0,
         "GeoPackage": 1,
-        "IFC": 0,
+        "IFC": 1,
     }
     assert output.metadata["3D Tiles feature rows by LoD"].value == dict.fromkeys(
         ("lod12", "lod13", "lod22"), 7
