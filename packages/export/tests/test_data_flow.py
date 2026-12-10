@@ -270,6 +270,89 @@ def test_export_index_reads_quadtree(tmp_path, tiles_resource, directory_name):
         assert row["wkt"] == "POLYGON((0 0,1 0,1 1,0 1,0 0))"
 
 
+def test_export_index_covers_every_nonempty_leaf(tmp_path):
+    """#593: the index has a row for every nonempty leaf; the has_* flags check the
+    exported tile files of each leaf, including leaves with missing formats."""
+    tiles_resource = TilesDirResource(name="tiles")
+    export_dir = tmp_path / "stages" / "export" / VERSION
+    tiles_dir = export_dir / tiles_resource.name
+    leaf_ids = ["10/434/716", "10/435/717", "10/436/718"]
+    quadtree = export_dir / "quadtree.tsv"
+    _make_quadtree_tsv(quadtree, leaf_ids)
+
+    full = tile_basename(tiles_dir, leaf_ids[0])
+    _make_tile_files(full)
+
+    partial = tile_basename(tiles_dir, leaf_ids[1])
+    partial.parent.mkdir(parents=True, exist_ok=True)
+    partial.with_suffix(".city.json").write_text("{}")
+    partial.with_suffix(".gpkg").write_bytes(b"gpkg")
+    # leaf_ids[2] has no files at all: still a nonempty quadtree leaf.
+
+    index = cast(Output[Path], export_index(None, quadtree, tiles_resource))
+    with index.value.open(encoding="utf-8", newline="") as stream:
+        rows = {row["tile_id"]: row for row in csv.DictReader(stream)}
+
+    assert set(rows) == set(leaf_ids)
+    assert all(
+        rows[leaf_ids[0]][f"has_{fmt}"] == "True"
+        for fmt in ("cityjson", "gpkg", "ifc", "obj")
+    )
+    assert rows[leaf_ids[1]]["has_cityjson"] == "True"
+    assert rows[leaf_ids[1]]["has_gpkg"] == "True"
+    assert rows[leaf_ids[1]]["has_obj"] == "False"
+    assert rows[leaf_ids[1]]["has_ifc"] == "False"
+    assert all(
+        rows[leaf_ids[2]][f"has_{fmt}"] == "False"
+        for fmt in ("cityjson", "gpkg", "ifc", "obj")
+    )
+
+
+def test_compressed_export_rejects_stale_metadata_gpkg(tmp_path):
+    """#593: a staging directory with a retired file (stale metadata.gpkg) or a
+    missing release artifact fails the deploy handoff."""
+    from dagster import DagsterInstance, asset, materialize
+
+    from bag3d.export.assets.deploy.servers import compressed_export
+    from bag3d.export.lineage import RELEASE_FILES
+
+    file_store = FileStoreResource(root_dir=str(tmp_path))
+    _, identity_path = initialize_release_identity(
+        file_store, "attempt", edition="v2026.12.09"
+    )
+    export_dir = file_store.stage_subdir("export", "attempt")
+    for name in RELEASE_FILES:
+        path = export_dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    (export_dir / "metadata.gpkg").touch()
+
+    @asset(key_prefix="export", name="release_identity")
+    def saved_identity() -> Path:
+        return identity_path
+
+    @asset(key_prefix="export", name="metadata")
+    def staged_metadata() -> Path:
+        return export_dir / "metadata.json"
+
+    with DagsterInstance.ephemeral() as instance:
+        with pytest.raises(ValueError, match="Retired files.*metadata.gpkg"):
+            materialize(
+                [saved_identity, staged_metadata, compressed_export],
+                resources={"file_store": file_store},
+                instance=instance,
+            )
+
+        (export_dir / "metadata.gpkg").unlink()
+        (export_dir / "validation_coverage.json").unlink()
+        with pytest.raises(ValueError, match="Missing required release artifacts"):
+            materialize(
+                [saved_identity, staged_metadata, compressed_export],
+                resources={"file_store": file_store},
+                instance=instance,
+            )
+
+
 def test_compressed_tiles(tmp_path):
     """compressed_tiles gzips CityJSON/GPKG and zips OBJ files, removing originals."""
     tile_id = "10/434/71"
@@ -749,8 +832,34 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             [floors, reconstruction_input, *partitions],
             **{"point cloud sources": [point_cloud]},
         )
-        for stale in ("not_reconstructed_buildings.txt", "metadata.gpkg"):
-            (export_dir / stale).touch()
+        # The remaining release inventory files that the export stage produces.
+        (export_dir / "validate_3dtiles.csv").write_text(
+            "lod,attribute,outcome\n", encoding="utf-8"
+        )
+        (export_dir / "validation_coverage.json").write_text(
+            json.dumps(
+                {
+                    "expected tiles": 1,
+                    "indexed tiles": 1,
+                    "validated tiles": 1,
+                    "tiles missing from the index": [],
+                    "missing artifacts by format": {
+                        "CityJSON": [],
+                        "OBJ": [],
+                        "GeoPackage": [],
+                        "IFC": [],
+                    },
+                    "validation failures by format": {
+                        "CityJSON": 0,
+                        "OBJ": 0,
+                        "GeoPackage": 0,
+                        "IFC": 0,
+                    },
+                    "tiles failing validation": [],
+                }
+            ),
+            encoding="utf-8",
+        )
 
         result = materialize(
             [
@@ -775,6 +884,13 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             stream = archive.extractfile("export_attempt/metadata.json")
             assert stream is not None
             document = json.load(stream)
+        coverage = cast(
+            dict,
+            result.asset_materializations_for_node("compressed_export")[0]
+            .metadata["validation coverage"]
+            .value,
+        )
+        assert coverage["validated tiles"] == 1
         assert document["identificationInfo"]["citation"]["identifier"] == identity.uuid
         lineage = document["dataQualityInfo"]["lineage"]
         steps = lineage["processStep"]

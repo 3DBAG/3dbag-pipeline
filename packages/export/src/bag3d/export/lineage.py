@@ -42,6 +42,20 @@ PUBLISHED_ASSETS = (
     VALIDATION,
     *TILESETS,
 )
+# The release inventory: the top-level files that belong to a release staging
+# directory. A staging directory must contain all of them before it can be
+# packaged. Retired files must not be present at all — e.g. the legacy
+# metadata.gpkg is explicitly excluded from every release.
+RELEASE_FILES = (
+    "metadata.json",
+    "export_index.csv",
+    "validate_compressed_files.csv",
+    "validate_3dtiles.csv",
+    "validation_coverage.json",
+    "reconstructed_features.csv",
+    "3dbag_nl.gpkg.zip",
+    "debug/quadtree.tsv",
+)
 RETIRED_FILES = {"metadata.gpkg", "not_reconstructed_buildings.txt"}
 
 

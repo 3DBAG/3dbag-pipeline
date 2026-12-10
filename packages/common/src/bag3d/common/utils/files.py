@@ -85,8 +85,8 @@ def check_export_results(
     *,
     tiles_dir_name: str = DEFAULT_TILES_DIR_NAME,
 ) -> Iterator[ExportResult]:
-    """Parse the `quadtree.tsv` written by *tyler*, check if all formats exists for each
-    tile, add the tile WKT.
+    """Parse the `quadtree.tsv` written by *tyler* and yield one ExportResult per
+    nonempty leaf, whether or not any of its files exist yet, adding the tile WKT.
 
     Returns:
          Generator of ExportResult
@@ -107,15 +107,12 @@ def check_export_results(
             basename.with_name(f"{basename.name}-{lod}.ifc")
             for lod in ("0", "1.2", "1.3", "2.2")
         ]
-        if obj_paths or any(
-            path.is_file() for path in (cityjson_path, gpkg_path, ifc_path)
-        ):
-            yield ExportResult(
-                tile_id=leaf_id,
-                cityjson_path=cityjson_path,
-                gpkg_path=gpkg_path,
-                ifc_path=ifc_path,
-                obj_paths=obj_paths,
-                wkt=wkt,
-                ifc_paths=ifc_paths,
-            )
+        yield ExportResult(
+            tile_id=leaf_id,
+            cityjson_path=cityjson_path,
+            gpkg_path=gpkg_path,
+            ifc_path=ifc_path,
+            obj_paths=obj_paths,
+            wkt=wkt,
+            ifc_paths=ifc_paths,
+        )

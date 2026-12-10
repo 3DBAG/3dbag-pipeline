@@ -11,6 +11,7 @@ CREATE TABLE ${export_index}
 CREATE TABLE ${validate_compressed_files}
 (
     tile_id                           text,
+    cj_status                         text,
     cj_zip_ok                         text,
     cj_file_ok                        text,
     cj_nr_building                    text,
@@ -31,6 +32,7 @@ CREATE TABLE ${validate_compressed_files}
     cj_attributes_with_errors         text,
     cj_download                       text,
     cj_sha256                         text,
+    obj_status                        text,
     obj_zip_ok                        text,
     obj_file_ok                       text,
     obj_nr_building                   text,
@@ -44,6 +46,7 @@ CREATE TABLE ${validate_compressed_files}
     obj_errors_lod22                  text,
     obj_download                      text,
     obj_sha256                        text,
+    gpkg_status                       text,
     gpkg_zip_ok                       text,
     gpkg_file_ok                      text,
     gpkg_nr_building                  text,
@@ -56,6 +59,7 @@ CREATE TABLE ${validate_compressed_files}
     gpkg_attributes_with_errors       text,
     gpkg_download                     text,
     gpkg_sha256                       text,
+    ifc_status                        text,
     ifc_zip_ok                        text,
     ifc_nr_ifc_files                   text,
     ifc_nr_building                    text,

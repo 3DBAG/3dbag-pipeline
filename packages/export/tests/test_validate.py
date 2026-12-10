@@ -4,6 +4,7 @@ import json
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -11,6 +12,7 @@ from bag3d.common.resources.executables import CommandResult
 from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.common.resources.version import initialize_release_identity
+from bag3d.common.utils.files import tile_basename
 from dagster import Output
 
 from bag3d.export.assets.export import validate
@@ -63,10 +65,31 @@ def test_compressed_tiles_validation_uses_configured_directory(
     tile = export_dir / tiles_dir.name / "10/434/716/10-434-716"
     tile.parent.mkdir(parents=True)
 
+    quadtree = export_dir / "debug" / "quadtree.tsv"
+    quadtree.parent.mkdir(parents=True)
+    quadtree.write_text(
+        "id\tlevel\tnr_items\tleaf\twkt\n"
+        "10/434/716\t3\t10\ttrue\tPOLYGON((0 0,1 0,1 1,0 1,0 0))\n"
+    )
     export_index = export_dir / "export_index.csv"
     export_index.write_text("tile_id\n10/434/716\n")
 
-    tile.with_suffix(".city.json.gz").write_bytes(gzip.compress(b'{"CityObjects":{}}'))
+    cityjson_content = json.dumps(
+        {
+            "CityObjects": {
+                "NL.IMBAG.Pand.0000000000000001": {
+                    "type": "BuildingPart",
+                    "geometry": [
+                        {"type": "Solid", "lod": lod, "boundaries": []}
+                        for lod in ("1.2", "1.3", "2.2")
+                    ],
+                }
+            }
+        }
+    )
+    tile.with_suffix(".city.json.gz").write_bytes(
+        gzip.compress(cityjson_content.encode())
+    )
     tile.with_suffix(".gpkg.gz").write_bytes(gzip.compress(b"test geopackage"))
     with zipfile.ZipFile(tile.with_name("10-434-716-obj.zip"), "w") as archive:
         for lod in ("12", "13", "22"):
@@ -108,6 +131,9 @@ def test_compressed_tiles_validation_uses_configured_directory(
     gdal = SimpleNamespace(runner=MagicMock())
     monkeypatch.setattr(validate, "_read_val3dity_report", fake_val3dity)
     monkeypatch.setattr(
+        validate, "cityobject_validate_attributes", lambda specs, co: []
+    )
+    monkeypatch.setattr(
         validate,
         "inspect_geopackage",
         lambda *args: GeoPackageInspection(
@@ -130,6 +156,7 @@ def test_compressed_tiles_validation_uses_configured_directory(
         None,
         ValidationConfig(concurrency=1),
         export_index,
+        quadtree,
         identity,
         tilesets / "lod12",
         tilesets / "lod13",
@@ -160,6 +187,12 @@ def test_compressed_tiles_validation_uses_configured_directory(
         "GeoPackage": 1,
         "IFC": 1,
     }
+    coverage = cast(dict, output.metadata["validation coverage"].value)
+    assert coverage["expected tiles"] == 1
+    assert coverage["indexed tiles"] == 1
+    assert coverage["validated tiles"] == 1
+    assert coverage["tiles failing validation"] == ["10/434/716"]
+    assert (export_dir / "validation_coverage.json").is_file()
     assert output.metadata["3D Tiles feature rows by LoD"].value == dict.fromkeys(
         ("lod12", "lod13", "lod22"), 7
     )
@@ -179,6 +212,10 @@ def test_compressed_tiles_validation_uses_configured_directory(
     assert row["gpkg_download"] == f"{prefix}.gpkg.gz"
     assert row["obj_download"] == f"{prefix}-obj.zip"
     assert row["ifc_download"] == f"{prefix}-ifc.zip"
+    assert row["cj_status"] == "ok"
+    assert row["obj_status"] == "ok"
+    assert row["gpkg_status"] == "missing"
+    assert row["ifc_status"] == "invalid"
     assert row["obj_zip_ok"] == "True"
     assert row["obj_file_ok"] == "True"
     assert row["obj_nr_building"] == "1"
@@ -202,6 +239,280 @@ def test_compressed_tiles_validation_uses_configured_directory(
     assert row["ifc_nr_buildingpart"] == "1"
     assert list(tile.parent.glob("*.obj*")) == [raw_obj]
     assert raw_obj.read_text(encoding="utf-8") == "raw export\n"
+    # The raw tile path is never touched: extraction happens in a private directory.
+    assert not tile.with_suffix(".city.json").exists()
+
+
+def _write_quadtree(path: Path, tile_ids: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as stream:
+        writer = csv.writer(stream, delimiter="\t")
+        writer.writerow(["id", "level", "nr_items", "leaf", "wkt"])
+        for tile_id in tile_ids:
+            writer.writerow(
+                [tile_id, "3", "10", "true", "POLYGON((0 0,1 0,1 1,0 1,0 0))"]
+            )
+
+
+def _cityjson_bytes(lods) -> bytes:
+    return json.dumps(
+        {
+            "CityObjects": {
+                "NL.IMBAG.Pand.0000000000000001": {
+                    "type": "BuildingPart",
+                    "geometry": [
+                        {"type": "Solid", "lod": lod, "boundaries": []} for lod in lods
+                    ],
+                }
+            }
+        }
+    ).encode()
+
+
+def _write_tile(
+    tile: Path,
+    *,
+    cityjson: bytes | None = None,
+    corrupt_cityjson: bool = False,
+    gpkg: bytes | None = b"gpkg",
+    obj_members: dict[str, str] | None = None,
+    ifc_members: dict[str, list] | None = None,
+) -> None:
+    tile.parent.mkdir(parents=True, exist_ok=True)
+    if cityjson is not None:
+        data = b"not a gzip" if corrupt_cityjson else gzip.compress(cityjson)
+        tile.with_suffix(".city.json.gz").write_bytes(data)
+    if gpkg is not None:
+        tile.with_suffix(".gpkg.gz").write_bytes(gzip.compress(gpkg))
+    if obj_members is not None:
+        with zipfile.ZipFile(tile.with_name(f"{tile.name}-obj.zip"), "w") as archive:
+            for name, content in obj_members.items():
+                archive.writestr(name, content)
+    if ifc_members is not None:
+        src_dir = tile.parent / f".ifc-src-{tile.name}"
+        src_dir.mkdir(exist_ok=True)
+        with zipfile.ZipFile(tile.with_name(f"{tile.name}-ifc.zip"), "w") as archive:
+            for name, entities in ifc_members.items():
+                member = src_dir / f"{name}.ifc"
+                _write_ifc(member, entities)
+                archive.write(member, name)
+
+
+def _release_scaffold(tmp_path: Path, tile_ids: list[str]):
+    file_store = FileStoreResource(root_dir=str(tmp_path))
+    _, identity = initialize_release_identity(
+        file_store, "local-run", edition="2026.11.25"
+    )
+    tiles_dir = TilesDirResource(name="tiles")
+    export_dir = file_store.stage_subdir("export", "local-run")
+    quadtree = export_dir / "debug" / "quadtree.tsv"
+    _write_quadtree(quadtree, tile_ids)
+    export_index = export_dir / "export_index.csv"
+    with export_index.open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(
+            ["tile_id", "has_cityjson", "has_gpkg", "has_ifc", "has_obj", "wkt"]
+        )
+        for tile_id in tile_ids:
+            writer.writerow(
+                [
+                    tile_id,
+                    "True",
+                    "True",
+                    "True",
+                    "True",
+                    "POLYGON((0 0,1 0,1 1,0 1,0 0))",
+                ]
+            )
+    tilesets = export_dir / "ogc3dtiles"
+    for lod in ("lod12", "lod13", "lod22"):
+        (tilesets / lod).mkdir(parents=True, exist_ok=True)
+        (tilesets / lod / "tileset.json").write_text("{}", encoding="utf-8")
+    return file_store, identity, export_dir, tiles_dir, quadtree, export_index, tilesets
+
+
+def _run_validation(
+    monkeypatch,
+    scaffold,
+    *,
+    gpkg_inspection: GeoPackageInspection | None = None,
+    map_side_effect=None,
+) -> Output[Path]:
+    file_store, identity, export_dir, tiles_dir, quadtree, export_index, tilesets = (
+        scaffold
+    )
+
+    def fake_val3dity(runner, path, report_path):
+        report_path.touch()
+        return CommandResult(0, ""), {"features": [], "validity": True}
+
+    validation = SimpleNamespace(runner=MagicMock())
+    validation.runner.run.return_value = CommandResult(0, "SUMMARY valid")
+
+    def run_cesium(_exe, args):
+        Path(args[3]).write_text(json.dumps({"numErrors": 0, "numWarnings": 0}))
+        return CommandResult(0, "")
+
+    validation.runner.run_executable.side_effect = run_cesium
+    gdal = SimpleNamespace(runner=MagicMock())
+    monkeypatch.setattr(validate, "_read_val3dity_report", fake_val3dity)
+    monkeypatch.setattr(
+        validate, "cityobject_validate_attributes", lambda specs, co: []
+    )
+    monkeypatch.setattr(
+        validate,
+        "inspect_geopackage",
+        lambda *args: (
+            gpkg_inspection
+            or GeoPackageInspection(
+                info={"layers": []},
+                counts={
+                    "nr_building": 1,
+                    "nr_buildingpart": 0,
+                    "nr_invalid_2d_geom": 0,
+                },
+                value_errors={},
+                values_complete=True,
+                geometry_valid=True,
+                failures=[],
+            )
+        ),
+    )
+    monkeypatch.setattr(validate, "inspect_tileset", lambda *args: (set(), 0))
+    args = (
+        None,
+        ValidationConfig(concurrency=1),
+        export_index,
+        quadtree,
+        identity,
+        tilesets / "lod12",
+        tilesets / "lod13",
+        tilesets / "lod22",
+        file_store,
+        gdal,
+        validation,
+        tiles_dir,
+    )
+    with patch.object(validate, "ProcessPoolExecutor") as executor:
+        executor.return_value.__enter__.return_value.map.side_effect = (
+            map_side_effect or map
+        )
+        return cast(Output[Path], validate.compressed_tiles_validation(*args))
+
+
+def test_corrupt_tile_does_not_abort_the_validation_run(tmp_path, monkeypatch):
+    """#591: a corrupt second tile yields a complete report with per-format results,
+    and a failed rerun leaves the previous report untouched."""
+    tile_ids = ["10/434/716", "10/435/717", "10/436/718"]
+    scaffold = _release_scaffold(tmp_path, tile_ids)
+    export_dir, tiles_dir = scaffold[2], scaffold[3]
+    for index, tile_id in enumerate(tile_ids):
+        tile = tile_basename(export_dir / tiles_dir.name, tile_id)
+        _write_tile(
+            tile,
+            cityjson=_cityjson_bytes(("1.2", "1.3", "2.2")),
+            corrupt_cityjson=index == 1,
+            obj_members={
+                f"{tile.name}-lod{lod}.obj": "o NL.IMBAG.Pand.0000000000000001\n"
+                for lod in ("12", "13", "22")
+            },
+            ifc_members={
+                f"{tile.name}-0.ifc": [("NL.IMBAG.Pand.0000000000000001", None)],
+                f"{tile.name}-1.2.ifc": [
+                    ("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL")
+                ],
+                f"{tile.name}-1.3.ifc": [
+                    ("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL")
+                ],
+                f"{tile.name}-2.2.ifc": [
+                    ("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL")
+                ],
+            },
+        )
+
+    output = _run_validation(monkeypatch, scaffold)
+    report = output.value
+    with report.open(newline="") as stream:
+        rows = {row["tile_id"]: row for row in csv.DictReader(stream)}
+    # Every indexed tile has a row, including the corrupt one.
+    assert set(rows) == set(tile_ids)
+    assert rows[tile_ids[0]]["cj_status"] == "ok"
+    assert rows[tile_ids[1]]["cj_status"] == "corrupt"
+    assert rows[tile_ids[1]]["cj_zip_ok"] == "False"
+    assert rows[tile_ids[1]]["cj_file_ok"] == "False"
+    assert rows[tile_ids[2]]["cj_status"] == "ok"
+    for tile_id in tile_ids:
+        assert rows[tile_id]["obj_status"] == "ok"
+        # The synthetic IFC files carry buildings but no property sets.
+        assert rows[tile_id]["ifc_status"] == "invalid"
+    coverage = cast(dict, output.metadata["validation coverage"].value)
+    assert coverage["expected tiles"] == 3
+    assert coverage["validated tiles"] == 3
+    assert coverage["validation failures by format"]["CityJSON"] == 1
+    assert coverage["validation failures by format"]["OBJ"] == 0
+    # The mocked GeoPackage inspection has no layers and the synthetic IFC files lack
+    # property sets, so those two formats fail on every tile.
+    assert coverage["tiles failing validation"] == sorted(tile_ids)
+
+    # A failed rerun leaves the previous report untouched (atomic write).
+    before = report.read_bytes()
+    with pytest.raises(RuntimeError, match="boom"):
+        _run_validation(monkeypatch, scaffold, map_side_effect=RuntimeError("boom"))
+    assert report.read_bytes() == before
+
+
+def test_footprint_only_tile_fails_every_format_with_source_lod_reason(
+    tmp_path, monkeypatch, specs
+):
+    """#594: a tile whose source only has LoDs 0 and 2.2 fails in every format with
+    the reason classified as source LoD unavailable, while the tile-wide unique
+    counts stay correct for the LoDs that are present."""
+    tile_id = "10/434/716"
+    scaffold = _release_scaffold(tmp_path, [tile_id])
+    export_dir, tiles_dir = scaffold[2], scaffold[3]
+    tile = tile_basename(export_dir / tiles_dir.name, tile_id)
+    _write_tile(
+        tile,
+        cityjson=_cityjson_bytes(("0", "2.2")),
+        obj_members={
+            f"{tile.name}-lod22.obj": (
+                "o NL.IMBAG.Pand.0000000000000001\n"
+                "o NL.IMBAG.Pand.0000000000000002\n"
+                "o NL.IMBAG.Pand.0000000000000001-0\n"
+            )
+        },
+        ifc_members={
+            f"{tile.name}-0.ifc": [("NL.IMBAG.Pand.0000000000000001", None)],
+            f"{tile.name}-2.2.ifc": [("NL.IMBAG.Pand.0000000000000001-0", "PARTIAL")],
+        },
+    )
+    layers = [
+        {"name": container.name, "fields": []}
+        for container in specs.geopackage.containers
+        if container.selector is None or container.selector.lod in ("0", "2.2")
+    ]
+    gpkg_inspection = GeoPackageInspection(
+        info={"layers": layers},
+        counts={"nr_building": 1, "nr_buildingpart": 1, "nr_invalid_2d_geom": 0},
+        value_errors={},
+        values_complete=True,
+        geometry_valid=True,
+        failures=[],
+    )
+
+    output = _run_validation(monkeypatch, scaffold, gpkg_inspection=gpkg_inspection)
+    with output.value.open(newline="") as stream:
+        row = next(csv.DictReader(stream))
+    for column in ("cj_status", "obj_status", "gpkg_status", "ifc_status"):
+        assert row[column] == "missing_source_lod", column
+    assert json.loads(row["cj_lod"]) == ["0", "2.2"]
+    # Tile-wide unique counts over the LoDs that are present.
+    assert row["obj_nr_building"] == "2"
+    assert row["obj_nr_buildingpart"] == "1"
+    assert row["obj_zip_ok"] == "False"
+    assert row["ifc_zip_ok"] == "False"
+    # The raw tile path is never touched: extraction happens in a private directory.
+    assert not tile.with_suffix(".city.json").exists()
 
 
 def test_tileset_feature_count_deduplicates_content(tmp_path, specs):

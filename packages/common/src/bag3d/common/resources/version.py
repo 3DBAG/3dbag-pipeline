@@ -1,12 +1,14 @@
 import json
 import os
 import re
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from fcntl import LOCK_EX, flock
 from pathlib import Path
 from subprocess import CalledProcessError, TimeoutExpired, run
 from tempfile import TemporaryDirectory
+from typing import TextIO
 from uuid import UUID, uuid4
 
 from dagster import ConfigurableResource, get_dagster_logger
@@ -105,14 +107,22 @@ class ReleaseIdentity:
         return file_store.path / "stages" / "export" / self.staging_key
 
 
-def write_json_atomic(path: Path, payload: object) -> None:
+def write_atomic(path: Path, writer: Callable[[TextIO], None]) -> None:
+    """Write a file atomically: write a temp file in the same directory, then replace.
+
+    A failed write leaves any previous file at ``path`` untouched.
+    """
     with TemporaryDirectory(dir=path.parent) as directory:
         temporary = Path(directory) / path.name
-        with temporary.open("w", encoding="utf-8") as stream:
-            json.dump(payload, stream, ensure_ascii=False)
+        with temporary.open("w", encoding="utf-8", newline="") as stream:
+            writer(stream)
             stream.flush()
             os.fsync(stream.fileno())
         temporary.replace(path)
+
+
+def write_json_atomic(path: Path, payload: object) -> None:
+    write_atomic(path, lambda stream: json.dump(payload, stream, ensure_ascii=False))
 
 
 def _path_component(value: str) -> str:
