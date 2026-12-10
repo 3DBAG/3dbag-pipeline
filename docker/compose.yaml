@@ -1,3 +1,7 @@
+# Limit OpenBLAS worker threads to reduce memory committed by Python imports.
+x-runtime-memory-env: &runtime-memory-env
+  OPENBLAS_NUM_THREADS: "${OPENBLAS_NUM_THREADS:-1}"
+
 services:
 
   # This service runs the postgres DB used by dagster for run storage, schedule storage,
@@ -80,6 +84,7 @@ services:
       retries: 10
     restart: always
     environment:
+      <<: *runtime-memory-env
       DAGSTER_CURRENT_IMAGE: ${BAG3D_CORE_IMAGE}
     env_file:
       - ./.env
@@ -142,6 +147,7 @@ services:
       retries: 10
     restart: always
     environment:
+      <<: *runtime-memory-env
       DAGSTER_CURRENT_IMAGE: ${BAG3D_FLOORS_ESTIMATION_IMAGE}
     env_file:
       - ./.env
@@ -195,6 +201,7 @@ services:
       retries: 10
     restart: always
     environment:
+      <<: *runtime-memory-env
       DAGSTER_CURRENT_IMAGE: ${BAG3D_TERRAIN_IMAGE}
     env_file:
       - ./.env
@@ -249,6 +256,7 @@ services:
       retries: 10
     restart: always
     environment:
+      <<: *runtime-memory-env
       DAGSTER_CURRENT_IMAGE: ${BAG3D_UNDERPASSES_IMAGE}
     env_file:
       - ./.env
@@ -303,6 +311,7 @@ services:
       retries: 10
     restart: always
     environment:
+      <<: *runtime-memory-env
       DAGSTER_CURRENT_IMAGE: ${BAG3D_PARTY_WALLS_IMAGE}
     env_file:
       - ./.env
@@ -356,6 +365,7 @@ services:
       retries: 10
     restart: always
     environment:
+      <<: *runtime-memory-env
       DAGSTER_CURRENT_IMAGE: ${BAG3D_EXPORT_IMAGE}
     env_file:
       - ./.env
