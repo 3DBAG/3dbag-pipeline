@@ -236,8 +236,20 @@ def test_national_merges_real_converter_tiles_and_verifies_sozip(
             "FROM building_multisurface_lod0 ORDER BY id"
         ).fetchall() == [(None, "2023", "text", 0), ("standalone", "2023", "text", 1)]
         assert db.execute(
-            "SELECT cityobject_id, geometry_id, semantic_id, primitive_ix FROM semantics ORDER BY id"
-        ).fetchall() == [("building-1-part", 1, 1, 0), ("building-2-part", 2, 3, 0)]
+            "SELECT p.cityobject_id, p.geom IS NULL, s.semantic_id, s.primitive_ix, "
+            "s.solid_ix, s.shell_ix, s.surface_ix "
+            "FROM buildingpart_solid_lod1_2 p JOIN semantics s USING (geometry_id) "
+            "WHERE p.cityobject_id = s.cityobject_id ORDER BY p.id"
+        ).fetchall() == [
+            ("building-1-part", 1, 1, 0, None, 0, 0),
+            ("building-2-part", 1, 3, 0, None, 0, 0),
+        ]
+        assert db.execute(
+            "SELECT count(DISTINCT geometry_id) FROM ("
+            "SELECT geometry_id FROM building_multisurface_lod0 UNION ALL "
+            "SELECT geometry_id FROM buildingpart_solid_lod1_2 UNION ALL "
+            "SELECT geometry_id FROM buildingpart_solid_lod1_3)"
+        ).fetchone() == (6,)
         assert db.execute(
             "SELECT * FROM semantic_hierarchy ORDER BY parent_id"
         ).fetchall() == [(1, 2), (3, 4)]
@@ -246,6 +258,13 @@ def test_national_merges_real_converter_tiles_and_verifies_sozip(
         ).fetchone() == (5,)
 
     with closing(sqlite3.connect(tiles[1])) as db, db:
+        db.execute("UPDATE semantics SET geometry_id = geometry_id + 100")
+    with pytest.raises(
+        ValueError, match=r"Tile 1/1/1 .*NULL geometry without semantic surfaces"
+    ):
+        build()
+    with closing(sqlite3.connect(tiles[1])) as db, db:
+        db.execute("UPDATE semantics SET geometry_id = geometry_id - 100")
         db.execute("ALTER TABLE semantics ADD unexpected TEXT")
     with pytest.raises(ValueError, match=r"Tile 1/1/1 .*semantics fields.*unexpected"):
         build()
