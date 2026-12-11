@@ -59,6 +59,6 @@ Voor panden met minstens één woon-VBO volgt de gebouwpositie uit de ligging te
 | Geen buren | `vrijstaand` |
 | Eén buur, die zelf ook precies één buur heeft | `twee-onder-een-kap` |
 | Eén buur, die zelf minstens twee buren heeft | `hoek` |
-| Minstens twee buren | `rij` |
+| Minstens twee buren | `tussen` |
 
 Een waarde van `b3_aantal_vbo` groter dan 1 duidt op een pand met meerdere woningen. De positie wordt ook voor deze panden bepaald. De methode benadert de ISSO-woningpositie met 2D-pandcontouren. Contacten tussen hoofdgebouwen, aanbouwen en garages kunnen in die contouren op elkaar lijken. [Toekenningsregels](../../packages/core/src/bag3d/core/sqlfiles/bag_building_type.sql) · [Attributen in de reconstructie-invoer](../../packages/core/src/bag3d/core/sqlfiles/reconstruction_input.sql)

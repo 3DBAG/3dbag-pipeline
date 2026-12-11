@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.13'",
@@ -117,7 +117,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bag3d-specs", git = "https://github.com/3DBAG/3dbag-specs.git?rev=5449b5663cc077b75bdfc001c51efa77f53d1d9c" },
+    { name = "bag3d-specs", git = "https://github.com/3DBAG/3dbag-specs.git?rev=d00a3708e03ddc5ebfe36b96a33f37e5c3922c82" },
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "cityjson-index", specifier = "==0.12.1" },
     { name = "cityjson-lib", specifier = "==0.12.1" },
@@ -193,7 +193,7 @@ dev = [
 [[package]]
 name = "bag3d-specs"
 version = "2026.12.9"
-source = { git = "https://github.com/3DBAG/3dbag-specs.git?rev=5449b5663cc077b75bdfc001c51efa77f53d1d9c#5449b5663cc077b75bdfc001c51efa77f53d1d9c" }
+source = { git = "https://github.com/3DBAG/3dbag-specs.git?rev=d00a3708e03ddc5ebfe36b96a33f37e5c3922c82#d00a3708e03ddc5ebfe36b96a33f37e5c3922c82" }
 dependencies = [
     { name = "jsonschema" },
 ]

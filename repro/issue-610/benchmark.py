@@ -14,7 +14,7 @@ CLASSES = (
     "vrijstaand",
     "twee-onder-een-kap",
     "hoek",
-    "rij",
+    "tussen",
     "appartement",
 )
 DETACHED, SEMI, END, MID, APARTMENT = CLASSES
@@ -508,8 +508,10 @@ def main(source: Path, output: Path, settings: Evaluation) -> None:
             ],
         ].copy()
         previous["residential_vbos"] = previous.pop("staged_vbo_count").astype(int)
-        previous["baseline_deployed"] = previous.pop("staged_position").mask(
-            previous["residential_vbos"].gt(1), APARTMENT
+        previous["baseline_deployed"] = (
+            previous.pop("staged_position")
+            .replace("rij", MID)
+            .mask(previous["residential_vbos"].gt(1), APARTMENT)
         )
         cohort = cohort.merge(
             previous,
