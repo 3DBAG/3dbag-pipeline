@@ -31,7 +31,7 @@ from bag3d.core.assets.ahn.core import (
 from bag3d.core.assets.ahn.download import BatchLAZDownload, LAZDownload
 from bag3d.core.fixture_contract import VECTOR_PROCESSING, validate_dataset_extents
 from bag3d.core.utils import sha256_file
-from bag3d.common.utils.lineage import files_metadata, json_fingerprint
+from bag3d.common.utils.lineage import files_metadata
 
 
 @dataclass(frozen=True)
@@ -342,7 +342,6 @@ def fixture_extract_cbs_key_figures(integration_data_store: FileStoreResource):
         metadata={
             **source.get("metadata", {}),
             "Records": len(value),
-            "output value": json_fingerprint(value),
         },
     )
 

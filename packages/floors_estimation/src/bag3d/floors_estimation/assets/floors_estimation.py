@@ -4,7 +4,6 @@ from importlib.metadata import version as package_version
 from os import getenv
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 import cityjson_index
 import numpy as np
@@ -34,12 +33,10 @@ from bag3d.common.utils.lineage import (
     file_selection,
     files_metadata,
     handoff_error,
+    input_references,
     references_metadata,
     select_input,
-    selected_tables,
     sha256_file,
-    table_inputs,
-    table_output,
     walk_references,
 )
 from dagster import (
@@ -176,7 +173,7 @@ def bag3d_features(
         output.value,
         metadata={
             **output.metadata,
-            **table_output(context, computation_db, output.value, [ref]),
+            **references_metadata([ref]),
         },
     )
 
@@ -237,16 +234,16 @@ def _bag3d_features(
     return Output(bag3d_features_table, metadata=metadata)
 
 
-@asset(
-    op_tags={"compute_kind": "sql"},
-    deps=[
-        AssetKey(["cbs", "cbs_key_figures"]),
-        AssetKey(["cbs", "cbs_buurten"]),
-        AssetKey(["bag", "bag_pandactueelbestaand"]),
-        AssetKey(["bag", "bag_verblijfsobjectactueelbestaand"]),
-        AssetKey(["input", "intermediary", "bag_building_type"]),
-    ],
+_EXTERNAL_FEATURES_DEPS = (
+    AssetKey(["cbs", "cbs_key_figures"]),
+    AssetKey(["cbs", "cbs_buurten"]),
+    AssetKey(["bag", "bag_pandactueelbestaand"]),
+    AssetKey(["bag", "bag_verblijfsobjectactueelbestaand"]),
+    AssetKey(["input", "intermediary", "bag_building_type"]),
 )
+
+
+@asset(op_tags={"compute_kind": "sql"}, deps=_EXTERNAL_FEATURES_DEPS)
 def external_features(
     context: AssetExecutionContext,
     computation_db: DatabaseResource,
@@ -270,24 +267,11 @@ def external_features(
             "building_type": building_type,
         }
     )
-    inputs = {
-        AssetKey(["cbs", "cbs_key_figures"]): cbs_key_figures,
-        AssetKey(["cbs", "cbs_buurten"]): cbs_buurten,
-        AssetKey(["bag", "bag_pandactueelbestaand"]): PostgresTableIdentifier(
-            "lvbag", "pandactueelbestaand"
-        ),
-        AssetKey(
-            ["bag", "bag_verblijfsobjectactueelbestaand"]
-        ): PostgresTableIdentifier("lvbag", "verblijfsobjectactueelbestaand"),
-        AssetKey(["input", "intermediary", "bag_building_type"]): building_type,
-    }
-    with selected_tables(context, computation_db, inputs) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, external_features_table, logger
-        )
-    metadata.update(
-        table_output(context, computation_db, external_features_table, refs)
+    refs = input_references(context, *_EXTERNAL_FEATURES_DEPS)
+    metadata = postgrestable_from_query(
+        computation_db, query, external_features_table, logger
     )
+    metadata.update(references_metadata(refs))
     return Output(external_features_table, metadata=metadata)
 
 
@@ -309,14 +293,9 @@ def all_features(
             "bag3d_features": bag3d_features,
         }
     )
-    with table_inputs(
-        context,
-        computation_db,
-        external_features=external_features,
-        bag3d_features=bag3d_features,
-    ) as refs:
-        metadata = postgrestable_from_query(computation_db, query, all_features, logger)
-    metadata.update(table_output(context, computation_db, all_features, refs))
+    refs = input_references(context, "external_features", "bag3d_features")
+    metadata = postgrestable_from_query(computation_db, query, all_features, logger)
+    metadata.update(references_metadata(refs))
     return Output(all_features, metadata=metadata)
 
 
@@ -341,8 +320,8 @@ def preprocessed_features(
     }
 
     query = inject_parameters(query, query_params)
-    with table_inputs(context, computation_db, all_features=all_features) as refs:
-        res = computation_db.connection.get_dict(query)
+    refs = input_references(context, "all_features")
+    res = computation_db.connection.get_dict(query)
     data = pd.DataFrame.from_records(res)
     logger.info(f"Retrieved {len(data)} buildings.")
     data.set_index("identificatie", inplace=True, drop=True)
@@ -350,31 +329,9 @@ def preprocessed_features(
     data.dropna(subset=["h_roof_70p"], inplace=True)
     logger.debug(f"Dataframe columns: {data.columns}")
     logger.info(f"Processed features for {len(data)} buildings.")
-    _record_frame(context, data, refs)
-    return data
-
-
-def _record_frame(context, frame, refs, metadata=None):
     if executing(context):
-        frame.attrs["release output"] = str(uuid4())
-        context.add_output_metadata(
-            {
-                "output value": frame.attrs["release output"],
-                **references_metadata(refs),
-                **(metadata or {}),
-            }
-        )
-
-
-def _frame_reference(context, name, frame):
-    ref = select_input(context, context.asset_key_for_input(name))
-    if ref.output.get("output value") is None or ref.output[
-        "output value"
-    ] != frame.attrs.get("release output"):
-        raise handoff_error(
-            context, f"Loaded {name} differs from event {ref.storage_id}"
-        )
-    return ref
+        context.add_output_metadata(references_metadata(refs))
+    return data
 
 
 @asset
@@ -385,11 +342,7 @@ def inferenced_floors(
 ) -> pd.DataFrame:
     """Runs the inference on the features."""
     logger.info(f"Loading model from {model_store.model_path}")
-    refs = (
-        [_frame_reference(context, "preprocessed_features", preprocessed_features)]
-        if executing(context)
-        else []
-    )
+    refs = input_references(context, "preprocessed_features")
     model_path = Path(model_store.model_path)
     model_digest = sha256_file(model_path) if executing(context) else None
     pipeline = load(model_path)
@@ -398,22 +351,19 @@ def inferenced_floors(
     preprocessed_features["floors"] = labels
     preprocessed_features["floors_int"] = preprocessed_features["floors"].apply(np.rint)
     logger.debug(preprocessed_features.head(5))
-    if executing(context) and model_digest != sha256_file(model_path):
-        raise handoff_error(context, f"Model changed while loading {model_path}")
-    _record_frame(
-        context,
-        preprocessed_features,
-        refs,
-        {
-            "model SHA-256": model_digest,
-            TOOLS: MetadataValue.json(
-                {
-                    "scikit-learn": package_version("scikit-learn"),
-                    "joblib": package_version("joblib"),
-                }
-            ),
-        },
-    )
+    if executing(context):
+        context.add_output_metadata(
+            {
+                **references_metadata(refs),
+                "model SHA-256": model_digest,
+                TOOLS: MetadataValue.json(
+                    {
+                        "scikit-learn": package_version("scikit-learn"),
+                        "joblib": package_version("joblib"),
+                    }
+                ),
+            }
+        )
     return preprocessed_features
 
 
@@ -489,7 +439,9 @@ def save_cjfiles(
     if not executing(context):
         _save_cjfiles(config, inferenced_floors, party_walls_index, file_store)
         return
-    predictions = _frame_reference(context, "inferenced_floors", inferenced_floors)
+    predictions = select_input(
+        context, context.asset_key_for_input("inferenced_floors")
+    )
     matches = [
         ref
         for ref, _ in walk_references(context, [predictions])

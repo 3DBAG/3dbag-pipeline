@@ -59,7 +59,7 @@ for NULL estimates. This requires Roofer's updated NULL-height fallback support.
 
 ### Party walls
 
-Party walls selects one reconstruction materialization for each requested partition and verifies its CityJSONSeq file digest. Workers open a `cityjson-index` over the selected files and page through their features. The stage also verifies the `bag_adjacency` table revision and writes one CityJSONSeq file per tile to `stages/party_walls/{tile_id}/`.
+Party walls selects one reconstruction materialization for each requested partition. Workers open a `cityjson-index` over the recorded CityJSONSeq files, page through their features, and look up neighbors in `bag_adjacency`. The stage writes one CityJSONSeq file per tile to `stages/party_walls/{tile_id}/`.
 
 ### Floors estimation
 
@@ -73,7 +73,7 @@ The CityJSON quadtree defines the distribution leaves. The OBJ, GeoPackage, and 
 assets convert those leaves in parallel. The export index records their availability
 before compression, and the national GeoPackage merges those same per-tile GeoPackages.
 Feature evaluation compares the selected reconstruction partition files against the
-reconstruction input table revision and records coverage, LoDs, and contributing AHN sources.
+reconstruction input table and records coverage, LoDs, and contributing AHN sources.
 
 #### Release identity and input selection
 
@@ -92,8 +92,9 @@ from reconstruction partition keys to event IDs. For example,
 `{"reconstruction/reconstructed_building_models":{"10/434/716":123,"10/434/717":124}}`
 selects two partition outputs. At export, `{"floors_estimation/save_cjfiles":456}`
 pins an existing floor output and its recorded ancestry. An automatic party walls run
-uses the partition set in `reconstruction_input.tiles`. Missing or changed inputs
-must be restored or rematerialized at the reported handoff.
+uses the partition set in `reconstruction_input.tiles`. Selection records the Dagster
+event and the output paths. Runs read the current files and tables at the paths and
+table names used by the assets.
 
 To adopt an in-flight legacy export, verify the existing `metadata.json` belongs
 to that release and supply its digest as `adopt_metadata_sha256` in the

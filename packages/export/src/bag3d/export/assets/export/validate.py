@@ -65,7 +65,7 @@ from bag3d.export.assets.export.metadata import (
     read_indexed_tile_ids,
 )
 
-from bag3d.export.lineage import ARCHIVES, INDEX, QUADTREE, TILESETS, export_inputs
+from bag3d.export.lineage import ARCHIVES, INDEX, QUADTREE, TILESETS, export_references
 
 logger = get_dagster_logger("export.validate")
 CESIUM_VALIDATOR = "3d-tiles-validator"
@@ -1311,184 +1311,177 @@ def compressed_tiles_validation(
         "lod13": reconstruction_output_3dtiles_lod13,
         "lod22": reconstruction_output_3dtiles_lod22,
     }
-    paths = dict(zip(TILESETS, tilesets.values(), strict=True))
-    with export_inputs(
-        context, ARCHIVES, **{INDEX: export_index, QUADTREE: merged_quadtree, **paths}
-    ) as refs:
-        path_export_dir = identity.export_dir(file_store)
-        path_tiles_dir = path_export_dir / tiles_dir.name
-        url_root = "https://data.3dbag.nl"
-        version_str = identity.edition
-        validation_runner = validation.runner
-        gdal_runner = gdal.runner
-        # Keep each attempt's reports available, including failed validations.
-        cesium_report_dir = Path(
-            mkdtemp(prefix="validate_3dtiles_", dir=path_export_dir)
-        )
-        cesium_reports = {}
-        failures = []
-        for lod, directory in tilesets.items():
-            tileset = directory / "tileset.json"
-            report_path = cesium_report_dir / f"{lod}.json"
-            try:
-                result = validation_runner.run_executable(
-                    CESIUM_VALIDATOR,
-                    ["--tilesetFile", str(tileset), "--reportFile", str(report_path)],
-                )
-                _require_success(result, CESIUM_VALIDATOR, tileset)
-                report = json.loads(report_path.read_text(encoding="utf-8"))
-                errors, warnings = report["numErrors"], report["numWarnings"]
-            except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
-                failures.append(f"{lod} ({report_path}): {exc}")
-                continue
-            if type(errors) is not int or errors != 0:
-                failures.append(f"{lod}: numErrors={errors!r} in {report_path}")
-            cesium_reports[lod] = {
-                "errors": errors,
-                "warnings": warnings,
-                "path": str(report_path),
-            }
-        if failures:
-            raise RuntimeError(
-                "Cesium 3D Tiles validation failed:\n" + "\n".join(failures)
+    refs = export_references(context, ARCHIVES, INDEX, QUADTREE, *TILESETS)
+    path_export_dir = identity.export_dir(file_store)
+    path_tiles_dir = path_export_dir / tiles_dir.name
+    url_root = "https://data.3dbag.nl"
+    version_str = identity.edition
+    validation_runner = validation.runner
+    gdal_runner = gdal.runner
+    # Keep each attempt's reports available, including failed validations.
+    cesium_report_dir = Path(mkdtemp(prefix="validate_3dtiles_", dir=path_export_dir))
+    cesium_reports = {}
+    failures = []
+    for lod, directory in tilesets.items():
+        tileset = directory / "tileset.json"
+        report_path = cesium_report_dir / f"{lod}.json"
+        try:
+            result = validation_runner.run_executable(
+                CESIUM_VALIDATOR,
+                ["--tilesetFile", str(tileset), "--reportFile", str(report_path)],
             )
-
-        expected_tile_ids = [
-            tile_id for tile_id, _ in read_nonempty_quadtree_leaves(merged_quadtree)
-        ]
-        tile_ids = read_indexed_tile_ids(export_index)
-        inputs = (
-            (
-                validation_runner,
-                gdal_runner,
-                path_tiles_dir,
-                tile_id,
-                url_root,
-                version_str,
-                tiles_dir.name,
-            )
-            for tile_id in tile_ids
-        )
-        logger.info(
-            "Validating release %s using %d tiles under %s indexed in %s and 3D Tiles under %s",
-            version_str,
-            len(tile_ids),
-            path_tiles_dir,
-            export_index,
-            path_export_dir,
-        )
-        if not tile_ids:
-            logger.warning(
-                "No compressed tiles to validate. Check the tile_id rows in %s.",
-                export_index,
-            )
-
-        specs = Specs3DBAGResource()
-        tileset_report = path_export_dir / "validate_3dtiles.csv"
-        tileset_findings = {}
-        feature_rows = {}
-
-        def write_tileset_report(stream) -> None:
-            writer = csv.writer(stream)
-            writer.writerow(["lod", "attribute", "outcome"])
-            for lod, directory in tilesets.items():
-                try:
-                    outcomes, feature_rows[lod] = inspect_tileset(directory, lod, specs)
-                except Exception as exc:
-                    raise RuntimeError(
-                        f"Could not inspect 3D Tiles metadata for {lod} under {directory}. {exc}"
-                    ) from exc
-                tileset_findings[lod] = len(outcomes)
-                if outcomes:
-                    logger.warning(
-                        "%d 3D Tiles metadata findings for %s under %s. "
-                        "See %s for the content files, attribute names, and outcomes.",
-                        len(outcomes),
-                        lod,
-                        directory,
-                        tileset_report,
-                    )
-                    writer.writerows(
-                        (lod, result.attribute_name, result.outcome.name)
-                        for result in sorted(
-                            outcomes,
-                            key=lambda result: (
-                                result.attribute_name,
-                                result.outcome.value,
-                            ),
-                        )
-                    )
-                else:
-                    writer.writerow([lod, "", "OK"])
-
-        write_atomic(tileset_report, write_tileset_report)
-
-        output_path = path_export_dir.joinpath("validate_compressed_files.csv")
-        coverage_path = path_export_dir.joinpath("validation_coverage.json")
-        format_names = ("CityJSON", "OBJ", "GeoPackage", "IFC")
-        failed_formats: dict[str, int] = dict.fromkeys(format_names, 0)
-        missing_artifacts: dict[str, list[str]] = {name: [] for name in format_names}
-        first_failed = {}
-        validated_tiles = 0
-        tiles_failing = []
-
-        def write_validation_report(stream) -> None:
-            nonlocal validated_tiles
-            csvwriter = csv.DictWriter(
-                stream,
-                quoting=csv.QUOTE_NONNUMERIC,
-                fieldnames=TileResults().fieldnames(),
-            )
-            csvwriter.writeheader()
-            with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
-                for result in executor.map(_check_formats, inputs):
-                    csvwriter.writerow(result.asdict())
-                    validated_tiles += 1
-                    if result.tile_id is None:
-                        continue
-                    format_results = (
-                        ("CityJSON", result.cityjson),
-                        ("OBJ", result.obj),
-                        ("GeoPackage", result.gpkg),
-                        ("IFC", result.ifc),
-                    )
-                    if any(fmt.status != FormatStatus.OK for _, fmt in format_results):
-                        tiles_failing.append(result.tile_id)
-                    for data_format, fmt in format_results:
-                        if fmt.status != FormatStatus.OK:
-                            failed_formats[data_format] += 1
-                            first_failed.setdefault(data_format, result.tile_id)
-                        if fmt.status in (
-                            FormatStatus.MISSING,
-                            FormatStatus.MISSING_SOURCE_LOD,
-                        ):
-                            missing_artifacts[data_format].append(result.tile_id)
-
-        write_atomic(output_path, write_validation_report)
-        for data_format, tile_id in first_failed.items():
-            logger.warning(
-                "%d of %d tiles did not pass the %s checks (example tile %s). "
-                "See %s for the tile IDs and per-format statuses.",
-                failed_formats[data_format],
-                len(tile_ids),
-                data_format,
-                tile_id,
-                output_path,
-            )
-        coverage = {
-            "expected tiles": len(expected_tile_ids),
-            "indexed tiles": len(tile_ids),
-            "validated tiles": validated_tiles,
-            "tiles missing from the index": sorted(
-                set(expected_tile_ids).difference(tile_ids)
-            ),
-            "missing artifacts by format": {
-                name: sorted(tile_ids_) for name, tile_ids_ in missing_artifacts.items()
-            },
-            "validation failures by format": failed_formats,
-            "tiles failing validation": sorted(tiles_failing),
+            _require_success(result, CESIUM_VALIDATOR, tileset)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            errors, warnings = report["numErrors"], report["numWarnings"]
+        except (OSError, RuntimeError, ValueError, TypeError, KeyError) as exc:
+            failures.append(f"{lod} ({report_path}): {exc}")
+            continue
+        if type(errors) is not int or errors != 0:
+            failures.append(f"{lod}: numErrors={errors!r} in {report_path}")
+        cesium_reports[lod] = {
+            "errors": errors,
+            "warnings": warnings,
+            "path": str(report_path),
         }
-        write_json_atomic(coverage_path, coverage)
+    if failures:
+        raise RuntimeError("Cesium 3D Tiles validation failed:\n" + "\n".join(failures))
+
+    expected_tile_ids = [
+        tile_id for tile_id, _ in read_nonempty_quadtree_leaves(merged_quadtree)
+    ]
+    tile_ids = read_indexed_tile_ids(export_index)
+    inputs = (
+        (
+            validation_runner,
+            gdal_runner,
+            path_tiles_dir,
+            tile_id,
+            url_root,
+            version_str,
+            tiles_dir.name,
+        )
+        for tile_id in tile_ids
+    )
+    logger.info(
+        "Validating release %s using %d tiles under %s indexed in %s and 3D Tiles under %s",
+        version_str,
+        len(tile_ids),
+        path_tiles_dir,
+        export_index,
+        path_export_dir,
+    )
+    if not tile_ids:
+        logger.warning(
+            "No compressed tiles to validate. Check the tile_id rows in %s.",
+            export_index,
+        )
+
+    specs = Specs3DBAGResource()
+    tileset_report = path_export_dir / "validate_3dtiles.csv"
+    tileset_findings = {}
+    feature_rows = {}
+
+    def write_tileset_report(stream) -> None:
+        writer = csv.writer(stream)
+        writer.writerow(["lod", "attribute", "outcome"])
+        for lod, directory in tilesets.items():
+            try:
+                outcomes, feature_rows[lod] = inspect_tileset(directory, lod, specs)
+            except Exception as exc:
+                raise RuntimeError(
+                    f"Could not inspect 3D Tiles metadata for {lod} under {directory}. {exc}"
+                ) from exc
+            tileset_findings[lod] = len(outcomes)
+            if outcomes:
+                logger.warning(
+                    "%d 3D Tiles metadata findings for %s under %s. "
+                    "See %s for the content files, attribute names, and outcomes.",
+                    len(outcomes),
+                    lod,
+                    directory,
+                    tileset_report,
+                )
+                writer.writerows(
+                    (lod, result.attribute_name, result.outcome.name)
+                    for result in sorted(
+                        outcomes,
+                        key=lambda result: (
+                            result.attribute_name,
+                            result.outcome.value,
+                        ),
+                    )
+                )
+            else:
+                writer.writerow([lod, "", "OK"])
+
+    write_atomic(tileset_report, write_tileset_report)
+
+    output_path = path_export_dir.joinpath("validate_compressed_files.csv")
+    coverage_path = path_export_dir.joinpath("validation_coverage.json")
+    format_names = ("CityJSON", "OBJ", "GeoPackage", "IFC")
+    failed_formats: dict[str, int] = dict.fromkeys(format_names, 0)
+    missing_artifacts: dict[str, list[str]] = {name: [] for name in format_names}
+    first_failed = {}
+    validated_tiles = 0
+    tiles_failing = []
+
+    def write_validation_report(stream) -> None:
+        nonlocal validated_tiles
+        csvwriter = csv.DictWriter(
+            stream,
+            quoting=csv.QUOTE_NONNUMERIC,
+            fieldnames=TileResults().fieldnames(),
+        )
+        csvwriter.writeheader()
+        with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
+            for result in executor.map(_check_formats, inputs):
+                csvwriter.writerow(result.asdict())
+                validated_tiles += 1
+                if result.tile_id is None:
+                    continue
+                format_results = (
+                    ("CityJSON", result.cityjson),
+                    ("OBJ", result.obj),
+                    ("GeoPackage", result.gpkg),
+                    ("IFC", result.ifc),
+                )
+                if any(fmt.status != FormatStatus.OK for _, fmt in format_results):
+                    tiles_failing.append(result.tile_id)
+                for data_format, fmt in format_results:
+                    if fmt.status != FormatStatus.OK:
+                        failed_formats[data_format] += 1
+                        first_failed.setdefault(data_format, result.tile_id)
+                    if fmt.status in (
+                        FormatStatus.MISSING,
+                        FormatStatus.MISSING_SOURCE_LOD,
+                    ):
+                        missing_artifacts[data_format].append(result.tile_id)
+
+    write_atomic(output_path, write_validation_report)
+    for data_format, tile_id in first_failed.items():
+        logger.warning(
+            "%d of %d tiles did not pass the %s checks (example tile %s). "
+            "See %s for the tile IDs and per-format statuses.",
+            failed_formats[data_format],
+            len(tile_ids),
+            data_format,
+            tile_id,
+            output_path,
+        )
+    coverage = {
+        "expected tiles": len(expected_tile_ids),
+        "indexed tiles": len(tile_ids),
+        "validated tiles": validated_tiles,
+        "tiles missing from the index": sorted(
+            set(expected_tile_ids).difference(tile_ids)
+        ),
+        "missing artifacts by format": {
+            name: sorted(tile_ids_) for name, tile_ids_ in missing_artifacts.items()
+        },
+        "validation failures by format": failed_formats,
+        "tiles failing validation": sorted(tiles_failing),
+    }
+    write_json_atomic(coverage_path, coverage)
     return Output(
         output_path,
         metadata={

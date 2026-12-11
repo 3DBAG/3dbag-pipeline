@@ -4,7 +4,12 @@ from bag3d.common.resources import tool_versions
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.executables import TylerResource
 from bag3d.common.types import PostgresTableIdentifier
-from bag3d.common.utils.lineage import TOOLS, table_inputs, table_output, tool_version
+from bag3d.common.utils.lineage import (
+    TOOLS,
+    input_references,
+    references_metadata,
+    tool_version,
+)
 from dagster import (
     AssetExecutionContext,
     MetadataValue,
@@ -39,18 +44,16 @@ def reconstruction_input_tiles(
 ) -> tuple[Output[PostgresTableIdentifier], Output[PostgresTableIdentifier]]:
     """The reconstruction input partitioned into tiles where a tile is produced in about
     20 minutes."""
-    with table_inputs(
-        context, computation_db, reconstruction_input=reconstruction_input
-    ) as refs:
-        tiles, index = _reconstruction_input_tiles(
-            reconstruction_input, computation_db, tyler
-        )
+    refs = input_references(context, "reconstruction_input")
+    tiles, index = _reconstruction_input_tiles(
+        reconstruction_input, computation_db, tyler
+    )
     return (
         Output(
             tiles.value,
             output_name="tiles",
             metadata={
-                **table_output(context, computation_db, tiles.value, refs),
+                **references_metadata(refs),
                 **tiles.metadata,
             },
         ),
@@ -58,7 +61,7 @@ def reconstruction_input_tiles(
             index.value,
             output_name="index",
             metadata={
-                **table_output(context, computation_db, index.value, refs),
+                **references_metadata(refs),
                 **index.metadata,
             },
         ),

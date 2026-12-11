@@ -131,11 +131,10 @@ def extract_cbs_key_figures(
     metadata = {
         "Records": len(cleaned),
         "Table ID": config.table_id,
-        "output value": json_fingerprint(cleaned),
         "Year": config.year,
     }
     return Output(
-        cleaned, metadata=metadata, data_version=DataVersion(metadata["output value"])
+        cleaned, metadata=metadata, data_version=DataVersion(json_fingerprint(cleaned))
     )
 
 

@@ -5,7 +5,7 @@ from bag3d.common.utils.database import (
     load_sql,
     postgrestable_from_query,
 )
-from bag3d.common.utils.lineage import table_inputs, table_output
+from bag3d.common.utils.lineage import input_references, references_metadata
 from dagster import (
     AssetExecutionContext,
     AssetIn,
@@ -50,19 +50,14 @@ def bag_kas_warenhuis(
             "new_table": new_table,
         }
     )
-    with table_inputs(
-        context,
-        computation_db,
-        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
-        top10nl_gebouw=top10nl_gebouw,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
-        )
-        computation_db.connection.send_query(
-            SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    refs = input_references(
+        context, "bag_pandactueelbestaand_filtered", "top10nl_gebouw"
+    )
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    computation_db.connection.send_query(
+        SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -89,18 +84,12 @@ def bag_bag_overlap(
             "new_table": new_table,
         }
     )
-    with table_inputs(
-        context,
-        computation_db,
-        bag_pandactueelbestaand=bag_pandactueelbestaand,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
-        )
-        computation_db.connection.send_query(
-            SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    refs = input_references(context, "bag_pandactueelbestaand")
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    computation_db.connection.send_query(
+        SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -136,17 +125,14 @@ def bag_building_type(
             "bag_vbo": bag_verblijfsobjectactueelbestaand,
         }
     )
-    with table_inputs(
+    refs = input_references(
         context,
-        computation_db,
-        bag_pandactueelbestaand=bag_pandactueelbestaand,
-        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
-        bag_verblijfsobjectactueelbestaand=bag_verblijfsobjectactueelbestaand,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+        "bag_pandactueelbestaand",
+        "bag_pandactueelbestaand_filtered",
+        "bag_verblijfsobjectactueelbestaand",
+    )
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -176,16 +162,11 @@ def bag_bgt_join(
             "new_table": new_table,
         }
     )
-    with table_inputs(
-        context,
-        computation_db,
-        bag_pandactueelbestaand=bag_pandactueelbestaand,
-        bgt_pandactueelbestaand=bgt_pandactueelbestaand,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    refs = input_references(
+        context, "bag_pandactueelbestaand", "bgt_pandactueelbestaand"
+    )
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -232,30 +213,24 @@ def bag_pandactueelbestaand_filtered(
             ),
         }
     )
-    with table_inputs(
-        context,
-        computation_db,
-        bag_pandactueelbestaand=bag_pandactueelbestaand,
-        bag_bgt_join=bag_bgt_join,
-        bag_bag_overlap=bag_bag_overlap,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
+    refs = input_references(
+        context, "bag_pandactueelbestaand", "bag_bgt_join", "bag_bag_overlap"
+    )
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    computation_db.connection.send_query(
+        SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    computation_db.connection.send_query(
+        SQL("CREATE INDEX {} ON {} USING gist (geometrie)").format(
+            Identifier(f"{new_table.table.str}_geometrie_idx"), new_table.id
         )
-        computation_db.connection.send_query(
-            SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    computation_db.connection.send_query(
+        SQL("CREATE INDEX {} ON {} (identificatie)").format(
+            Identifier(f"{new_table.table.str}_identificatie_idx"), new_table.id
         )
-        computation_db.connection.send_query(
-            SQL("CREATE INDEX {} ON {} USING gist (geometrie)").format(
-                Identifier(f"{new_table.table.str}_geometrie_idx"), new_table.id
-            )
-        )
-        computation_db.connection.send_query(
-            SQL("CREATE INDEX {} ON {} (identificatie)").format(
-                Identifier(f"{new_table.table.str}_identificatie_idx"), new_table.id
-            )
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    )
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -288,18 +263,12 @@ def bag_adjacency(
             "new_table": new_table,
         }
     )
-    with table_inputs(
-        context,
-        computation_db,
-        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
-        )
-        computation_db.connection.send_query(
-            SQL(
-                "ALTER TABLE {} ADD PRIMARY KEY (identificatie, adjacent_identificatie)"
-            ).format(new_table.id)
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    refs = input_references(context, "bag_pandactueelbestaand_filtered")
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    computation_db.connection.send_query(
+        SQL(
+            "ALTER TABLE {} ADD PRIMARY KEY (identificatie, adjacent_identificatie)"
+        ).format(new_table.id)
+    )
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)

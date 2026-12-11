@@ -5,7 +5,7 @@ from bag3d.common.utils.database import (
     load_sql,
     postgrestable_from_query,
 )
-from bag3d.common.utils.lineage import table_inputs, table_output
+from bag3d.common.utils.lineage import input_references, references_metadata
 from dagster import (
     AssetExecutionContext,
     AssetIn,
@@ -55,20 +55,17 @@ def reconstruction_input(
             "new_table": new_table,
         }
     )
-    with table_inputs(
+    refs = input_references(
         context,
-        computation_db,
-        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
-        bag_kas_warenhuis=bag_kas_warenhuis,
-        bag_bag_overlap=bag_bag_overlap,
-        bag_building_type=bag_building_type,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
-        )
-        computation_db.connection.send_query(
-            SQL("ALTER TABLE {new_table} ADD PRIMARY KEY (fid)"),
-            query_params={"new_table": new_table},
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+        "bag_pandactueelbestaand_filtered",
+        "bag_kas_warenhuis",
+        "bag_bag_overlap",
+        "bag_building_type",
+    )
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    computation_db.connection.send_query(
+        SQL("ALTER TABLE {new_table} ADD PRIMARY KEY (fid)"),
+        query_params={"new_table": new_table},
+    )
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)

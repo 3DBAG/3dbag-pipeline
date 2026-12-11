@@ -21,7 +21,6 @@ from bag3d.common.resources.version import (
     write_atomic,
     write_json_atomic,
 )
-from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.lineage import (
     FLOORS,
     POINT_CLOUD_SOURCES,
@@ -29,6 +28,7 @@ from bag3d.common.utils.lineage import (
     RECONSTRUCTION_INPUT,
     MaterializationRef,
     TOOLS,
+    artifact_files,
     artifact_metadata,
     executing,
     file_selection,
@@ -36,8 +36,6 @@ from bag3d.common.utils.lineage import (
     references_metadata,
     select_input,
     sha256_file,
-    verify_artifact,
-    verify_table,
     walk_references,
 )
 from bag3d.common.utils.files import check_export_results
@@ -61,8 +59,8 @@ from bag3d.export.lineage import (
     OBJ,
     PUBLISHED_ASSETS,
     QUADTREE,
-    export_inputs,
     export_key,
+    export_references,
     quadtree_export_dir,
     release_floors,
 )
@@ -242,7 +240,6 @@ def feature_evaluation(
     root = Path(reconstruction_index.dataset_dir).absolute()
     refs = []
     floors = input_ref = None
-    table = PostgresTableIdentifier("reconstruction_input", "reconstruction_input")
     if executing(context):
         floors = release_floors(context, identity, file_store)
         upstream = walk_references(context, [floors])
@@ -261,7 +258,6 @@ def feature_evaluation(
                 "Expected one reconstruction input and one event per consumed partition",
             )
         input_ref = input_refs[0]
-        verify_table(context, input_ref, computation_db, table)
 
     selection = file_selection(context, root, refs) if refs else nullcontext(root)
     with selection as selected:
@@ -272,7 +268,6 @@ def feature_evaluation(
         )
         output = _evaluate_features(output_dir, index, computation_db)
     if floors is not None and input_ref is not None:
-        verify_table(context, input_ref, computation_db, table)
         refs = [floors, *refs, input_ref]
     return Output(
         output.value,
@@ -410,33 +405,31 @@ def export_index(
     format_fields = EXPORT_INDEX_FORMAT_FIELDS
     indexed_tiles = 0
     missing_formats: dict[str, int] = {field: 0 for field in format_fields}
-    with export_inputs(
-        context, CITYJSON, GPKG, OBJ, IFC, **{QUADTREE: merged_quadtree}
-    ) as refs:
+    refs = export_references(context, CITYJSON, GPKG, OBJ, IFC, QUADTREE)
 
-        def write_index(stream) -> None:
-            nonlocal indexed_tiles
-            csvwriter = csv.DictWriter(
-                stream, fieldnames=EXPORT_INDEX_FIELDS, extrasaction="ignore"
-            )
-            csvwriter.writeheader()
-            for result in check_export_results(
-                merged_quadtree, path_export_dir, tiles_dir_name=tiles_dir.name
-            ):
-                row = dict(result)
-                csvwriter.writerow(row)
-                indexed_tiles += 1
-                for field in format_fields:
-                    missing_formats[field] += not row[field]
+    def write_index(stream) -> None:
+        nonlocal indexed_tiles
+        csvwriter = csv.DictWriter(
+            stream, fieldnames=EXPORT_INDEX_FIELDS, extrasaction="ignore"
+        )
+        csvwriter.writeheader()
+        for result in check_export_results(
+            merged_quadtree, path_export_dir, tiles_dir_name=tiles_dir.name
+        ):
+            row = dict(result)
+            csvwriter.writerow(row)
+            indexed_tiles += 1
+            for field in format_fields:
+                missing_formats[field] += not row[field]
 
-        try:
-            # Written atomically: a failed run leaves the previous index untouched.
-            write_atomic(path_export_index, write_index)
-        except (OSError, KeyError, ValueError) as exc:
-            raise RuntimeError(
-                f"Could not build {path_export_index} from quadtree {merged_quadtree} "
-                f"and tile directory {path_tiles_dir}."
-            ) from exc
+    try:
+        # Written atomically: a failed run leaves the previous index untouched.
+        write_atomic(path_export_index, write_index)
+    except (OSError, KeyError, ValueError) as exc:
+        raise RuntimeError(
+            f"Could not build {path_export_index} from quadtree {merged_quadtree} "
+            f"and tile directory {path_tiles_dir}."
+        ) from exc
     if not indexed_tiles:
         logger.warning(
             "No exported tiles from %s were indexed in %s. Check that Tyler "
@@ -679,7 +672,7 @@ def metadata(
     output_dir = identity.export_dir(file_store)
     refs = [select_input(context, export_key(name)) for name in PUBLISHED_ASSETS]
     for ref in refs:
-        for path in verify_artifact(context, ref):
+        for path in artifact_files(context, ref):
             if not path.is_relative_to(output_dir):
                 raise handoff_error(context, f"Artifact {path} is outside {output_dir}")
 

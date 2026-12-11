@@ -39,7 +39,7 @@ from bag3d.common.utils.lineage import (
     references_metadata,
     tool_version,
 )
-from bag3d.export.lineage import CITYJSON, export_inputs, release_floors
+from bag3d.export.lineage import CITYJSON, export_references, release_floors
 
 logger = get_dagster_logger("export.tile")
 
@@ -341,8 +341,8 @@ def merged_quadtree(
     context: AssetExecutionContext, reconstruction_output_cityjson: Path
 ) -> Output[Path]:
     """Merge Tyler's CityJSON quadtree level files into the distribution layout."""
-    with export_inputs(context, **{CITYJSON: reconstruction_output_cityjson}) as refs:
-        quadtree_path = _write_quadtree_tsv(reconstruction_output_cityjson / "debug")
+    refs = export_references(context, CITYJSON)
+    quadtree_path = _write_quadtree_tsv(reconstruction_output_cityjson / "debug")
     return Output(
         quadtree_path,
         metadata={

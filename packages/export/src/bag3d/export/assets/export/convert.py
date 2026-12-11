@@ -38,8 +38,8 @@ from bag3d.export.assets.export.tile import LevelOfDetail
 from bag3d.export.lineage import (
     CITYJSON,
     QUADTREE,
-    export_inputs,
     export_key,
+    export_references,
     quadtree_export_dir,
 )
 
@@ -172,17 +172,15 @@ def reconstruction_output_obj(
 ) -> Output[Path]:
     """OBJ distribution tiles for LoDs 1.2, 1.3 and 2.2."""
     path_tiles_dir = quadtree_export_dir(merged_quadtree) / tiles_dir.name
-    with export_inputs(context, CITYJSON, **{QUADTREE: merged_quadtree}) as refs:
-        paths = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
-        logger.info(
-            "Converting %d CityJSON tiles to OBJ with %d workers",
-            len(paths),
-            config.concurrency,
-        )
-        with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
-            produced = sum(
-                executor.map(convert_obj_tile, paths, repeat(cjconvert.runner))
-            )
+    refs = export_references(context, CITYJSON, QUADTREE)
+    paths = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
+    logger.info(
+        "Converting %d CityJSON tiles to OBJ with %d workers",
+        len(paths),
+        config.concurrency,
+    )
+    with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
+        produced = sum(executor.map(convert_obj_tile, paths, repeat(cjconvert.runner)))
     output_files = [
         file
         for path in paths
@@ -245,16 +243,16 @@ def reconstruction_output_gpkg(
     """GeoPackage distribution tiles converted from the shared CityJSON leaves."""
     export_dir = quadtree_export_dir(merged_quadtree)
     path_tiles_dir = export_dir / tiles_dir.name
-    with export_inputs(context, CITYJSON, **{QUADTREE: merged_quadtree}) as refs:
-        paths = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
-        logger.info(
-            "Converting %d CityJSON tiles to GeoPackage with %d workers",
-            len(paths),
-            config.concurrency,
-        )
-        with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
-            for _ in executor.map(convert_gpkg_tile, paths, repeat(cjconvert.runner)):
-                pass
+    refs = export_references(context, CITYJSON, QUADTREE)
+    paths = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
+    logger.info(
+        "Converting %d CityJSON tiles to GeoPackage with %d workers",
+        len(paths),
+        config.concurrency,
+    )
+    with ThreadPoolExecutor(max_workers=config.concurrency) as executor:
+        for _ in executor.map(convert_gpkg_tile, paths, repeat(cjconvert.runner)):
+            pass
     output_files = [
         path.with_name(path.name.removesuffix(".city.json") + ".gpkg") for path in paths
     ]

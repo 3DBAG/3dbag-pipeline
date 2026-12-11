@@ -24,8 +24,8 @@ from bag3d.export.ifc.convert import LODS, convert_cityjson_to_ifc
 from bag3d.export.lineage import (
     CITYJSON,
     QUADTREE,
-    export_inputs,
     export_key,
+    export_references,
     quadtree_export_dir,
 )
 
@@ -70,35 +70,35 @@ def reconstruction_output_ifc(
     """
     export_dir = quadtree_export_dir(merged_quadtree)
     path_tiles_dir = export_dir / tiles_dir.name
-    with export_inputs(context, CITYJSON, **{QUADTREE: merged_quadtree}) as refs:
-        cityjson_files = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
+    refs = export_references(context, CITYJSON, QUADTREE)
+    cityjson_files = distribution_cityjson_tiles(merged_quadtree, path_tiles_dir)
 
-        logger.info(
-            "Converting %d CityJSON tiles under %s to IFC at LoDs %s with %d workers",
-            len(cityjson_files),
-            path_tiles_dir,
-            ", ".join(LODS),
-            config.concurrency,
+    logger.info(
+        "Converting %d CityJSON tiles under %s to IFC at LoDs %s with %d workers",
+        len(cityjson_files),
+        path_tiles_dir,
+        ", ".join(LODS),
+        config.concurrency,
+    )
+    args = [(path, config.ignore_duplicate_keys) for path in cityjson_files]
+    produced = []
+    failed: list[Path] = []
+    with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
+        for cityjson_path, ifc_files in zip(
+            cityjson_files, executor.map(_convert_tile, args)
+        ):
+            if ifc_files:
+                produced.extend(ifc_files)
+            else:
+                failed.append(cityjson_path)
+
+    if failed:
+        sample = ", ".join(str(path) for path in islice(failed, 10))
+        raise RuntimeError(
+            f"IFC conversion produced no files for {len(failed)} of {len(cityjson_files)} "
+            f"tiles under {path_tiles_dir}. Check the input CityJSON and write permissions. "
+            f"Example inputs: {sample}"
         )
-        args = [(path, config.ignore_duplicate_keys) for path in cityjson_files]
-        produced = []
-        failed: list[Path] = []
-        with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
-            for cityjson_path, ifc_files in zip(
-                cityjson_files, executor.map(_convert_tile, args)
-            ):
-                if ifc_files:
-                    produced.extend(ifc_files)
-                else:
-                    failed.append(cityjson_path)
-
-        if failed:
-            sample = ", ".join(str(path) for path in islice(failed, 10))
-            raise RuntimeError(
-                f"IFC conversion produced no files for {len(failed)} of {len(cityjson_files)} "
-                f"tiles under {path_tiles_dir}. Check the input CityJSON and write permissions. "
-                f"Example inputs: {sample}"
-            )
     return Output(
         None,
         metadata={

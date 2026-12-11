@@ -18,8 +18,8 @@ from bag3d.common.utils.lineage import (
     TOOLS,
     executing,
     files_metadata,
+    input_references,
     references_metadata,
-    table_inputs,
     tool_version,
 )
 from bag3d.common.utils.manifest import get_tool_metadata
@@ -126,64 +126,55 @@ def reconstructed_building_models(
     tile_view = PostgresTableIdentifier(tiles.schema, f"t_{context.partition_key}")
     underpass_view = PostgresTableIdentifier(tiles.schema, f"u_{context.partition_key}")
     try:
-        with table_inputs(
+        refs = input_references(
+            context, "reconstruction_input", "tiles", "index", "underpass_heights"
+        )
+        roofer_toml, output_dir, tile_view, point_cloud_sources = create_roofer_config(
             context,
-            computation_db,
+            computation_db=computation_db,
+            file_store=file_store,
+            nl_transform=nl_transform,
             reconstruction_input=reconstruction_input,
-            tiles=tiles,
             index=index,
+            tiles=tiles,
+            metadata_ahn3=metadata_ahn3_index,
+            metadata_ahn4=metadata_ahn4_index,
+            metadata_ahn5=metadata_ahn5_index,
+            metadata_ahn6=metadata_ahn6_index,
             underpass_heights=underpass_heights,
-        ) as refs:
-            roofer_toml, output_dir, tile_view, point_cloud_sources = (
-                create_roofer_config(
-                    context,
-                    computation_db=computation_db,
-                    file_store=file_store,
-                    nl_transform=nl_transform,
-                    reconstruction_input=reconstruction_input,
-                    index=index,
-                    tiles=tiles,
-                    metadata_ahn3=metadata_ahn3_index,
-                    metadata_ahn4=metadata_ahn4_index,
-                    metadata_ahn5=metadata_ahn5_index,
-                    metadata_ahn6=metadata_ahn6_index,
-                    underpass_heights=underpass_heights,
-                )
+        )
+        # Reuse a legacy coordinate-named tile on reruns so cjindex sees one copy.
+        existing = list(output_dir.glob("*.city.jsonl"))
+        if len(existing) > 1:
+            raise ValueError(f"Multiple reconstruction sequences in {output_dir}")
+        target = (
+            existing[0] if existing else output_dir / f"{output_dir.name}.city.jsonl"
+        )
+        if not validation.exe_val3dity:
+            raise ValueError(
+                "Configure the validation resource's exe_val3dity or set EXE_PATH_VAL3DITY"
             )
-            # Reuse a legacy coordinate-named tile on reruns so cjindex sees one copy.
-            existing = list(output_dir.glob("*.city.jsonl"))
-            if len(existing) > 1:
-                raise ValueError(f"Multiple reconstruction sequences in {output_dir}")
-            target = (
-                existing[0]
-                if existing
-                else output_dir / f"{output_dir.name}.city.jsonl"
-            )
-            if not validation.exe_val3dity:
-                raise ValueError(
-                    "Configure the validation resource's exe_val3dity or set EXE_PATH_VAL3DITY"
-                )
-            counts = write_validated_tile(
-                [
-                    roofer.exes["roofer"],
-                    "--config",
-                    str(roofer_toml),
-                    "-j",
-                    str(config.concurrency),
-                    "--loglevel",
-                    config.loglevel,
-                    "--skip-pc-check",
-                    "-",
-                ],
-                roofer_environment(computation_db),
-                validation.exe_val3dity,
-                target,
-            )
-            height_sources = (
-                _underpass_height_sources(computation_db, underpass_view)
-                if executing(context)
-                else []
-            )
+        counts = write_validated_tile(
+            [
+                roofer.exes["roofer"],
+                "--config",
+                str(roofer_toml),
+                "-j",
+                str(config.concurrency),
+                "--loglevel",
+                config.loglevel,
+                "--skip-pc-check",
+                "-",
+            ],
+            roofer_environment(computation_db),
+            validation.exe_val3dity,
+            target,
+        )
+        height_sources = (
+            _underpass_height_sources(computation_db, underpass_view)
+            if executing(context)
+            else []
+        )
         context.add_output_metadata(
             {
                 "buildings": counts.buildings,

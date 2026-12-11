@@ -20,9 +20,9 @@ from bag3d.common.utils.geodata import bbox_from_wkt
 from bag3d.common.utils.requests import download_file
 from bag3d.common.utils.lineage import (
     TOOLS,
-    extract_input,
     files_metadata,
-    table_output,
+    input_references,
+    references_metadata,
     tool_version,
 )
 from dagster import (
@@ -219,19 +219,19 @@ def stage_bag_verblijfsobject(
     extract_dir, metadata, shortdate = extract_bag
     new_schema = "lvbag"
     layer = "verblijfsobject"
-    with extract_input(context, "extract_bag", extract_dir) as refs:
-        metadata, new_table = stage_bag_layer(
-            computation_db=computation_db,
-            gdal=gdal,
-            layer=layer,
-            new_schema=new_schema,
-            metadata=metadata,
-            shortdate=shortdate,
-            extract_dir=extract_dir,
-            with_parallel=config.with_parallel,
-            geofilter=config.geofilter,
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    refs = input_references(context, "extract_bag")
+    metadata, new_table = stage_bag_layer(
+        computation_db=computation_db,
+        gdal=gdal,
+        layer=layer,
+        new_schema=new_schema,
+        metadata=metadata,
+        shortdate=shortdate,
+        extract_dir=extract_dir,
+        with_parallel=config.with_parallel,
+        geofilter=config.geofilter,
+    )
+    metadata.update(references_metadata(refs))
     metadata[TOOLS] = MetadataValue.json({"gdal": tool_version(gdal.runner, "ogr2ogr")})
     return Output(new_table, metadata=metadata)
 
@@ -248,19 +248,19 @@ def stage_bag_pand(
     extract_dir, metadata, shortdate = extract_bag
     new_schema = "lvbag"
     layer = "pand"
-    with extract_input(context, "extract_bag", extract_dir) as refs:
-        metadata, new_table = stage_bag_layer(
-            computation_db=computation_db,
-            gdal=gdal,
-            layer=layer,
-            new_schema=new_schema,
-            metadata=metadata,
-            shortdate=shortdate,
-            extract_dir=extract_dir,
-            with_parallel=config.with_parallel,
-            geofilter=config.geofilter,
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    refs = input_references(context, "extract_bag")
+    metadata, new_table = stage_bag_layer(
+        computation_db=computation_db,
+        gdal=gdal,
+        layer=layer,
+        new_schema=new_schema,
+        metadata=metadata,
+        shortdate=shortdate,
+        extract_dir=extract_dir,
+        with_parallel=config.with_parallel,
+        geofilter=config.geofilter,
+    )
+    metadata.update(references_metadata(refs))
     metadata[TOOLS] = MetadataValue.json({"gdal": tool_version(gdal.runner, "ogr2ogr")})
     return Output(new_table, metadata=metadata)
 

@@ -26,13 +26,12 @@ from bag3d.common.utils.lineage import (
     executing,
     file_selection,
     files_metadata,
+    input_references,
     input_selection,
     reconstruction_refs,
     references_metadata,
-    selected_tables,
     RECONSTRUCTION,
 )
-from bag3d.common.types import PostgresTableIdentifier
 from building_surfaces.walls import shared_walls
 from dagster import (
     AssetExecutionContext,
@@ -347,38 +346,31 @@ def building_surfaces(
         )
 
     root = Path(reconstruction_index.dataset_dir).absolute()
-    tables = {
-        AssetKey(["input", "intermediary", "bag_adjacency"]): PostgresTableIdentifier(
-            "reconstruction_input", "bag_adjacency"
-        ),
-    }
+    table_keys = [AssetKey(["input", "intermediary", "bag_adjacency"])]
     automatic = RECONSTRUCTION.to_user_string() not in input_selection(context)
     if automatic:
-        tables[AssetKey(["input", "tiles"])] = PostgresTableIdentifier(
-            "reconstruction_input", "tiles"
-        )
-    with selected_tables(context, computation_db, tables) as table_refs:
-        partitions = []
-        if automatic:
-            partitions = [
-                row[0]
-                for row in computation_db.connection.get_query(
-                    pgsql.SQL("SELECT tile_id FROM reconstruction_input.tiles")
-                )
-            ]
-        refs = reconstruction_refs(context, partitions)
-        with file_selection(context, root, refs) as snapshot:
-            paths = _build_surfaces(
-                context,
-                config,
-                CityIndexResource(dataset_dir=str(snapshot)),
-                computation_db,
-                file_store,
+        table_keys.append(AssetKey(["input", "tiles"]))
+    table_refs = input_references(context, *table_keys)
+    partitions = []
+    if automatic:
+        partitions = [
+            row[0]
+            for row in computation_db.connection.get_query(
+                pgsql.SQL("SELECT tile_id FROM reconstruction_input.tiles")
             )
-            metadata = files_metadata(paths)
+        ]
+    refs = reconstruction_refs(context, partitions)
+    with file_selection(context, root, refs) as snapshot:
+        paths = _build_surfaces(
+            context,
+            config,
+            CityIndexResource(dataset_dir=str(snapshot)),
+            computation_db,
+            file_store,
+        )
     context.add_output_metadata(
         {
-            **metadata,
+            **files_metadata(paths),
             **references_metadata([*refs, *table_refs]),
             TOOLS: MetadataValue.json(
                 {"building-surfaces": package_version("building-surfaces")}

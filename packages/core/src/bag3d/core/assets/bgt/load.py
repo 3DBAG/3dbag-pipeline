@@ -8,7 +8,7 @@ from bag3d.common.utils.database import (
     postgrestable_from_query,
 )
 from bag3d.common.utils.geodata import ogr2postgres
-from bag3d.common.utils.lineage import extract_input, table_inputs, table_output
+from bag3d.common.utils.lineage import input_references, references_metadata
 from dagster import (
     AssetExecutionContext,
     AutomationCondition,
@@ -35,19 +35,19 @@ def stage_bgt_pand(
     new_table = PostgresTableIdentifier(SCHEMA_PROD, "pand_stage")
     # Need to explicitly drop the table just in case (...couz GDAL...)
     drop_table(computation_db, new_table, logger=logger)
-    with extract_input(context, "extract_bgt", extract_bgt) as refs:
-        metadata = ogr2postgres(
-            gdal_runner=gdal.runner,
-            dataset="bgt",
-            xsd=xsd,
-            feature_type="pand",
-            extract_path=extract_bgt,
-            new_table=new_table,
-            where="geometrie2d IS NOT NULL",
-            logger=logger,
-            computation_db=computation_db,
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    refs = input_references(context, "extract_bgt")
+    metadata = ogr2postgres(
+        gdal_runner=gdal.runner,
+        dataset="bgt",
+        xsd=xsd,
+        feature_type="pand",
+        extract_path=extract_bgt,
+        new_table=new_table,
+        where="geometrie2d IS NOT NULL",
+        logger=logger,
+        computation_db=computation_db,
+    )
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -60,9 +60,7 @@ def bgt_pandactueelbestaand(
     create_schema(computation_db, SCHEMA_PROD, logger=logger)
     new_table = PostgresTableIdentifier(SCHEMA_PROD, "pandactueelbestaand")
     query = load_sql(query_params={"pand_tbl": stage_bgt_pand, "new_table": new_table})
-    with table_inputs(context, computation_db, stage_bgt_pand=stage_bgt_pand) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    refs = input_references(context, "stage_bgt_pand")
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)
