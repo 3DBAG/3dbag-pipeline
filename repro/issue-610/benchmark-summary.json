@@ -1,0 +1,210 @@
+{
+  "coverage": {
+    "EP Amsterdam 2026, paired IDs": {
+      "pands": 51336,
+      "spatial_blocks": 100,
+      "one_vbo": 10424,
+      "multiple_vbo": 40912,
+      "by_staged_class": {
+        "appartement": 40912,
+        "tussenwoning/geschakeld": 7974,
+        "hoekwoning": 1747,
+        "twee-onder-een-kap": 414,
+        "vrijstaande woning": 280,
+        "rijwoning": 9
+      }
+    },
+    "EP Amsterdam 2026, including VBO-only": {
+      "pands": 67282,
+      "spatial_blocks": 105,
+      "one_vbo": 17572,
+      "multiple_vbo": 49710,
+      "by_staged_class": {
+        "appartement": 49710,
+        "tussenwoning/geschakeld": 14764,
+        "hoekwoning": 1839,
+        "vrijstaande woning": 509,
+        "twee-onder-een-kap": 447,
+        "rijwoning": 13
+      }
+    },
+    "EP archive 2023, paired IDs": {
+      "pands": 24385,
+      "spatial_blocks": 97,
+      "one_vbo": 4192,
+      "multiple_vbo": 20193,
+      "by_staged_class": {
+        "appartement": 20193,
+        "tussenwoning/geschakeld": 3207,
+        "hoekwoning": 689,
+        "twee-onder-een-kap": 168,
+        "vrijstaande woning": 124,
+        "rijwoning": 4
+      }
+    },
+    "EP archive 2023, including VBO-only": {
+      "pands": 62481,
+      "spatial_blocks": 113,
+      "one_vbo": 15596,
+      "multiple_vbo": 46885,
+      "by_staged_class": {
+        "appartement": 46885,
+        "tussenwoning/geschakeld": 14023,
+        "hoekwoning": 851,
+        "vrijstaande woning": 488,
+        "twee-onder-een-kap": 223,
+        "rijwoning": 11
+      }
+    },
+    "Amsterdam BAG Plus": {
+      "pands": 88809,
+      "spatial_blocks": 117,
+      "one_vbo": 32429,
+      "multiple_vbo": 56380,
+      "by_staged_class": {
+        "appartement": 56380,
+        "tussenwoning/geschakeld": 24815,
+        "hoekwoning": 5109,
+        "twee-onder-een-kap": 1336,
+        "vrijstaande woning": 1145,
+        "rijwoning": 24
+      }
+    },
+    "Esri stratified sample": {
+      "pands": 2517,
+      "spatial_blocks": 99,
+      "one_vbo": 2017,
+      "multiple_vbo": 500,
+      "by_staged_class": {
+        "appartement": 500,
+        "tussenwoning/geschakeld": 500,
+        "hoekwoning": 499,
+        "twee-onder-een-kap": 498,
+        "vrijstaande woning": 492,
+        "rijwoning": 28
+      }
+    }
+  },
+  "reference_audits": {
+    "EP Amsterdam 2026": {
+      "nonmatching_or_multiple_pand_rows": 675,
+      "vbos_with_conflicting_latest_rows": 1,
+      "unmapped_latest_dwellings_by_source_class": {
+        "Woongebouw met niet-zelfstandige woonruimte": 2709,
+        "Twee-onder-een-kap / rijwoning hoek": 2543
+      },
+      "valid_exact_vbos": 174077,
+      "valid_vbo_only": 108268,
+      "conflicting_pands_paired IDs": 474,
+      "conflicting_pands_including VBO-only": 775
+    },
+    "EP archive 2023": {
+      "nonmatching_or_multiple_pand_rows": 318,
+      "vbos_with_conflicting_latest_rows": 1,
+      "unmapped_latest_dwellings_by_source_class": {
+        "Twee-onder-een-kap / rijwoning hoek": 4158,
+        "Woongebouw met niet-zelfstandige woonruimte": 72
+      },
+      "valid_exact_vbos": 65759,
+      "valid_vbo_only": 187370,
+      "conflicting_pands_paired IDs": 123,
+      "conflicting_pands_including VBO-only": 567
+    },
+    "Esri": {
+      "sample_pands": 2528,
+      "duplicate_pands": 0,
+      "sample_pands_without_mapped_type_by_source_label": {
+        "": 10
+      },
+      "same_year_mapped_pands": 2517,
+      "weighted_match_coverage": 0.9995860567878548
+    }
+  },
+  "cases": {
+    "EP Amsterdam 2026": [
+      {
+        "pand": "0363100012148793",
+        "reference": "tussenwoning/geschakeld",
+        "exact": true,
+        "registered": "2025-04-02"
+      }
+    ],
+    "EP archive 2023": [
+      {
+        "pand": "0363100012148793",
+        "reference": "tussenwoning/geschakeld",
+        "exact": false,
+        "registered": "20200131"
+      }
+    ],
+    "Amsterdam BAG Plus": [
+      {
+        "pand": "0363100012108961",
+        "reference": "hoekwoning",
+        "liggingOmschrijving": "Kopgebouw",
+        "typeWoonobject": "E\u00e9n woning"
+      },
+      {
+        "pand": "0363100012148793",
+        "reference": "tussenwoning/geschakeld",
+        "liggingOmschrijving": "Tussengebouw",
+        "typeWoonobject": "E\u00e9n woning"
+      }
+    ],
+    "Esri": [
+      {
+        "pand": "0363100012108961",
+        "Woningtypering": "vrijstaande woning"
+      },
+      {
+        "pand": "0363100012148793",
+        "Woningtypering": "hoekwoning"
+      }
+    ]
+  },
+  "floor_model": {
+    "model_rows": 90562,
+    "mismatched_input_codes": 0,
+    "cityjson_tile_buildings": 1372,
+    "cityjson_tile_floor_mismatches": 0,
+    "cityjson_geopackage_buildings": 1372,
+    "cityjson_geopackage_mismatches": 0,
+    "cityjson_tile_with_exported_floors": 617,
+    "positive_municipal_count_same_year": 14595,
+    "ground_to_top_count_same_year": 9133,
+    "cases": {
+      "0363100012108961": {
+        "documented": null,
+        "raw_predictions": {
+          "staged_type": 3.0177,
+          "raw_all_mixed": 3.0177,
+          "raw_residential_mixed": 3.0177,
+          "original_report": 3.0019,
+          "residential_buffered_groups_wall_count": 3.03139,
+          "filtered_exact": 3.0019,
+          "buffer_5cm": 3.03139,
+          "buffer_10cm": 3.03139,
+          "buffer_20cm": 3.03139,
+          "wall_filtered": 3.03139,
+          "wall_residential": 3.03139
+        }
+      },
+      "0363100012148793": {
+        "documented": 3,
+        "raw_predictions": {
+          "staged_type": 3.02008,
+          "raw_all_mixed": 3.02008,
+          "raw_residential_mixed": 3.02008,
+          "original_report": 3.02008,
+          "residential_buffered_groups_wall_count": 3.0078,
+          "filtered_exact": 3.02008,
+          "buffer_5cm": 3.0078,
+          "buffer_10cm": 3.0078,
+          "buffer_20cm": 3.0078,
+          "wall_filtered": 3.0078,
+          "wall_residential": 3.0078
+        }
+      }
+    }
+  }
+}
