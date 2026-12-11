@@ -41,10 +41,18 @@ SELECT  p.identificatie
 	   , NULL::int AS cbs_percent_multihousehold
 	   , NULL::int AS cbs_pop_per_km2
 	   , NULL::int AS cbs_dist_to_horeca
-	   , NULL::int AS buildingtype
+       -- Category codes used by the trained floor model. Multiple dwellings take precedence.
+       , CASE
+             WHEN bbt.b3_aantal_vbo > 1 THEN 2
+             WHEN bbt.b3_gebouwpositie = 'twee-onder-een-kap' THEN 0
+             WHEN bbt.b3_gebouwpositie = 'vrijstaand' THEN 1
+             WHEN bbt.b3_gebouwpositie = 'hoek' THEN 3
+             WHEN bbt.b3_gebouwpositie = 'rij' THEN 4
+         END AS buildingtype
 FROM lvbag.pandactueelbestaand p
 JOIN verblijfsobject_features v
 ON p.identificatie = v.pandid
+LEFT JOIN ${building_type} bbt ON p.identificatie = bbt.identificatie
 WHERE p.status LIKE 'Pand in gebruik%' 
 AND p.eindgeldigheid IS NULL 
 );
@@ -147,22 +155,3 @@ cbs_pop_per_km2 = cdpn.cbs_pop_per_km2,
 cbs_dist_to_horeca = cdpn.cbs_dist_to_horeca
 FROM  cbs_data_per_neighbourhood cdpn
 WHERE st_intersects(${external_features}.geometrie, cdpn.geometrie);
-
--- twee-onder-een-kap : 0
--- vrijstaande woning: 1
--- appartement: 2
--- hoekwoning: 3
--- tussenwoning/geschakeld: 4
--- onbekend: 5
-UPDATE ${external_features}
-SET buildingtype = 
- 				 CASE 
-	 				 WHEN ebt.woningtypering  = 'twee-onder-een-kap' THEN 0
-		             WHEN ebt.woningtypering = 'vrijstaande woning' THEN 1
-		             WHEN ebt.woningtypering = 'appartement' THEN 2
-		             WHEN ebt.woningtypering = 'hoekwoning' THEN 3
-		             WHEN ebt.woningtypering = 'tussenwoning/geschakeld' THEN 4
-		             ELSE 5 
-				 END 
-FROM ${building_type} ebt 
-WHERE ebt.identificatie = ${external_features}.identificatie;

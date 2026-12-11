@@ -1,18 +1,20 @@
--- Wijklabels uses all residential BAG footprints for the neighborhood,
--- including residential buildings excluded from reconstruction.
-CREATE TEMP TABLE woningtypen_residential ON COMMIT DROP AS
-WITH residential_ids AS (
-    SELECT DISTINCT unnest(pandref) AS identificatie
-    FROM ${bag_vbo}
-    WHERE 'woonfunctie' = ANY (gebruiksdoel)
-      AND status IS NOT NULL
+-- Include residential neighbors excluded from reconstruction.
+CREATE TEMP TABLE residential_buildings ON COMMIT DROP AS
+WITH dwelling_counts AS (
+    SELECT ref.pand_id AS identificatie, count(DISTINCT vbo.identificatie)::integer AS aantal
+    FROM ${bag_vbo} AS vbo
+    CROSS JOIN LATERAL unnest(vbo.pandref) AS ref(pand_id)
+    WHERE 'woonfunctie' = ANY (vbo.gebruiksdoel)
+      AND vbo.status IS NOT NULL
+    GROUP BY ref.pand_id
 )
-SELECT p.fid, p.identificatie, p.geometrie, ST_Buffer(p.geometrie, 0.10) AS buffered
+SELECT p.fid, d.aantal AS b3_aantal_vbo, p.geometrie, ST_Buffer(p.geometrie, 0.10) AS buffered
 FROM ${bag_pand} AS p
-JOIN residential_ids USING (identificatie);
+JOIN dwelling_counts AS d USING (identificatie)
+WHERE d.aantal > 0;
 
-CREATE INDEX ON pg_temp.woningtypen_residential USING gist (buffered);
-ANALYZE pg_temp.woningtypen_residential;
+CREATE INDEX ON pg_temp.residential_buildings USING gist (buffered);
+ANALYZE pg_temp.residential_buildings;
 
 DROP TABLE IF EXISTS ${new_table} CASCADE;
 
@@ -21,10 +23,9 @@ WITH neighbor_pairs AS (
     -- Require at least 3 m of each boundary within 10 cm of the other
     -- footprint. Exclude overlaps over 10% of the smaller footprint.
     SELECT a.fid AS a_fid, b.fid AS b_fid
-    FROM pg_temp.woningtypen_residential AS a
-    JOIN pg_temp.woningtypen_residential AS b
+    FROM pg_temp.residential_buildings AS a
+    JOIN pg_temp.residential_buildings AS b
       ON a.fid < b.fid
-     AND a.identificatie <> b.identificatie
      AND ST_Intersects(a.buffered, b.buffered)
     WHERE ST_Length(ST_Intersection(ST_Boundary(a.geometrie), b.buffered)) >= 3.0
       AND ST_Length(ST_Intersection(ST_Boundary(b.geometrie), a.buffered)) >= 3.0
@@ -39,26 +40,25 @@ WITH neighbor_pairs AS (
 )
 SELECT p.identificatie,
        CASE
-           WHEN n.neighbor_count IS NULL THEN 'vrijstaande woning'
-           WHEN n.neighbor_count > 1 THEN 'tussenwoning/geschakeld'
+           WHEN r.fid IS NULL THEN NULL
+           WHEN n.neighbor_count IS NULL THEN 'vrijstaand'
+           WHEN n.neighbor_count > 1 THEN 'rij'
            -- With one neighbor each, the two buildings form an isolated pair.
            WHEN neighbor.neighbor_count = 1 THEN 'twee-onder-een-kap'
-           ELSE 'hoekwoning'
-       END AS woningtypering,
+           ELSE 'hoek'
+       END AS b3_gebouwpositie,
+       COALESCE(r.b3_aantal_vbo, 0) AS b3_aantal_vbo,
        p.fid
 FROM ${bag_pand_filtered} AS p
-JOIN ${pand_vbo_single} AS pv USING (identificatie)
+LEFT JOIN pg_temp.residential_buildings AS r ON r.fid = p.fid
 LEFT JOIN neighbor_counts AS n ON n.fid = p.fid
 LEFT JOIN neighbor_counts AS neighbor
-    ON n.neighbor_count = 1 AND neighbor.fid = n.first_neighbor_fid
-UNION
-SELECT DISTINCT p.identificatie, 'appartement' AS woningtypering, p.fid
-FROM ${bag_pand_filtered} AS p
-         INNER JOIN ${pand_vbo_multi} AS pv USING (identificatie);
+    ON n.neighbor_count = 1 AND neighbor.fid = n.first_neighbor_fid;
 
-COMMENT ON TABLE ${new_table} IS 'Dwelling types for filtered BAG buildings with residential VBOs. The same 3 m boundary-proximity rule defines building groups and neighbor counts.';
+COMMENT ON TABLE ${new_table} IS 'Residential unit counts and positions relative to neighboring residential buildings for filtered BAG buildings.';
 
 ALTER TABLE ${new_table}
     ADD PRIMARY KEY (fid),
     ALTER COLUMN identificatie SET NOT NULL,
+    ALTER COLUMN b3_aantal_vbo SET NOT NULL,
     ADD UNIQUE (identificatie);

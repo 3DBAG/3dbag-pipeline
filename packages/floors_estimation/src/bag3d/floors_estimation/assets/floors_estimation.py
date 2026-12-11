@@ -252,7 +252,7 @@ def external_features(
     computation_db: DatabaseResource,
 ) -> Output[PostgresTableIdentifier]:
     """Creates the `floors_estimation.building_features_external` table.
-    In contains features from CBS, BAG and our own building type feature."""
+    It contains features from CBS, BAG and the building position classification."""
     logger.info("Extracting external features, from CBS and BAG.")
     create_schema(computation_db, SCHEMA, logger)
     table_name = "building_features_external"
@@ -261,7 +261,7 @@ def external_features(
         "cbs", "key_figures_districts_neighbourhoods"
     )
     cbs_buurten = PostgresTableIdentifier("cbs", "buurten")
-    building_type = PostgresTableIdentifier("reconstruction_input", "woningtypen")
+    building_type = PostgresTableIdentifier("reconstruction_input", "bag_building_type")
     query = load_sql(
         query_params={
             "external_features": external_features_table,
