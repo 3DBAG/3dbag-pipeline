@@ -2,7 +2,6 @@ from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.database import (
     create_schema,
-    drop_table,
     load_sql,
     postgrestable_from_query,
 )
@@ -108,106 +107,41 @@ def bag_bag_overlap(
 @asset(
     key_prefix=INTERMEDIARY,
     ins={
+        "bag_pandactueelbestaand": AssetIn(key_prefix="bag"),
         "bag_pandactueelbestaand_filtered": AssetIn(key_prefix=INTERMEDIARY),
         "bag_verblijfsobjectactueelbestaand": AssetIn(key_prefix="bag"),
     },
     op_tags={"compute_kind": "sql"},
     automation_condition=AutomationCondition.eager(),
 )
-def bag_pand_vbo_views(
-    context: AssetExecutionContext,
-    bag_pandactueelbestaand_filtered,
-    bag_verblijfsobjectactueelbestaand,
-    computation_db: DatabaseResource,
-) -> Output[PostgresTableIdentifier]:
-    """Create views joining BAG pand with verblijfsobject (VBO) data.
-
-    Creates three views in the reconstruction_input schema:
-
-    - pand_vbo_single: pand with exactly 1 VBO with woonfunctie
-    - pand_vbo_multi: pand with multiple VBOs with woonfunctie
-    - pand_vbo_woonfunctie: all pand joined with VBOs with woonfunctie
-    """
-    create_schema(computation_db, RECONSTRUCTION_INPUT_SCHEMA, logger=logger)
-    view_single = PostgresTableIdentifier(
-        RECONSTRUCTION_INPUT_SCHEMA, "pand_vbo_single"
-    )
-    view_multi = PostgresTableIdentifier(RECONSTRUCTION_INPUT_SCHEMA, "pand_vbo_multi")
-    view_woonfunctie = PostgresTableIdentifier(
-        RECONSTRUCTION_INPUT_SCHEMA, "pand_vbo_woonfunctie"
-    )
-    query = load_sql(
-        query_params={
-            "view_single": view_single,
-            "view_multi": view_multi,
-            "view_woonfunctie": view_woonfunctie,
-            "bag_pand_filtered": bag_pandactueelbestaand_filtered,
-            "bag_vbo": bag_verblijfsobjectactueelbestaand,
-        }
-    )
-    conn = computation_db.connection
-    logger.info(conn.print_query(query))
-    with table_inputs(
-        context,
-        computation_db,
-        bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
-        bag_verblijfsobjectactueelbestaand=bag_verblijfsobjectactueelbestaand,
-    ) as refs:
-        conn.send_query(query)
-    return Output(
-        view_single,
-        metadata={
-            **table_output(context, computation_db, view_single, refs),
-            "schema": RECONSTRUCTION_INPUT_SCHEMA,
-            "views": "pand_vbo_single, pand_vbo_multi, pand_vbo_woonfunctie",
-        },
-    )
-
-
-@asset(
-    key_prefix=INTERMEDIARY,
-    ins={
-        "bag_pandactueelbestaand_filtered": AssetIn(key_prefix=INTERMEDIARY),
-        "bag_pand_vbo_views": AssetIn(key_prefix=INTERMEDIARY),
-    },
-    op_tags={"compute_kind": "sql"},
-    automation_condition=AutomationCondition.eager(),
-)
 def bag_building_type(
     context: AssetExecutionContext,
-    bag_pandactueelbestaand_filtered,
-    bag_pand_vbo_views,
+    bag_pandactueelbestaand: PostgresTableIdentifier,
+    bag_pandactueelbestaand_filtered: PostgresTableIdentifier,
+    bag_verblijfsobjectactueelbestaand: PostgresTableIdentifier,
     computation_db: DatabaseResource,
 ) -> Output[PostgresTableIdentifier]:
-    """Classify BAG buildings into dwelling types (woningtypen).
+    """Count dwellings per filtered BAG building and classify residential positions.
 
-    Uses spatial clustering with a 0.1m buffer and adjacency counting to classify
-    residential buildings into: vrijstaande woning, twee-onder-een-kap, hoekwoning,
-    tussenwoning/geschakeld, appartement.
-
-    Depends on the bag_pand_vbo_views asset for the pand_vbo_single and pand_vbo_multi views.
+    The 3 m boundary-proximity rule uses all residential BAG footprints.
     """
-    new_table = PostgresTableIdentifier(RECONSTRUCTION_INPUT_SCHEMA, "woningtypen")
-    drop_table(computation_db, new_table, logger=logger)
-    pand_vbo_single = PostgresTableIdentifier(
-        RECONSTRUCTION_INPUT_SCHEMA, "pand_vbo_single"
-    )
-    pand_vbo_multi = PostgresTableIdentifier(
-        RECONSTRUCTION_INPUT_SCHEMA, "pand_vbo_multi"
+    new_table = PostgresTableIdentifier(
+        RECONSTRUCTION_INPUT_SCHEMA, "bag_building_type"
     )
     query = load_sql(
         query_params={
             "new_table": new_table,
+            "bag_pand": bag_pandactueelbestaand,
             "bag_pand_filtered": bag_pandactueelbestaand_filtered,
-            "pand_vbo_single": pand_vbo_single,
-            "pand_vbo_multi": pand_vbo_multi,
+            "bag_vbo": bag_verblijfsobjectactueelbestaand,
         }
     )
     with table_inputs(
         context,
         computation_db,
+        bag_pandactueelbestaand=bag_pandactueelbestaand,
         bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
-        bag_pand_vbo_views=bag_pand_vbo_views,
+        bag_verblijfsobjectactueelbestaand=bag_verblijfsobjectactueelbestaand,
     ) as refs:
         metadata = postgrestable_from_query(
             computation_db, query, new_table, logger=logger

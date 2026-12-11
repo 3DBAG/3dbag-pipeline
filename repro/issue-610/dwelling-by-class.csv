@@ -1,0 +1,661 @@
+reference,policy,type,metric,n,correct_pands,rate,ci_low,ci_high
+"EP Amsterdam 2026, paired IDs",staged_type,vrijstaande woning,recall,337,259,0.7685459940652819,0.7039641025641026,0.8273694304351894
+"EP Amsterdam 2026, paired IDs",staged_type,vrijstaande woning,precision,280,259,0.925,0.8905621607650556,0.952761794198802
+"EP Amsterdam 2026, paired IDs",staged_type,twee-onder-een-kap,recall,378,255,0.6746031746031746,0.585947969228224,0.7615897532623579
+"EP Amsterdam 2026, paired IDs",staged_type,twee-onder-een-kap,precision,414,255,0.6159420289855072,0.5222766768516615,0.6864293705470176
+"EP Amsterdam 2026, paired IDs",staged_type,hoekwoning,recall,2372,1584,0.6677908937605397,0.6171113709218999,0.7120678424417586
+"EP Amsterdam 2026, paired IDs",staged_type,hoekwoning,precision,1747,1584,0.9066971951917573,0.8779495437024347,0.9275286778592692
+"EP Amsterdam 2026, paired IDs",staged_type,tussenwoning/geschakeld,recall,7483,6842,0.9143391687825738,0.8805977118451932,0.9380865909564381
+"EP Amsterdam 2026, paired IDs",staged_type,tussenwoning/geschakeld,precision,7974,6842,0.8580386255329822,0.8216164429319013,0.8859227383477941
+"EP Amsterdam 2026, paired IDs",staged_type,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",staged_type,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,vrijstaande woning,recall,337,258,0.7655786350148368,0.7003145737790384,0.8254452762003097
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,vrijstaande woning,precision,279,258,0.9247311827956989,0.8911394557823129,0.9552890787005036
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,twee-onder-een-kap,recall,378,253,0.6693121693121693,0.5752781788310266,0.7601811080616461
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,twee-onder-een-kap,precision,412,253,0.6140776699029126,0.5178795146221856,0.6862349859264832
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,hoekwoning,recall,2372,1582,0.6669477234401349,0.6156563158076747,0.7111755571793935
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,hoekwoning,precision,1745,1582,0.9065902578796562,0.8784426422676832,0.9272346553941143
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,tussenwoning/geschakeld,recall,7483,6843,0.9144728050247227,0.8807554636993751,0.9381685843554847
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,tussenwoning/geschakeld,precision,7979,6843,0.8576262689560096,0.8211541912052611,0.8853489308117609
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,vrijstaande woning,recall,337,290,0.8605341246290801,0.7991896698282033,0.904532153020213
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,vrijstaande woning,precision,349,290,0.830945558739255,0.7429918443467127,0.8877811568639377
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,twee-onder-een-kap,recall,378,295,0.7804232804232805,0.6939608769180003,0.8561970086375921
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,twee-onder-een-kap,precision,484,295,0.609504132231405,0.5084558685972986,0.6816029300502098
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,hoekwoning,recall,2372,1782,0.7512647554806071,0.7021356808494761,0.7956300199441022
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,hoekwoning,precision,2012,1782,0.885685884691849,0.8419115092909408,0.917753363792204
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,recall,7483,6760,0.9033809969263664,0.8650230519481141,0.9295639457274326
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,precision,7571,6760,0.8928807290978734,0.8535733951114692,0.9212719595908946
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",original_report,vrijstaande woning,recall,337,294,0.8724035608308606,0.8125,0.9133413654618474
+"EP Amsterdam 2026, paired IDs",original_report,vrijstaande woning,precision,363,294,0.8099173553719008,0.7198571538927012,0.8706469523397817
+"EP Amsterdam 2026, paired IDs",original_report,twee-onder-een-kap,recall,378,295,0.7804232804232805,0.6944997553449637,0.8542460290752457
+"EP Amsterdam 2026, paired IDs",original_report,twee-onder-een-kap,precision,487,295,0.6057494866529775,0.5059863011846162,0.6866916823014384
+"EP Amsterdam 2026, paired IDs",original_report,hoekwoning,recall,2372,1776,0.7487352445193929,0.7000986692756398,0.7929928338812252
+"EP Amsterdam 2026, paired IDs",original_report,hoekwoning,precision,2003,1776,0.8866699950074888,0.842927727486755,0.9183466888198577
+"EP Amsterdam 2026, paired IDs",original_report,tussenwoning/geschakeld,recall,7483,6760,0.9033809969263664,0.8650230519481141,0.9295639457274326
+"EP Amsterdam 2026, paired IDs",original_report,tussenwoning/geschakeld,precision,7571,6760,0.8928807290978734,0.8535733951114692,0.9212719595908946
+"EP Amsterdam 2026, paired IDs",original_report,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",original_report,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,recall,337,290,0.8605341246290801,0.7991896698282033,0.904532153020213
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,precision,349,290,0.830945558739255,0.7429918443467127,0.8877811568639377
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,recall,378,295,0.7804232804232805,0.6939608769180003,0.8561970086375921
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,precision,484,295,0.609504132231405,0.5084558685972986,0.6816029300502098
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,hoekwoning,recall,2372,1789,0.7542158516020236,0.7053330119439207,0.7986575328546267
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,hoekwoning,precision,2007,1789,0.8913801694070752,0.8517639898735488,0.9219331014735394
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,recall,7483,6774,0.9052519043164506,0.8674958250324312,0.931029977970587
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,precision,7580,6774,0.8936675461741425,0.8545156310699462,0.9217455053851352
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",filtered_exact,vrijstaande woning,recall,337,269,0.798219584569733,0.7352724204435873,0.8546010157250719
+"EP Amsterdam 2026, paired IDs",filtered_exact,vrijstaande woning,precision,297,269,0.9057239057239057,0.8639378478664193,0.9369400869400869
+"EP Amsterdam 2026, paired IDs",filtered_exact,twee-onder-een-kap,recall,378,258,0.6825396825396826,0.5967069633736299,0.768273525243262
+"EP Amsterdam 2026, paired IDs",filtered_exact,twee-onder-een-kap,precision,417,258,0.6187050359712231,0.5232149767801858,0.6947134770471464
+"EP Amsterdam 2026, paired IDs",filtered_exact,hoekwoning,recall,2372,1579,0.6656829679595279,0.6128245454014841,0.711418839449314
+"EP Amsterdam 2026, paired IDs",filtered_exact,hoekwoning,precision,1736,1579,0.9095622119815668,0.8822704927742242,0.9291780680729637
+"EP Amsterdam 2026, paired IDs",filtered_exact,tussenwoning/geschakeld,recall,7483,6842,0.9143391687825738,0.8805977118451932,0.9380865909564381
+"EP Amsterdam 2026, paired IDs",filtered_exact,tussenwoning/geschakeld,precision,7974,6842,0.8580386255329822,0.8216164429319013,0.8859227383477941
+"EP Amsterdam 2026, paired IDs",filtered_exact,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",filtered_exact,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",buffer_5cm,vrijstaande woning,recall,337,265,0.7863501483679525,0.725684799382716,0.8419015825914936
+"EP Amsterdam 2026, paired IDs",buffer_5cm,vrijstaande woning,precision,286,265,0.9265734265734266,0.8968983291859225,0.9543732428382111
+"EP Amsterdam 2026, paired IDs",buffer_5cm,twee-onder-een-kap,recall,378,258,0.6825396825396826,0.5967069633736299,0.768273525243262
+"EP Amsterdam 2026, paired IDs",buffer_5cm,twee-onder-een-kap,precision,416,258,0.6201923076923077,0.5278035238779564,0.6926543371617393
+"EP Amsterdam 2026, paired IDs",buffer_5cm,hoekwoning,recall,2372,1585,0.668212478920742,0.6178164011865371,0.7126615943259055
+"EP Amsterdam 2026, paired IDs",buffer_5cm,hoekwoning,precision,1726,1585,0.9183082271147162,0.8953137240839025,0.935186122357175
+"EP Amsterdam 2026, paired IDs",buffer_5cm,tussenwoning/geschakeld,recall,7483,6862,0.9170118936255512,0.88369159889175,0.9399715645928851
+"EP Amsterdam 2026, paired IDs",buffer_5cm,tussenwoning/geschakeld,precision,7996,6862,0.8581790895447724,0.8219039795020476,0.8861233665705228
+"EP Amsterdam 2026, paired IDs",buffer_5cm,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",buffer_5cm,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",buffer_10cm,vrijstaande woning,recall,337,263,0.7804154302670623,0.7196852160256798,0.8357001593740945
+"EP Amsterdam 2026, paired IDs",buffer_10cm,vrijstaande woning,precision,284,263,0.926056338028169,0.8925854700854701,0.9531943869525623
+"EP Amsterdam 2026, paired IDs",buffer_10cm,twee-onder-een-kap,recall,378,256,0.6772486772486772,0.5903317090016116,0.7649508112800195
+"EP Amsterdam 2026, paired IDs",buffer_10cm,twee-onder-een-kap,precision,413,256,0.6198547215496368,0.5288983556275028,0.690165941654245
+"EP Amsterdam 2026, paired IDs",buffer_10cm,hoekwoning,recall,2372,1587,0.6690556492411467,0.6188095809736326,0.7127900843466275
+"EP Amsterdam 2026, paired IDs",buffer_10cm,hoekwoning,precision,1728,1587,0.9184027777777778,0.8956011032908503,0.9352115527171123
+"EP Amsterdam 2026, paired IDs",buffer_10cm,tussenwoning/geschakeld,recall,7483,6863,0.9171455298677001,0.8838503794582458,0.9399955316242392
+"EP Amsterdam 2026, paired IDs",buffer_10cm,tussenwoning/geschakeld,precision,7999,6863,0.8579822477809727,0.8216834037458386,0.8856359589767935
+"EP Amsterdam 2026, paired IDs",buffer_10cm,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",buffer_10cm,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",buffer_20cm,vrijstaande woning,recall,337,259,0.7685459940652819,0.7039641025641026,0.8273694304351894
+"EP Amsterdam 2026, paired IDs",buffer_20cm,vrijstaande woning,precision,280,259,0.925,0.8905621607650556,0.952761794198802
+"EP Amsterdam 2026, paired IDs",buffer_20cm,twee-onder-een-kap,recall,378,255,0.6746031746031746,0.585947969228224,0.7615897532623579
+"EP Amsterdam 2026, paired IDs",buffer_20cm,twee-onder-een-kap,precision,414,255,0.6159420289855072,0.5222766768516615,0.6864293705470176
+"EP Amsterdam 2026, paired IDs",buffer_20cm,hoekwoning,recall,2372,1583,0.6673693086003373,0.6165615858937671,0.7113801885077811
+"EP Amsterdam 2026, paired IDs",buffer_20cm,hoekwoning,precision,1727,1583,0.9166184134337001,0.8936196433833191,0.933714404466137
+"EP Amsterdam 2026, paired IDs",buffer_20cm,tussenwoning/geschakeld,recall,7483,6863,0.9171455298677001,0.8838503794582458,0.9399955316242392
+"EP Amsterdam 2026, paired IDs",buffer_20cm,tussenwoning/geschakeld,precision,8003,6863,0.8575534174684494,0.8211693995668221,0.8854485765905011
+"EP Amsterdam 2026, paired IDs",buffer_20cm,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",buffer_20cm,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",wall_filtered,vrijstaande woning,recall,337,270,0.8011869436201781,0.7430485308285164,0.8508346067944047
+"EP Amsterdam 2026, paired IDs",wall_filtered,vrijstaande woning,precision,291,270,0.9278350515463918,0.8959000168021338,0.9543769443484272
+"EP Amsterdam 2026, paired IDs",wall_filtered,twee-onder-een-kap,recall,378,262,0.6931216931216931,0.609650129270121,0.7762211776124962
+"EP Amsterdam 2026, paired IDs",wall_filtered,twee-onder-een-kap,precision,421,262,0.6223277909738717,0.524592914630641,0.6957403651115619
+"EP Amsterdam 2026, paired IDs",wall_filtered,hoekwoning,recall,2372,1592,0.6711635750421585,0.6210362690849713,0.7150347482378732
+"EP Amsterdam 2026, paired IDs",wall_filtered,hoekwoning,precision,1735,1592,0.9175792507204611,0.8931420870606874,0.9344330336487431
+"EP Amsterdam 2026, paired IDs",wall_filtered,tussenwoning/geschakeld,recall,7483,6859,0.9166109848991046,0.883033815297729,0.9396212041812545
+"EP Amsterdam 2026, paired IDs",wall_filtered,tussenwoning/geschakeld,precision,7977,6859,0.8598470602983578,0.8237037473355002,0.8878055356886217
+"EP Amsterdam 2026, paired IDs",wall_filtered,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",wall_filtered,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, paired IDs",wall_residential,vrijstaande woning,recall,337,295,0.8753709198813057,0.8178720303969308,0.9164787969895737
+"EP Amsterdam 2026, paired IDs",wall_residential,vrijstaande woning,precision,356,295,0.8286516853932584,0.7358351831298556,0.8868916708248328
+"EP Amsterdam 2026, paired IDs",wall_residential,twee-onder-een-kap,recall,378,298,0.7883597883597884,0.7058704292527822,0.8588537370070946
+"EP Amsterdam 2026, paired IDs",wall_residential,twee-onder-een-kap,precision,488,298,0.610655737704918,0.5113944015171049,0.6832294065947387
+"EP Amsterdam 2026, paired IDs",wall_residential,hoekwoning,recall,2372,1787,0.7533726812816189,0.7051670601706821,0.7978308326467255
+"EP Amsterdam 2026, paired IDs",wall_residential,hoekwoning,precision,2002,1787,0.8926073926073926,0.8529934869084769,0.9231591579637521
+"EP Amsterdam 2026, paired IDs",wall_residential,tussenwoning/geschakeld,recall,7483,6772,0.9049846318321528,0.8674447534322725,0.9307788882698006
+"EP Amsterdam 2026, paired IDs",wall_residential,tussenwoning/geschakeld,precision,7578,6772,0.8936394827131169,0.854434887820037,0.9217360755998791
+"EP Amsterdam 2026, paired IDs",wall_residential,appartement,recall,40766,40177,0.9855516852278859,0.9795440824558561,0.9902130839776797
+"EP Amsterdam 2026, paired IDs",wall_residential,appartement,precision,40912,40177,0.9820346108721157,0.9753126156452241,0.9868319463829232
+"EP Amsterdam 2026, including VBO-only",staged_type,vrijstaande woning,recall,612,486,0.7941176470588235,0.7485811251506208,0.8453913315136966
+"EP Amsterdam 2026, including VBO-only",staged_type,vrijstaande woning,precision,509,486,0.9548133595284872,0.9340613931523023,0.9710893399913157
+"EP Amsterdam 2026, including VBO-only",staged_type,twee-onder-een-kap,recall,377,255,0.6763925729442971,0.5874621815286625,0.7618085022310301
+"EP Amsterdam 2026, including VBO-only",staged_type,twee-onder-een-kap,precision,447,255,0.5704697986577181,0.47243547681539805,0.6432112303539553
+"EP Amsterdam 2026, including VBO-only",staged_type,hoekwoning,recall,2329,1584,0.6801202232717904,0.6305689461883408,0.724099882315069
+"EP Amsterdam 2026, including VBO-only",staged_type,hoekwoning,precision,1839,1584,0.8613376835236541,0.8208902659150725,0.8875572054112997
+"EP Amsterdam 2026, including VBO-only",staged_type,tussenwoning/geschakeld,recall,14126,13322,0.9430836754920006,0.9236746764474119,0.9576184860020764
+"EP Amsterdam 2026, including VBO-only",staged_type,tussenwoning/geschakeld,precision,14764,13322,0.9023299918721214,0.8708869939898224,0.9266223833656108
+"EP Amsterdam 2026, including VBO-only",staged_type,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",staged_type,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,vrijstaande woning,recall,612,485,0.7924836601307189,0.7483957597306377,0.8443077179204556
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,vrijstaande woning,precision,508,485,0.9547244094488189,0.932860528515521,0.9709103133075044
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,twee-onder-een-kap,recall,377,253,0.6710875331564987,0.5777699530516431,0.7607975815485366
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,twee-onder-een-kap,precision,444,253,0.5698198198198198,0.470445072232077,0.6446906499826208
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,hoekwoning,recall,2329,1582,0.6792614856161443,0.6282494270900744,0.7236150242861167
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,hoekwoning,precision,1838,1582,0.8607181719260065,0.8197208841114586,0.8875071000783135
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,recall,14126,13323,0.9431544669403936,0.9236766079934212,0.9576888813113201
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,precision,14769,13323,0.9020922201909405,0.8707602681429014,0.9265628038640685
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,vrijstaande woning,recall,612,538,0.8790849673202614,0.8383195585215606,0.9128371986230661
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,vrijstaande woning,precision,608,538,0.8848684210526315,0.8183712121212121,0.9258241230532818
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,twee-onder-een-kap,recall,377,295,0.7824933687002652,0.6980529168189015,0.8561970086375921
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,twee-onder-een-kap,precision,519,295,0.5684007707129094,0.4757268433482026,0.6397132352941176
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,hoekwoning,recall,2329,1782,0.7651352511807643,0.7163357501589667,0.8083387742616911
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,hoekwoning,precision,2151,1782,0.8284518828451883,0.7755235129714267,0.8691338481999713
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,recall,14126,13191,0.9338099957525131,0.9102657747746826,0.9505309222054126
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,precision,14284,13191,0.9234808176981237,0.890993563435531,0.9460121086493954
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",original_report,vrijstaande woning,recall,612,544,0.8888888888888888,0.8510081404103144,0.9196788284359156
+"EP Amsterdam 2026, including VBO-only",original_report,vrijstaande woning,precision,625,544,0.8704,0.8032679802188388,0.9131990716401974
+"EP Amsterdam 2026, including VBO-only",original_report,twee-onder-een-kap,recall,377,295,0.7824933687002652,0.7002026423648479,0.855272655062854
+"EP Amsterdam 2026, including VBO-only",original_report,twee-onder-een-kap,precision,527,295,0.5597722960151803,0.46761317525845947,0.6355799395256544
+"EP Amsterdam 2026, including VBO-only",original_report,hoekwoning,recall,2329,1776,0.7625590382138256,0.7143497888945787,0.8062084312533458
+"EP Amsterdam 2026, including VBO-only",original_report,hoekwoning,precision,2136,1776,0.8314606741573034,0.7789100853999273,0.8711230666032276
+"EP Amsterdam 2026, including VBO-only",original_report,tussenwoning/geschakeld,recall,14126,13191,0.9338099957525131,0.9102657747746826,0.9505309222054126
+"EP Amsterdam 2026, including VBO-only",original_report,tussenwoning/geschakeld,precision,14284,13191,0.9234808176981237,0.890993563435531,0.9460121086493954
+"EP Amsterdam 2026, including VBO-only",original_report,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",original_report,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,recall,612,538,0.8790849673202614,0.8383195585215606,0.9128371986230661
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,precision,608,538,0.8848684210526315,0.8183712121212121,0.9258241230532818
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,recall,377,295,0.7824933687002652,0.6980529168189015,0.8561970086375921
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,precision,519,295,0.5684007707129094,0.4757268433482026,0.6397132352941176
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,recall,2329,1789,0.7681408329755259,0.7194782020679186,0.8119411669908085
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,precision,2139,1789,0.836372136512389,0.7872125920343208,0.8740307860429161
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,recall,14126,13215,0.9355089905139459,0.9124941090455259,0.9519602991327895
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,precision,14301,13215,0.9240612544577302,0.891922617201749,0.9465795187986483
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",filtered_exact,vrijstaande woning,recall,612,502,0.8202614379084967,0.7788086043098787,0.865077238335435
+"EP Amsterdam 2026, including VBO-only",filtered_exact,vrijstaande woning,precision,533,502,0.9418386491557224,0.9173726212400246,0.9605100728505386
+"EP Amsterdam 2026, including VBO-only",filtered_exact,twee-onder-een-kap,recall,377,258,0.6843501326259946,0.600407949790795,0.7683808718758917
+"EP Amsterdam 2026, including VBO-only",filtered_exact,twee-onder-een-kap,precision,453,258,0.5695364238410596,0.4727625407257611,0.6467776073531358
+"EP Amsterdam 2026, including VBO-only",filtered_exact,hoekwoning,recall,2329,1579,0.677973379132675,0.6260433190046619,0.7240785946997002
+"EP Amsterdam 2026, including VBO-only",filtered_exact,hoekwoning,precision,1822,1579,0.8666300768386389,0.8289370212189004,0.89114790480541
+"EP Amsterdam 2026, including VBO-only",filtered_exact,tussenwoning/geschakeld,recall,14126,13322,0.9430836754920006,0.9236746764474119,0.9576184860020764
+"EP Amsterdam 2026, including VBO-only",filtered_exact,tussenwoning/geschakeld,precision,14764,13322,0.9023299918721214,0.8708869939898224,0.9266223833656108
+"EP Amsterdam 2026, including VBO-only",filtered_exact,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",filtered_exact,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,vrijstaande woning,recall,612,497,0.8120915032679739,0.7701393674321797,0.8568997756170531
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,vrijstaande woning,precision,520,497,0.9557692307692308,0.9350275423728813,0.971571177812884
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,twee-onder-een-kap,recall,377,258,0.6843501326259946,0.600407949790795,0.7683808718758917
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,twee-onder-een-kap,precision,447,258,0.5771812080536913,0.48069963906265906,0.6513907627271092
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,hoekwoning,recall,2329,1585,0.6805495920996135,0.6307086107420542,0.7248783805454692
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,hoekwoning,precision,1804,1585,0.8786031042128604,0.8441020509237435,0.900100311344204
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,tussenwoning/geschakeld,recall,14126,13356,0.9454905847373637,0.9266276968879962,0.959573446203553
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,tussenwoning/geschakeld,precision,14801,13356,0.902371461387744,0.871172253891312,0.9266413705215858
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,vrijstaande woning,recall,612,492,0.803921568627451,0.7602585477372337,0.851063829787234
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,vrijstaande woning,precision,515,492,0.9553398058252427,0.9346049046321526,0.9713367599505475
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,twee-onder-een-kap,recall,377,256,0.6790450928381963,0.5921093222175481,0.7649704079006912
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,twee-onder-een-kap,precision,444,256,0.5765765765765766,0.4837616301608839,0.6511722871734268
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,hoekwoning,recall,2329,1587,0.6814083297552598,0.6318379985957104,0.7254246482640775
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,hoekwoning,precision,1807,1587,0.87825124515772,0.8430149001816644,0.899958301432238
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,tussenwoning/geschakeld,recall,14126,13358,0.9456321676341498,0.9267299620287618,0.9597111400661946
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,tussenwoning/geschakeld,precision,14806,13358,0.9022018100769958,0.8709642973376822,0.9264648983224926
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,vrijstaande woning,recall,612,486,0.7941176470588235,0.7485811251506208,0.8453913315136966
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,vrijstaande woning,precision,509,486,0.9548133595284872,0.9340613931523023,0.9710893399913157
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,twee-onder-een-kap,recall,377,255,0.6763925729442971,0.5874621815286625,0.7618085022310301
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,twee-onder-een-kap,precision,447,255,0.5704697986577181,0.47243547681539805,0.6432112303539553
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,hoekwoning,recall,2329,1583,0.6796908544439674,0.6300428706677593,0.7241011111394362
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,hoekwoning,precision,1804,1583,0.8774944567627494,0.8431397246816981,0.9011537294826335
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,tussenwoning/geschakeld,recall,14126,13358,0.9456321676341498,0.9267299620287618,0.9597111400661946
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,tussenwoning/geschakeld,precision,14812,13358,0.9018363489062922,0.8706132564723286,0.9260625848175592
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",wall_filtered,vrijstaande woning,recall,612,500,0.8169934640522876,0.7742602866389274,0.8614082128085904
+"EP Amsterdam 2026, including VBO-only",wall_filtered,vrijstaande woning,precision,523,500,0.9560229445506692,0.9357514243044416,0.9714807126273455
+"EP Amsterdam 2026, including VBO-only",wall_filtered,twee-onder-een-kap,recall,377,262,0.6949602122015915,0.6119323109224519,0.7762211776124962
+"EP Amsterdam 2026, including VBO-only",wall_filtered,twee-onder-een-kap,precision,451,262,0.5809312638580931,0.4859597518914108,0.6600844569381561
+"EP Amsterdam 2026, including VBO-only",wall_filtered,hoekwoning,recall,2329,1592,0.6835551738943753,0.6343745276364187,0.7282682599599781
+"EP Amsterdam 2026, including VBO-only",wall_filtered,hoekwoning,precision,1819,1592,0.8752061572292469,0.8427489112738006,0.897275845849432
+"EP Amsterdam 2026, including VBO-only",wall_filtered,tussenwoning/geschakeld,recall,14126,13352,0.9452074189437916,0.9262896197246206,0.9594278359549547
+"EP Amsterdam 2026, including VBO-only",wall_filtered,tussenwoning/geschakeld,precision,14779,13352,0.9034440760538602,0.8722592484356123,0.9274514998409706
+"EP Amsterdam 2026, including VBO-only",wall_filtered,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",wall_filtered,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP Amsterdam 2026, including VBO-only",wall_residential,vrijstaande woning,recall,612,544,0.8888888888888888,0.8483318965517241,0.9204335392358728
+"EP Amsterdam 2026, including VBO-only",wall_residential,vrijstaande woning,precision,617,544,0.8816855753646677,0.8113995455506235,0.924549838214901
+"EP Amsterdam 2026, including VBO-only",wall_residential,twee-onder-een-kap,recall,377,298,0.7904509283819628,0.7099447952658963,0.8589530199467993
+"EP Amsterdam 2026, including VBO-only",wall_residential,twee-onder-een-kap,precision,522,298,0.5708812260536399,0.4780083655083655,0.6419922458458741
+"EP Amsterdam 2026, including VBO-only",wall_residential,hoekwoning,recall,2329,1787,0.7672820953198798,0.7194570961160401,0.8111544728266582
+"EP Amsterdam 2026, including VBO-only",wall_residential,hoekwoning,precision,2134,1787,0.837394564198688,0.787477782675777,0.8746620421714221
+"EP Amsterdam 2026, including VBO-only",wall_residential,tussenwoning/geschakeld,recall,14126,13213,0.9353674076171599,0.9122426531877779,0.9518922075939731
+"EP Amsterdam 2026, including VBO-only",wall_residential,tussenwoning/geschakeld,precision,14299,13213,0.9240506329113924,0.891898129134111,0.9465765928147238
+"EP Amsterdam 2026, including VBO-only",wall_residential,appartement,recall,49838,48900,0.9811790200248807,0.9738759464413231,0.9867183956322746
+"EP Amsterdam 2026, including VBO-only",wall_residential,appartement,precision,49710,48900,0.9837054918527459,0.9759882994268577,0.988436101789747
+"EP archive 2023, paired IDs",staged_type,vrijstaande woning,recall,140,118,0.8428571428571429,0.754060334629035,0.9175915750915751
+"EP archive 2023, paired IDs",staged_type,vrijstaande woning,precision,124,118,0.9516129032258065,0.9069472531176271,0.982907196969697
+"EP archive 2023, paired IDs",staged_type,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, paired IDs",staged_type,twee-onder-een-kap,precision,168,104,0.6190476190476191,0.46614494156182534,0.7376672108700231
+"EP archive 2023, paired IDs",staged_type,hoekwoning,recall,973,635,0.6526207605344296,0.5997799649421166,0.7126291491766863
+"EP archive 2023, paired IDs",staged_type,hoekwoning,precision,689,635,0.9216255442670537,0.8942259933774835,0.9439412201328998
+"EP archive 2023, paired IDs",staged_type,tussenwoning/geschakeld,recall,3084,2767,0.8972114137483788,0.8503836633522581,0.9283919472042831
+"EP archive 2023, paired IDs",staged_type,tussenwoning/geschakeld,precision,3207,2767,0.8628001247271594,0.8254361150513333,0.8921550151674716
+"EP archive 2023, paired IDs",staged_type,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",staged_type,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",raw_all_mixed,vrijstaande woning,recall,140,116,0.8285714285714286,0.7376997950819673,0.9055358862516285
+"EP archive 2023, paired IDs",raw_all_mixed,vrijstaande woning,precision,122,116,0.9508196721311475,0.9,0.9833531746031745
+"EP archive 2023, paired IDs",raw_all_mixed,twee-onder-een-kap,recall,148,102,0.6891891891891891,0.5249817961165049,0.8022615293653922
+"EP archive 2023, paired IDs",raw_all_mixed,twee-onder-een-kap,precision,167,102,0.6107784431137725,0.4499903100775194,0.7340045916195341
+"EP archive 2023, paired IDs",raw_all_mixed,hoekwoning,recall,973,635,0.6526207605344296,0.5997799649421166,0.7126291491766863
+"EP archive 2023, paired IDs",raw_all_mixed,hoekwoning,precision,690,635,0.9202898550724637,0.89317931675243,0.942603664985442
+"EP archive 2023, paired IDs",raw_all_mixed,tussenwoning/geschakeld,recall,3084,2767,0.8972114137483788,0.8503836633522581,0.9283919472042831
+"EP archive 2023, paired IDs",raw_all_mixed,tussenwoning/geschakeld,precision,3209,2767,0.86226238703646,0.8249293548436599,0.8921550151674716
+"EP archive 2023, paired IDs",raw_all_mixed,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",raw_all_mixed,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",raw_residential_mixed,vrijstaande woning,recall,140,125,0.8928571428571429,0.8249890350877193,0.9457992685025818
+"EP archive 2023, paired IDs",raw_residential_mixed,vrijstaande woning,precision,143,125,0.8741258741258742,0.7759181818181818,0.9375
+"EP archive 2023, paired IDs",raw_residential_mixed,twee-onder-een-kap,recall,148,116,0.7837837837837838,0.6605461312099706,0.868876709671161
+"EP archive 2023, paired IDs",raw_residential_mixed,twee-onder-een-kap,precision,194,116,0.5979381443298969,0.4559636363636364,0.7142996651785715
+"EP archive 2023, paired IDs",raw_residential_mixed,hoekwoning,recall,973,716,0.7358684480986639,0.6669792813868933,0.8065150768154202
+"EP archive 2023, paired IDs",raw_residential_mixed,hoekwoning,precision,813,716,0.8806888068880688,0.8345154793354147,0.9115816326530612
+"EP archive 2023, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,recall,3084,2731,0.8855382619974059,0.8304438835474702,0.9196966386762628
+"EP archive 2023, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,precision,3040,2731,0.8983552631578947,0.864353159786054,0.927666546192087
+"EP archive 2023, paired IDs",raw_residential_mixed,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",raw_residential_mixed,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",original_report,vrijstaande woning,recall,140,126,0.9,0.8355097175277644,0.9517262152056502
+"EP archive 2023, paired IDs",original_report,vrijstaande woning,precision,148,126,0.8513513513513513,0.7543724696356275,0.9196606352718077
+"EP archive 2023, paired IDs",original_report,twee-onder-een-kap,recall,148,115,0.777027027027027,0.65,0.8645418812686364
+"EP archive 2023, paired IDs",original_report,twee-onder-een-kap,precision,192,115,0.5989583333333334,0.4487162162162162,0.7171772068511199
+"EP archive 2023, paired IDs",original_report,hoekwoning,recall,973,715,0.7348406988694759,0.665181573159362,0.80554856184626
+"EP archive 2023, paired IDs",original_report,hoekwoning,precision,812,715,0.8805418719211823,0.8343525474885994,0.911523143940718
+"EP archive 2023, paired IDs",original_report,tussenwoning/geschakeld,recall,3084,2731,0.8855382619974059,0.8304438835474702,0.9196966386762628
+"EP archive 2023, paired IDs",original_report,tussenwoning/geschakeld,precision,3040,2731,0.8983552631578947,0.864353159786054,0.927666546192087
+"EP archive 2023, paired IDs",original_report,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",original_report,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,recall,140,125,0.8928571428571429,0.8249890350877193,0.9457992685025818
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,precision,143,125,0.8741258741258742,0.7759181818181818,0.9375
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,recall,148,116,0.7837837837837838,0.6605461312099706,0.868876709671161
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,precision,194,116,0.5979381443298969,0.4559636363636364,0.7142996651785715
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,hoekwoning,recall,973,718,0.7379239465570401,0.6688430589942799,0.8083470360064086
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,hoekwoning,precision,813,718,0.8831488314883149,0.8385713712573561,0.9137426699559186
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,recall,3084,2734,0.8865110246433203,0.8311453526090347,0.9204154135539525
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,precision,3041,2734,0.8990463663268662,0.8632040036027759,0.928881237562659
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",filtered_exact,vrijstaande woning,recall,140,123,0.8785714285714286,0.7954476998904709,0.9473684210526315
+"EP archive 2023, paired IDs",filtered_exact,vrijstaande woning,precision,132,123,0.9318181818181818,0.8784985778138967,0.96715129486597
+"EP archive 2023, paired IDs",filtered_exact,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, paired IDs",filtered_exact,twee-onder-een-kap,precision,166,104,0.6265060240963856,0.4743421052631579,0.7430004917327432
+"EP archive 2023, paired IDs",filtered_exact,hoekwoning,recall,973,634,0.6515930113052415,0.5979207233940173,0.7125298416613307
+"EP archive 2023, paired IDs",filtered_exact,hoekwoning,precision,687,634,0.9228529839883551,0.8960126346423438,0.944447463768116
+"EP archive 2023, paired IDs",filtered_exact,tussenwoning/geschakeld,recall,3084,2767,0.8972114137483788,0.8503836633522581,0.9283919472042831
+"EP archive 2023, paired IDs",filtered_exact,tussenwoning/geschakeld,precision,3207,2767,0.8628001247271594,0.8254361150513333,0.8921550151674716
+"EP archive 2023, paired IDs",filtered_exact,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",filtered_exact,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",buffer_5cm,vrijstaande woning,recall,140,120,0.8571428571428571,0.7758620689655172,0.9271600384311841
+"EP archive 2023, paired IDs",buffer_5cm,vrijstaande woning,precision,126,120,0.9523809523809523,0.9075483681844831,0.9831967787114846
+"EP archive 2023, paired IDs",buffer_5cm,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, paired IDs",buffer_5cm,twee-onder-een-kap,precision,167,104,0.6227544910179641,0.4699741379310345,0.7440123348017621
+"EP archive 2023, paired IDs",buffer_5cm,hoekwoning,recall,973,636,0.6536485097636177,0.5988815260935543,0.714701259452072
+"EP archive 2023, paired IDs",buffer_5cm,hoekwoning,precision,685,636,0.9284671532846716,0.9050353761360103,0.9491011003176649
+"EP archive 2023, paired IDs",buffer_5cm,tussenwoning/geschakeld,recall,3084,2772,0.8988326848249028,0.8515993953419143,0.9301623555002411
+"EP archive 2023, paired IDs",buffer_5cm,tussenwoning/geschakeld,precision,3214,2772,0.8624766645924082,0.82471999535262,0.8923293548258138
+"EP archive 2023, paired IDs",buffer_5cm,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",buffer_5cm,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",buffer_10cm,vrijstaande woning,recall,140,120,0.8571428571428571,0.7758620689655172,0.9271600384311841
+"EP archive 2023, paired IDs",buffer_10cm,vrijstaande woning,precision,126,120,0.9523809523809523,0.9075483681844831,0.9831967787114846
+"EP archive 2023, paired IDs",buffer_10cm,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, paired IDs",buffer_10cm,twee-onder-een-kap,precision,166,104,0.6265060240963856,0.4756076240832338,0.7453521423307716
+"EP archive 2023, paired IDs",buffer_10cm,hoekwoning,recall,973,637,0.6546762589928058,0.6015866884056599,0.7149641588875411
+"EP archive 2023, paired IDs",buffer_10cm,hoekwoning,precision,686,637,0.9285714285714286,0.9053654746034768,0.9491027914614121
+"EP archive 2023, paired IDs",buffer_10cm,tussenwoning/geschakeld,recall,3084,2772,0.8988326848249028,0.8515993953419143,0.9301623555002411
+"EP archive 2023, paired IDs",buffer_10cm,tussenwoning/geschakeld,precision,3214,2772,0.8624766645924082,0.82471999535262,0.8923293548258138
+"EP archive 2023, paired IDs",buffer_10cm,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",buffer_10cm,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",buffer_20cm,vrijstaande woning,recall,140,118,0.8428571428571429,0.754060334629035,0.9175915750915751
+"EP archive 2023, paired IDs",buffer_20cm,vrijstaande woning,precision,124,118,0.9516129032258065,0.9069472531176271,0.982907196969697
+"EP archive 2023, paired IDs",buffer_20cm,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, paired IDs",buffer_20cm,twee-onder-een-kap,precision,168,104,0.6190476190476191,0.46614494156182534,0.7376672108700231
+"EP archive 2023, paired IDs",buffer_20cm,hoekwoning,recall,973,636,0.6536485097636177,0.6008764662112442,0.7141071428571428
+"EP archive 2023, paired IDs",buffer_20cm,hoekwoning,precision,685,636,0.9284671532846716,0.9052950874131845,0.9490977044466865
+"EP archive 2023, paired IDs",buffer_20cm,tussenwoning/geschakeld,recall,3084,2772,0.8988326848249028,0.8515993953419143,0.9301623555002411
+"EP archive 2023, paired IDs",buffer_20cm,tussenwoning/geschakeld,precision,3215,2772,0.862208398133748,0.82471999535262,0.8923293548258138
+"EP archive 2023, paired IDs",buffer_20cm,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",buffer_20cm,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",wall_filtered,vrijstaande woning,recall,140,120,0.8571428571428571,0.7758620689655172,0.9271600384311841
+"EP archive 2023, paired IDs",wall_filtered,vrijstaande woning,precision,126,120,0.9523809523809523,0.9075483681844831,0.9831967787114846
+"EP archive 2023, paired IDs",wall_filtered,twee-onder-een-kap,recall,148,106,0.7162162162162162,0.5738814567075436,0.8152890739833415
+"EP archive 2023, paired IDs",wall_filtered,twee-onder-een-kap,precision,170,106,0.6235294117647059,0.48368659420289856,0.7330718480260364
+"EP archive 2023, paired IDs",wall_filtered,hoekwoning,recall,973,641,0.6587872559095581,0.6058201300163224,0.7185156468464804
+"EP archive 2023, paired IDs",wall_filtered,hoekwoning,precision,690,641,0.9289855072463769,0.9051293856059366,0.9483026463810382
+"EP archive 2023, paired IDs",wall_filtered,tussenwoning/geschakeld,recall,3084,2772,0.8988326848249028,0.8515993953419143,0.9301623555002411
+"EP archive 2023, paired IDs",wall_filtered,tussenwoning/geschakeld,precision,3206,2772,0.8646288209606987,0.8281761905756102,0.8942290530288054
+"EP archive 2023, paired IDs",wall_filtered,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",wall_filtered,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, paired IDs",wall_residential,vrijstaande woning,recall,140,127,0.9071428571428571,0.8415725918386231,0.9536423841059603
+"EP archive 2023, paired IDs",wall_residential,vrijstaande woning,precision,146,127,0.8698630136986302,0.7719112399643175,0.9358305909776498
+"EP archive 2023, paired IDs",wall_residential,twee-onder-een-kap,recall,148,118,0.7972972972972973,0.6841915940931466,0.870516743749348
+"EP archive 2023, paired IDs",wall_residential,twee-onder-een-kap,precision,196,118,0.6020408163265306,0.46596533446066796,0.7157881841483641
+"EP archive 2023, paired IDs",wall_residential,hoekwoning,recall,973,717,0.736896197327852,0.667843137254902,0.8071333446599405
+"EP archive 2023, paired IDs",wall_residential,hoekwoning,precision,809,717,0.8862793572311496,0.8429559736467945,0.9161079468531336
+"EP archive 2023, paired IDs",wall_residential,tussenwoning/geschakeld,recall,3084,2734,0.8865110246433203,0.8311453526090347,0.9204154135539525
+"EP archive 2023, paired IDs",wall_residential,tussenwoning/geschakeld,precision,3041,2734,0.8990463663268662,0.8632040036027759,0.928881237562659
+"EP archive 2023, paired IDs",wall_residential,appartement,recall,20040,19832,0.9896207584830339,0.9854869717779428,0.9929289790011729
+"EP archive 2023, paired IDs",wall_residential,appartement,precision,20193,19832,0.9821225177041549,0.9761979064472489,0.986565996799331
+"EP archive 2023, including VBO-only",staged_type,vrijstaande woning,recall,598,478,0.7993311036789298,0.755722615791341,0.8482103585851213
+"EP archive 2023, including VBO-only",staged_type,vrijstaande woning,precision,488,478,0.9795081967213115,0.9645146771684813,0.9899565062476194
+"EP archive 2023, including VBO-only",staged_type,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, including VBO-only",staged_type,twee-onder-een-kap,precision,223,104,0.4663677130044843,0.3306978256158347,0.5901370107366132
+"EP archive 2023, including VBO-only",staged_type,hoekwoning,recall,951,635,0.6677181913774973,0.6085328644093281,0.728372104438833
+"EP archive 2023, including VBO-only",staged_type,hoekwoning,precision,851,635,0.7461809635722679,0.6611699706102692,0.8000105042016807
+"EP archive 2023, including VBO-only",staged_type,tussenwoning/geschakeld,recall,13755,13074,0.9504907306434024,0.9331498072893821,0.9634199314975324
+"EP archive 2023, including VBO-only",staged_type,tussenwoning/geschakeld,precision,14023,13074,0.9323254653069957,0.9092053101111519,0.950969362640273
+"EP archive 2023, including VBO-only",staged_type,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",staged_type,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",raw_all_mixed,vrijstaande woning,recall,598,476,0.7959866220735786,0.7524501048856764,0.8448173234811166
+"EP archive 2023, including VBO-only",raw_all_mixed,vrijstaande woning,precision,486,476,0.9794238683127572,0.9643552238207026,0.9899223669811905
+"EP archive 2023, including VBO-only",raw_all_mixed,twee-onder-een-kap,recall,148,102,0.6891891891891891,0.5249817961165049,0.8022615293653922
+"EP archive 2023, including VBO-only",raw_all_mixed,twee-onder-een-kap,precision,221,102,0.46153846153846156,0.31685156068017706,0.5947493734335839
+"EP archive 2023, including VBO-only",raw_all_mixed,hoekwoning,recall,951,635,0.6677181913774973,0.6085328644093281,0.728372104438833
+"EP archive 2023, including VBO-only",raw_all_mixed,hoekwoning,precision,853,635,0.7444314185228605,0.657125328659071,0.7987689509853638
+"EP archive 2023, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,recall,13755,13074,0.9504907306434024,0.9331498072893821,0.9634199314975324
+"EP archive 2023, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,precision,14025,13074,0.932192513368984,0.909065522874593,0.9509250290165152
+"EP archive 2023, including VBO-only",raw_all_mixed,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",raw_all_mixed,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",raw_residential_mixed,vrijstaande woning,recall,598,525,0.8779264214046822,0.8333240534521158,0.9108222866611434
+"EP archive 2023, including VBO-only",raw_residential_mixed,vrijstaande woning,precision,568,525,0.9242957746478874,0.8764807621208515,0.9546198271305537
+"EP archive 2023, including VBO-only",raw_residential_mixed,twee-onder-een-kap,recall,148,116,0.7837837837837838,0.6605461312099706,0.868876709671161
+"EP archive 2023, including VBO-only",raw_residential_mixed,twee-onder-een-kap,precision,247,116,0.46963562753036436,0.3389797026394922,0.5931822593167702
+"EP archive 2023, including VBO-only",raw_residential_mixed,hoekwoning,recall,951,716,0.7528916929547844,0.6808844717623344,0.8215274198438566
+"EP archive 2023, including VBO-only",raw_residential_mixed,hoekwoning,precision,1047,716,0.6838586437440306,0.6026828109396642,0.7489308342402567
+"EP archive 2023, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,recall,13755,12951,0.9415485278080697,0.922678953766104,0.9558735464173846
+"EP archive 2023, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,precision,13728,12951,0.9434003496503497,0.9196229354612894,0.960352699534512
+"EP archive 2023, including VBO-only",raw_residential_mixed,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",raw_residential_mixed,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",original_report,vrijstaande woning,recall,598,530,0.8862876254180602,0.8431982324749355,0.9176642639782242
+"EP archive 2023, including VBO-only",original_report,vrijstaande woning,precision,579,530,0.9153713298791019,0.8664888291070524,0.9476314016172507
+"EP archive 2023, including VBO-only",original_report,twee-onder-een-kap,recall,148,115,0.777027027027027,0.65,0.8645418812686364
+"EP archive 2023, including VBO-only",original_report,twee-onder-een-kap,precision,251,115,0.4581673306772908,0.32772930448775256,0.5851920439670039
+"EP archive 2023, including VBO-only",original_report,hoekwoning,recall,951,715,0.7518401682439537,0.6793742771223688,0.8212627862350259
+"EP archive 2023, including VBO-only",original_report,hoekwoning,precision,1038,715,0.6888246628131022,0.6082445529664123,0.7518045846594679
+"EP archive 2023, including VBO-only",original_report,tussenwoning/geschakeld,recall,13755,12951,0.9415485278080697,0.922678953766104,0.9558735464173846
+"EP archive 2023, including VBO-only",original_report,tussenwoning/geschakeld,precision,13728,12951,0.9434003496503497,0.9196229354612894,0.960352699534512
+"EP archive 2023, including VBO-only",original_report,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",original_report,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,recall,598,525,0.8779264214046822,0.8333240534521158,0.9108222866611434
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,precision,568,525,0.9242957746478874,0.8764807621208515,0.9546198271305537
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,recall,148,116,0.7837837837837838,0.6605461312099706,0.868876709671161
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,precision,247,116,0.46963562753036436,0.3389797026394922,0.5931822593167702
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,recall,951,718,0.7549947423764458,0.6820773966761653,0.8246702916603642
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,precision,1033,718,0.6950629235237173,0.6147053449093419,0.7534646188193048
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,recall,13755,12971,0.9430025445292621,0.9242783315442761,0.9568959812288513
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,precision,13744,12971,0.9437572759022119,0.9203237523714796,0.960855392258016
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",filtered_exact,vrijstaande woning,recall,598,491,0.8210702341137124,0.7779746366736845,0.864343669250646
+"EP archive 2023, including VBO-only",filtered_exact,vrijstaande woning,precision,506,491,0.9703557312252964,0.9524874426978531,0.9827305142347763
+"EP archive 2023, including VBO-only",filtered_exact,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, including VBO-only",filtered_exact,twee-onder-een-kap,precision,226,104,0.46017699115044247,0.3124889184397163,0.5859709618874773
+"EP archive 2023, including VBO-only",filtered_exact,hoekwoning,recall,951,634,0.6666666666666666,0.6073608838500495,0.7283676377804589
+"EP archive 2023, including VBO-only",filtered_exact,hoekwoning,precision,841,634,0.7538644470868014,0.6737753538480981,0.8064142594437208
+"EP archive 2023, including VBO-only",filtered_exact,tussenwoning/geschakeld,recall,13755,13074,0.9504907306434024,0.9331498072893821,0.9634199314975324
+"EP archive 2023, including VBO-only",filtered_exact,tussenwoning/geschakeld,precision,14023,13074,0.9323254653069957,0.9092053101111519,0.950969362640273
+"EP archive 2023, including VBO-only",filtered_exact,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",filtered_exact,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",buffer_5cm,vrijstaande woning,recall,598,487,0.81438127090301,0.7709863319554656,0.8596551474840949
+"EP archive 2023, including VBO-only",buffer_5cm,vrijstaande woning,precision,498,487,0.9779116465863453,0.9624991621983915,0.988753247573341
+"EP archive 2023, including VBO-only",buffer_5cm,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, including VBO-only",buffer_5cm,twee-onder-een-kap,precision,222,104,0.46846846846846846,0.3319157037815126,0.5937647405660377
+"EP archive 2023, including VBO-only",buffer_5cm,hoekwoning,recall,951,636,0.668769716088328,0.6087228168187098,0.7309018627437784
+"EP archive 2023, including VBO-only",buffer_5cm,hoekwoning,precision,822,636,0.7737226277372263,0.7154601614268616,0.8180110258945634
+"EP archive 2023, including VBO-only",buffer_5cm,tussenwoning/geschakeld,recall,13755,13102,0.9525263540530716,0.9358283489066266,0.9654293737145101
+"EP archive 2023, including VBO-only",buffer_5cm,tussenwoning/geschakeld,precision,14054,13102,0.9322612779279921,0.9091843562083749,0.9508845178517051
+"EP archive 2023, including VBO-only",buffer_5cm,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",buffer_5cm,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",buffer_10cm,vrijstaande woning,recall,598,483,0.8076923076923077,0.7633492036239732,0.855230229969036
+"EP archive 2023, including VBO-only",buffer_10cm,vrijstaande woning,precision,494,483,0.9777327935222672,0.9623090014023606,0.9886512755414169
+"EP archive 2023, including VBO-only",buffer_10cm,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, including VBO-only",buffer_10cm,twee-onder-een-kap,precision,221,104,0.47058823529411764,0.3351940208364789,0.5945354793968949
+"EP archive 2023, including VBO-only",buffer_10cm,hoekwoning,recall,951,637,0.6698212407991588,0.6103222144154642,0.7318930239139663
+"EP archive 2023, including VBO-only",buffer_10cm,hoekwoning,precision,824,637,0.7730582524271845,0.7133692701263443,0.8175657894736842
+"EP archive 2023, including VBO-only",buffer_10cm,tussenwoning/geschakeld,recall,13755,13104,0.9526717557251908,0.9360863223326991,0.9654433229852415
+"EP archive 2023, including VBO-only",buffer_10cm,tussenwoning/geschakeld,precision,14057,13104,0.9322045955751583,0.9091894485274787,0.9508833549069055
+"EP archive 2023, including VBO-only",buffer_10cm,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",buffer_10cm,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",buffer_20cm,vrijstaande woning,recall,598,478,0.7993311036789298,0.755722615791341,0.8482103585851213
+"EP archive 2023, including VBO-only",buffer_20cm,vrijstaande woning,precision,488,478,0.9795081967213115,0.9645146771684813,0.9899565062476194
+"EP archive 2023, including VBO-only",buffer_20cm,twee-onder-een-kap,recall,148,104,0.7027027027027027,0.5505477528089888,0.8036243229519295
+"EP archive 2023, including VBO-only",buffer_20cm,twee-onder-een-kap,precision,223,104,0.4663677130044843,0.3306978256158347,0.5901370107366132
+"EP archive 2023, including VBO-only",buffer_20cm,hoekwoning,recall,951,636,0.668769716088328,0.6097551418304151,0.7298143962797957
+"EP archive 2023, including VBO-only",buffer_20cm,hoekwoning,precision,822,636,0.7737226277372263,0.7064988825680618,0.8228616262006403
+"EP archive 2023, including VBO-only",buffer_20cm,tussenwoning/geschakeld,recall,13755,13106,0.9528171573973101,0.9361530365350917,0.9654583644921594
+"EP archive 2023, including VBO-only",buffer_20cm,tussenwoning/geschakeld,precision,14063,13106,0.931949086254711,0.90884627857196,0.95072085872393
+"EP archive 2023, including VBO-only",buffer_20cm,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",buffer_20cm,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",wall_filtered,vrijstaande woning,recall,598,488,0.8160535117056856,0.772707336523126,0.8611992668237758
+"EP archive 2023, including VBO-only",wall_filtered,vrijstaande woning,precision,499,488,0.9779559118236473,0.962424840967845,0.9888765815286926
+"EP archive 2023, including VBO-only",wall_filtered,twee-onder-een-kap,recall,148,106,0.7162162162162162,0.5738814567075436,0.8152890739833415
+"EP archive 2023, including VBO-only",wall_filtered,twee-onder-een-kap,precision,222,106,0.4774774774774775,0.3453676776069797,0.5991241961800556
+"EP archive 2023, including VBO-only",wall_filtered,hoekwoning,recall,951,641,0.6740273396424816,0.6159818629646217,0.7335601675083139
+"EP archive 2023, including VBO-only",wall_filtered,hoekwoning,precision,833,641,0.7695078031212484,0.6945268369253499,0.8182041655492983
+"EP archive 2023, including VBO-only",wall_filtered,tussenwoning/geschakeld,recall,13755,13100,0.9523809523809523,0.9355703754805543,0.9653010835650818
+"EP archive 2023, including VBO-only",wall_filtered,tussenwoning/geschakeld,precision,14042,13100,0.9329155390969948,0.9098905874437455,0.9514485176747164
+"EP archive 2023, including VBO-only",wall_filtered,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",wall_filtered,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+"EP archive 2023, including VBO-only",wall_residential,vrijstaande woning,recall,598,530,0.8862876254180602,0.8418652682026582,0.9200529189648018
+"EP archive 2023, including VBO-only",wall_residential,vrijstaande woning,precision,575,530,0.9217391304347826,0.873496041216805,0.9528965449470806
+"EP archive 2023, including VBO-only",wall_residential,twee-onder-een-kap,recall,148,118,0.7972972972972973,0.6841915940931466,0.870516743749348
+"EP archive 2023, including VBO-only",wall_residential,twee-onder-een-kap,precision,249,118,0.4738955823293173,0.344628026669786,0.5985344130029435
+"EP archive 2023, including VBO-only",wall_residential,hoekwoning,recall,951,717,0.7539432176656151,0.6811536701541278,0.8239813678636012
+"EP archive 2023, including VBO-only",wall_residential,hoekwoning,precision,1028,717,0.6974708171206225,0.6178342004775126,0.7553869977605916
+"EP archive 2023, including VBO-only",wall_residential,tussenwoning/geschakeld,recall,13755,12971,0.9430025445292621,0.9242783315442761,0.9568959812288513
+"EP archive 2023, including VBO-only",wall_residential,tussenwoning/geschakeld,precision,13744,12971,0.9437572759022119,0.9203237523714796,0.960855392258016
+"EP archive 2023, including VBO-only",wall_residential,appartement,recall,47029,46251,0.9834570158838164,0.9767399565492413,0.98803658148733
+"EP archive 2023, including VBO-only",wall_residential,appartement,precision,46885,46251,0.9864775514556895,0.9803509027401986,0.9906180661616035
+Amsterdam BAG Plus,staged_type,vrijstaande woning,recall,1176,1139,0.9685374149659864,0.9573558241291849,0.9788229773709393
+Amsterdam BAG Plus,staged_type,vrijstaande woning,precision,1145,1139,0.994759825327511,0.9898265703828044,0.9981998781088114
+Amsterdam BAG Plus,staged_type,twee-onder-een-kap,recall,1385,1321,0.9537906137184116,0.9357371194379391,0.9725827495060543
+Amsterdam BAG Plus,staged_type,twee-onder-een-kap,precision,1336,1321,0.9887724550898204,0.9790466754166989,0.9948922535348231
+Amsterdam BAG Plus,staged_type,hoekwoning,recall,5222,4980,0.9536576024511682,0.941150323781458,0.9649615739342777
+Amsterdam BAG Plus,staged_type,hoekwoning,precision,5109,4980,0.9747504403992954,0.9643400112967526,0.9826004401860732
+Amsterdam BAG Plus,staged_type,tussenwoning/geschakeld,recall,25769,24689,0.9580891769180022,0.9417262428492393,0.9726202195785023
+Amsterdam BAG Plus,staged_type,tussenwoning/geschakeld,precision,24815,24689,0.9949224259520452,0.9929883742454867,0.9965288770078864
+Amsterdam BAG Plus,staged_type,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,staged_type,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,raw_all_mixed,vrijstaande woning,recall,1176,1138,0.967687074829932,0.9566927280276406,0.9787017468697672
+Amsterdam BAG Plus,raw_all_mixed,vrijstaande woning,precision,1141,1138,0.9973707274320771,0.9938779722751474,1.0
+Amsterdam BAG Plus,raw_all_mixed,twee-onder-een-kap,recall,1385,1319,0.9523465703971119,0.9336167041457648,0.9720715403890109
+Amsterdam BAG Plus,raw_all_mixed,twee-onder-een-kap,precision,1334,1319,0.9887556221889056,0.979045842354882,0.9948826012831191
+Amsterdam BAG Plus,raw_all_mixed,hoekwoning,recall,5222,4953,0.9484871696667944,0.9326418223686634,0.9610037556351191
+Amsterdam BAG Plus,raw_all_mixed,hoekwoning,precision,5077,4953,0.9755761276344298,0.9647899690246796,0.983363925128024
+Amsterdam BAG Plus,raw_all_mixed,tussenwoning/geschakeld,recall,25769,24695,0.9583220148240134,0.9420142391725533,0.9728072377805208
+Amsterdam BAG Plus,raw_all_mixed,tussenwoning/geschakeld,precision,24853,24695,0.9936426185973525,0.9910032093503985,0.995757101758753
+Amsterdam BAG Plus,raw_all_mixed,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,raw_all_mixed,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,raw_residential_mixed,vrijstaande woning,recall,1176,1148,0.9761904761904762,0.9667357472549575,0.9860727660570467
+Amsterdam BAG Plus,raw_residential_mixed,vrijstaande woning,precision,1451,1148,0.7911784975878704,0.7326128909229596,0.8390100317035302
+Amsterdam BAG Plus,raw_residential_mixed,twee-onder-een-kap,recall,1385,1240,0.8953068592057761,0.8604810049019609,0.923240576794809
+Amsterdam BAG Plus,raw_residential_mixed,twee-onder-een-kap,precision,1577,1240,0.7863031071655041,0.7078816666314819,0.8531917157016853
+Amsterdam BAG Plus,raw_residential_mixed,hoekwoning,recall,5222,4863,0.9312523937188817,0.9096901915828767,0.9468740503089662
+Amsterdam BAG Plus,raw_residential_mixed,hoekwoning,precision,6028,4863,0.8067352355673524,0.74943183287985,0.8500025951557093
+Amsterdam BAG Plus,raw_residential_mixed,tussenwoning/geschakeld,recall,25769,23290,0.9037991384997478,0.8795233198464992,0.9258322348781621
+Amsterdam BAG Plus,raw_residential_mixed,tussenwoning/geschakeld,precision,23352,23290,0.9973449811579308,0.9960278751254527,0.9984459873692624
+Amsterdam BAG Plus,raw_residential_mixed,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,raw_residential_mixed,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,original_report,vrijstaande woning,recall,1176,1149,0.9770408163265306,0.9674058598807296,0.9865903883766416
+Amsterdam BAG Plus,original_report,vrijstaande woning,precision,1485,1149,0.7737373737373737,0.7107464788732395,0.8211002578971851
+Amsterdam BAG Plus,original_report,twee-onder-een-kap,recall,1385,1235,0.8916967509025271,0.8588092518560821,0.9184347688393532
+Amsterdam BAG Plus,original_report,twee-onder-een-kap,precision,1589,1235,0.777218376337319,0.6980478516665358,0.8474252338297956
+Amsterdam BAG Plus,original_report,hoekwoning,recall,5222,4854,0.9295289161240904,0.9075674688234132,0.9455423362878568
+Amsterdam BAG Plus,original_report,hoekwoning,precision,6003,4854,0.8085957021489255,0.7519683520773306,0.8512090467534689
+Amsterdam BAG Plus,original_report,tussenwoning/geschakeld,recall,25769,23290,0.9037991384997478,0.8795233198464992,0.9258322348781621
+Amsterdam BAG Plus,original_report,tussenwoning/geschakeld,precision,23352,23290,0.9973449811579308,0.9960278751254527,0.9984459873692624
+Amsterdam BAG Plus,original_report,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,original_report,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,vrijstaande woning,recall,1176,1148,0.9761904761904762,0.9667357472549575,0.9860727660570467
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,vrijstaande woning,precision,1451,1148,0.7911784975878704,0.7326128909229596,0.8390100317035302
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,twee-onder-een-kap,recall,1385,1240,0.8953068592057761,0.8604810049019609,0.923240576794809
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,twee-onder-een-kap,precision,1577,1240,0.7863031071655041,0.7078816666314819,0.8531917157016853
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,hoekwoning,recall,5222,4888,0.9360398314821907,0.916463819957722,0.9511404476058356
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,hoekwoning,precision,6013,4888,0.8129053716946616,0.7636831816242162,0.8548570460467544
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,tussenwoning/geschakeld,recall,25769,23332,0.9054290038418255,0.881429448703545,0.9271938348240962
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,tussenwoning/geschakeld,precision,23373,23332,0.9982458392161896,0.997036407189598,0.999298726407319
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,filtered_exact,vrijstaande woning,recall,1176,1144,0.9727891156462585,0.960656207845538,0.9827889430978479
+Amsterdam BAG Plus,filtered_exact,vrijstaande woning,precision,1184,1144,0.9662162162162162,0.9522542461800774,0.9758872544188185
+Amsterdam BAG Plus,filtered_exact,twee-onder-een-kap,recall,1385,1313,0.948014440433213,0.930602336700058,0.9671200712492914
+Amsterdam BAG Plus,filtered_exact,twee-onder-een-kap,precision,1352,1313,0.9711538461538461,0.9560466439699746,0.9829018623641596
+Amsterdam BAG Plus,filtered_exact,hoekwoning,recall,5222,4968,0.9513596323247798,0.9387405410567338,0.9631297869534442
+Amsterdam BAG Plus,filtered_exact,hoekwoning,precision,5078,4968,0.9783379283182355,0.9688779064180737,0.9851938229285223
+Amsterdam BAG Plus,filtered_exact,tussenwoning/geschakeld,recall,25769,24689,0.9580891769180022,0.9417262428492393,0.9726202195785023
+Amsterdam BAG Plus,filtered_exact,tussenwoning/geschakeld,precision,24815,24689,0.9949224259520452,0.9929883742454867,0.9965288770078864
+Amsterdam BAG Plus,filtered_exact,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,filtered_exact,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,buffer_5cm,vrijstaande woning,recall,1176,1144,0.9727891156462585,0.960656207845538,0.9827889430978479
+Amsterdam BAG Plus,buffer_5cm,vrijstaande woning,precision,1165,1144,0.9819742489270387,0.9734942208468957,0.9889715982546865
+Amsterdam BAG Plus,buffer_5cm,twee-onder-een-kap,recall,1385,1316,0.9501805054151624,0.933270726633092,0.969730971253034
+Amsterdam BAG Plus,buffer_5cm,twee-onder-een-kap,precision,1338,1316,0.9835575485799701,0.9717561692647411,0.9930031727241575
+Amsterdam BAG Plus,buffer_5cm,hoekwoning,recall,5222,4986,0.9548065875143623,0.9424239412904231,0.9662639364417623
+Amsterdam BAG Plus,buffer_5cm,hoekwoning,precision,5038,4986,0.9896784438269154,0.985617754713021,0.9927178511146266
+Amsterdam BAG Plus,buffer_5cm,tussenwoning/geschakeld,recall,25769,24761,0.9608832317901355,0.9445786262360039,0.9750005383290267
+Amsterdam BAG Plus,buffer_5cm,tussenwoning/geschakeld,precision,24888,24761,0.9948971391835423,0.992958826634058,0.9965358559889547
+Amsterdam BAG Plus,buffer_5cm,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,buffer_5cm,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,buffer_10cm,vrijstaande woning,recall,1176,1144,0.9727891156462585,0.960656207845538,0.9827889430978479
+Amsterdam BAG Plus,buffer_10cm,vrijstaande woning,precision,1157,1144,0.9887640449438202,0.9820853127930753,0.9941811095424092
+Amsterdam BAG Plus,buffer_10cm,twee-onder-een-kap,recall,1385,1318,0.9516245487364621,0.9348803966875504,0.9692755664002372
+Amsterdam BAG Plus,buffer_10cm,twee-onder-een-kap,precision,1336,1318,0.9865269461077845,0.9748165981313639,0.9944888081293048
+Amsterdam BAG Plus,buffer_10cm,hoekwoning,recall,5222,4987,0.9549980850248947,0.9429757597158768,0.9662881840606147
+Amsterdam BAG Plus,buffer_10cm,hoekwoning,precision,5035,4987,0.9904667328699106,0.9865394124502569,0.9933119900857172
+Amsterdam BAG Plus,buffer_10cm,tussenwoning/geschakeld,recall,25769,24769,0.9611936823314836,0.944871401303639,0.9753443632796573
+Amsterdam BAG Plus,buffer_10cm,tussenwoning/geschakeld,precision,24901,24769,0.994699008071965,0.9928051936463177,0.9962435432730553
+Amsterdam BAG Plus,buffer_10cm,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,buffer_10cm,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,buffer_20cm,vrijstaande woning,recall,1176,1139,0.9685374149659864,0.9573558241291849,0.9788229773709393
+Amsterdam BAG Plus,buffer_20cm,vrijstaande woning,precision,1145,1139,0.994759825327511,0.9898265703828044,0.9981998781088114
+Amsterdam BAG Plus,buffer_20cm,twee-onder-een-kap,recall,1385,1321,0.9537906137184116,0.9357371194379391,0.9725827495060543
+Amsterdam BAG Plus,buffer_20cm,twee-onder-een-kap,precision,1336,1321,0.9887724550898204,0.9790466754166989,0.9948922535348231
+Amsterdam BAG Plus,buffer_20cm,hoekwoning,recall,5222,4989,0.9553810800459595,0.9438049343493582,0.9665657606813464
+Amsterdam BAG Plus,buffer_20cm,hoekwoning,precision,5030,4989,0.9918489065606362,0.9879747074894486,0.9949711034164812
+Amsterdam BAG Plus,buffer_20cm,tussenwoning/geschakeld,recall,25769,24781,0.9616593581435058,0.9453829776124176,0.975620580103805
+Amsterdam BAG Plus,buffer_20cm,tussenwoning/geschakeld,precision,24918,24781,0.9945019664499558,0.9926032336046626,0.9961478783537061
+Amsterdam BAG Plus,buffer_20cm,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,buffer_20cm,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,wall_filtered,vrijstaande woning,recall,1176,1153,0.9804421768707483,0.9703037207640348,0.9889409179113721
+Amsterdam BAG Plus,wall_filtered,vrijstaande woning,precision,1174,1153,0.9821124361158433,0.9729921596761383,0.9898812660562545
+Amsterdam BAG Plus,wall_filtered,twee-onder-een-kap,recall,1385,1330,0.9602888086642599,0.9420135254295141,0.978788280228477
+Amsterdam BAG Plus,wall_filtered,twee-onder-een-kap,precision,1350,1330,0.9851851851851852,0.9734694973577005,0.9940606581981916
+Amsterdam BAG Plus,wall_filtered,hoekwoning,recall,5222,5021,0.961509000382995,0.9501749205512189,0.9723017848804784
+Amsterdam BAG Plus,wall_filtered,hoekwoning,precision,5067,5021,0.9909216498914545,0.9871288543376402,0.993436357615464
+Amsterdam BAG Plus,wall_filtered,tussenwoning/geschakeld,recall,25769,24758,0.9607668128371298,0.9444320095824702,0.9748936891514185
+Amsterdam BAG Plus,wall_filtered,tussenwoning/geschakeld,precision,24838,24758,0.9967791287543281,0.9953795376788797,0.9980315367367234
+Amsterdam BAG Plus,wall_filtered,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,wall_filtered,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Amsterdam BAG Plus,wall_residential,vrijstaande woning,recall,1176,1156,0.9829931972789115,0.9740345279563635,0.9907849919328476
+Amsterdam BAG Plus,wall_residential,vrijstaande woning,precision,1476,1156,0.7831978319783198,0.7271111230321625,0.8291435915708032
+Amsterdam BAG Plus,wall_residential,twee-onder-een-kap,recall,1385,1242,0.8967509025270758,0.8604866539328043,0.9256996253191418
+Amsterdam BAG Plus,wall_residential,twee-onder-een-kap,precision,1581,1242,0.7855787476280834,0.7065675806930742,0.8525782937365011
+Amsterdam BAG Plus,wall_residential,hoekwoning,recall,5222,4885,0.9354653389505937,0.9155894960444723,0.9507976411557683
+Amsterdam BAG Plus,wall_residential,hoekwoning,precision,6002,4885,0.8138953682105965,0.7637253240104463,0.8559127528379185
+Amsterdam BAG Plus,wall_residential,tussenwoning/geschakeld,recall,25769,23329,0.9053125848888199,0.8812803656485785,0.927043795194659
+Amsterdam BAG Plus,wall_residential,tussenwoning/geschakeld,precision,23370,23329,0.9982456140350877,0.9970357970460467,0.9992986198242009
+Amsterdam BAG Plus,wall_residential,appartement,recall,55257,55255,0.9999638054907071,0.9998994141451328,1.0
+Amsterdam BAG Plus,wall_residential,appartement,precision,56380,55255,0.9800461156438454,0.9727721625367935,0.9855872423452402
+Esri stratified sample,staged_type,vrijstaande woning,recall,504,460,0.8475369027428089,0.7455514582911882,0.9289729560988921
+Esri stratified sample,staged_type,vrijstaande woning,precision,492,460,0.9349593495934959,0.8975594512195123,0.958197463768116
+Esri stratified sample,staged_type,twee-onder-een-kap,recall,459,447,0.8424222723380465,0.7280350918869797,0.9333989536033476
+Esri stratified sample,staged_type,twee-onder-een-kap,precision,498,447,0.8975903614457834,0.8526027579706579,0.9311169154228854
+Esri stratified sample,staged_type,hoekwoning,recall,525,473,0.7929063525721439,0.6948705810119506,0.8753884185620338
+Esri stratified sample,staged_type,hoekwoning,precision,499,473,0.9478957915831663,0.9170583053460333,0.9701942163173417
+Esri stratified sample,staged_type,tussenwoning/geschakeld,recall,455,446,0.9832075817564553,0.9653887233889282,0.9970337025914655
+Esri stratified sample,staged_type,tussenwoning/geschakeld,precision,500,446,0.8919999999999998,0.8429368623937127,0.932143146140152
+Esri stratified sample,staged_type,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,staged_type,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,raw_all_mixed,vrijstaande woning,recall,504,458,0.8438519596874055,0.7434237792213721,0.9259729162363374
+Esri stratified sample,raw_all_mixed,vrijstaande woning,precision,489,458,0.9366053169734152,0.900484613188068,0.9590052712774316
+Esri stratified sample,raw_all_mixed,twee-onder-een-kap,recall,459,447,0.8424222723380465,0.7280350918869797,0.9333989536033476
+Esri stratified sample,raw_all_mixed,twee-onder-een-kap,precision,498,447,0.8975903614457834,0.8526027579706579,0.9311169154228854
+Esri stratified sample,raw_all_mixed,hoekwoning,recall,525,471,0.7882670396799719,0.6915669405007384,0.8673786723214502
+Esri stratified sample,raw_all_mixed,hoekwoning,precision,497,471,0.9490731539194787,0.91938848308113,0.971494939464876
+Esri stratified sample,raw_all_mixed,tussenwoning/geschakeld,recall,455,447,0.9836761506981594,0.9654874925324165,0.9975851458478318
+Esri stratified sample,raw_all_mixed,tussenwoning/geschakeld,precision,505,447,0.8908223078899713,0.841843430383189,0.9306894542905392
+Esri stratified sample,raw_all_mixed,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,raw_all_mixed,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,raw_residential_mixed,vrijstaande woning,recall,504,494,0.9917600578900005,0.9856996843946426,0.9969433767738182
+Esri stratified sample,raw_residential_mixed,vrijstaande woning,precision,547,494,0.8618092376721501,0.7671277710361553,0.9197124474388845
+Esri stratified sample,raw_residential_mixed,twee-onder-een-kap,recall,459,450,0.9832838569565641,0.968338584297569,0.9932786573512699
+Esri stratified sample,raw_residential_mixed,twee-onder-een-kap,precision,476,450,0.9176171607111029,0.832166740508073,0.9676744655586378
+Esri stratified sample,raw_residential_mixed,hoekwoning,recall,525,487,0.9343727711512857,0.8803497917018601,0.976549606884598
+Esri stratified sample,raw_residential_mixed,hoekwoning,precision,509,487,0.9152124401347379,0.8616294255878982,0.959345142835603
+Esri stratified sample,raw_residential_mixed,tussenwoning/geschakeld,recall,455,441,0.9704491428718391,0.9477560775195416,0.9895690365362186
+Esri stratified sample,raw_residential_mixed,tussenwoning/geschakeld,precision,468,441,0.9441313830354832,0.9007679416750034,0.9811816688738342
+Esri stratified sample,raw_residential_mixed,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,raw_residential_mixed,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,original_report,vrijstaande woning,recall,504,503,0.9981575284722983,0.9950116351136404,1.0
+Esri stratified sample,original_report,vrijstaande woning,precision,571,503,0.8536691235297121,0.762682055827533,0.9153521391476179
+Esri stratified sample,original_report,twee-onder-een-kap,recall,459,450,0.9832838569565641,0.968338584297569,0.9932786573512699
+Esri stratified sample,original_report,twee-onder-een-kap,precision,472,450,0.9045537370291336,0.8040984743370433,0.964266086522112
+Esri stratified sample,original_report,hoekwoning,recall,525,486,0.932696436367835,0.87742706773099,0.9740783960935833
+Esri stratified sample,original_report,hoekwoning,precision,506,486,0.9180928950621084,0.866889887211631,0.9600024408988156
+Esri stratified sample,original_report,tussenwoning/geschakeld,recall,455,441,0.9704491428718391,0.9477560775195416,0.9895690365362186
+Esri stratified sample,original_report,tussenwoning/geschakeld,precision,468,441,0.9441313830354832,0.9007679416750034,0.9811816688738342
+Esri stratified sample,original_report,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,original_report,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,residential_buffered_groups_wall_count,vrijstaande woning,recall,504,494,0.9917600578900005,0.9856996843946426,0.9969433767738182
+Esri stratified sample,residential_buffered_groups_wall_count,vrijstaande woning,precision,547,494,0.8618092376721501,0.7671277710361553,0.9197124474388845
+Esri stratified sample,residential_buffered_groups_wall_count,twee-onder-een-kap,recall,459,450,0.9832838569565641,0.968338584297569,0.9932786573512699
+Esri stratified sample,residential_buffered_groups_wall_count,twee-onder-een-kap,precision,476,450,0.9176171607111029,0.832166740508073,0.9676744655586378
+Esri stratified sample,residential_buffered_groups_wall_count,hoekwoning,recall,525,497,0.9498230151294098,0.8930690334035695,0.9861114310638485
+Esri stratified sample,residential_buffered_groups_wall_count,hoekwoning,precision,518,497,0.9206768540051549,0.8698245024951062,0.9610661478557145
+Esri stratified sample,residential_buffered_groups_wall_count,tussenwoning/geschakeld,recall,455,444,0.9718548496969514,0.9500131812089079,0.9911888883279761
+Esri stratified sample,residential_buffered_groups_wall_count,tussenwoning/geschakeld,precision,469,444,0.9483315749554501,0.9052850379794856,0.9813160130175704
+Esri stratified sample,residential_buffered_groups_wall_count,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,residential_buffered_groups_wall_count,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,filtered_exact,vrijstaande woning,recall,504,479,0.8708947786688428,0.762998318116649,0.9548918545076538
+Esri stratified sample,filtered_exact,vrijstaande woning,precision,528,479,0.9231981819058642,0.8838101846988292,0.949601610967401
+Esri stratified sample,filtered_exact,twee-onder-een-kap,recall,459,449,0.8565252531896135,0.7399962372840047,0.9472181171981902
+Esri stratified sample,filtered_exact,twee-onder-een-kap,precision,494,449,0.900026581605529,0.8500449906438672,0.93489702379768
+Esri stratified sample,filtered_exact,hoekwoning,recall,525,472,0.7912300177886934,0.6932404046108573,0.8737684068450817
+Esri stratified sample,filtered_exact,hoekwoning,precision,495,472,0.9535353535353535,0.9237577521228889,0.9755312379363161
+Esri stratified sample,filtered_exact,tussenwoning/geschakeld,recall,455,446,0.9832075817564553,0.9653887233889282,0.9970337025914655
+Esri stratified sample,filtered_exact,tussenwoning/geschakeld,precision,500,446,0.8919999999999998,0.8429368623937127,0.932143146140152
+Esri stratified sample,filtered_exact,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,filtered_exact,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,buffer_5cm,vrijstaande woning,recall,504,474,0.864525741289133,0.7576647165127429,0.9477427652588032
+Esri stratified sample,buffer_5cm,vrijstaande woning,precision,507,474,0.9354358373251377,0.8983777931963565,0.9586837409002064
+Esri stratified sample,buffer_5cm,twee-onder-een-kap,recall,459,449,0.8565252531896135,0.7399962372840047,0.9472181171981902
+Esri stratified sample,buffer_5cm,twee-onder-een-kap,precision,495,449,0.9080888269055409,0.8650569576885743,0.9381686802641742
+Esri stratified sample,buffer_5cm,hoekwoning,recall,525,483,0.7944097918398126,0.6967595515150822,0.8765392753256992
+Esri stratified sample,buffer_5cm,hoekwoning,precision,509,483,0.9567000416432799,0.9322500504246131,0.9773715184667338
+Esri stratified sample,buffer_5cm,tussenwoning/geschakeld,recall,455,449,0.9846132885815675,0.9663438007261191,0.9990445972284681
+Esri stratified sample,buffer_5cm,tussenwoning/geschakeld,precision,506,449,0.8920356590121243,0.8430443035306346,0.9320596988490408
+Esri stratified sample,buffer_5cm,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,buffer_5cm,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,buffer_10cm,vrijstaande woning,recall,504,468,0.8574458738447234,0.7542980366306606,0.9401353876061626
+Esri stratified sample,buffer_10cm,vrijstaande woning,precision,501,468,0.9349374207489669,0.8977187088938412,0.9583669675215116
+Esri stratified sample,buffer_10cm,twee-onder-een-kap,recall,459,448,0.84947376276383,0.7364842723855722,0.9405747592082879
+Esri stratified sample,buffer_10cm,twee-onder-een-kap,precision,498,448,0.9025432555014279,0.8571167497799939,0.9338274197573927
+Esri stratified sample,buffer_10cm,hoekwoning,recall,525,482,0.7942594479130457,0.6967556085785218,0.8762547100365216
+Esri stratified sample,buffer_10cm,hoekwoning,precision,509,482,0.956518983903967,0.9288622685379717,0.975528159825908
+Esri stratified sample,buffer_10cm,tussenwoning/geschakeld,recall,455,449,0.9846132885815675,0.9663438007261191,0.9990445972284681
+Esri stratified sample,buffer_10cm,tussenwoning/geschakeld,precision,509,449,0.8915892779676238,0.847706350559957,0.9324853246975094
+Esri stratified sample,buffer_10cm,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,buffer_10cm,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,buffer_20cm,vrijstaande woning,recall,504,460,0.8475369027428089,0.7455514582911882,0.9289729560988921
+Esri stratified sample,buffer_20cm,vrijstaande woning,precision,492,460,0.9349593495934959,0.8975594512195123,0.958197463768116
+Esri stratified sample,buffer_20cm,twee-onder-een-kap,recall,459,447,0.8424222723380465,0.7280350918869797,0.9333989536033476
+Esri stratified sample,buffer_20cm,twee-onder-een-kap,precision,498,447,0.8975903614457834,0.8526027579706579,0.9311169154228854
+Esri stratified sample,buffer_20cm,hoekwoning,recall,525,480,0.7909067783461446,0.6967556085785218,0.8712123784376079
+Esri stratified sample,buffer_20cm,hoekwoning,precision,513,480,0.9535431714987448,0.9255589165705885,0.9744146981425957
+Esri stratified sample,buffer_20cm,tussenwoning/geschakeld,recall,455,449,0.9846132885815675,0.9663438007261191,0.9990445972284681
+Esri stratified sample,buffer_20cm,tussenwoning/geschakeld,precision,514,449,0.8907317165895554,0.8399129306267357,0.9300479368595678
+Esri stratified sample,buffer_20cm,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,buffer_20cm,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,wall_filtered,vrijstaande woning,recall,504,473,0.8666297982806442,0.7615529719011854,0.9494521599324057
+Esri stratified sample,wall_filtered,vrijstaande woning,precision,508,473,0.9198414997766752,0.8799927253804858,0.9480518784374098
+Esri stratified sample,wall_filtered,twee-onder-een-kap,recall,459,449,0.8565252531896135,0.7399962372840047,0.9472181171981902
+Esri stratified sample,wall_filtered,twee-onder-een-kap,precision,495,449,0.9105063597493749,0.8656917995672171,0.9405276391889903
+Esri stratified sample,wall_filtered,hoekwoning,recall,525,482,0.7989438639832481,0.7053001550285318,0.8816901236757567
+Esri stratified sample,wall_filtered,hoekwoning,precision,508,482,0.9569351901172249,0.9296871100342402,0.9758947254290448
+Esri stratified sample,wall_filtered,tussenwoning/geschakeld,recall,455,449,0.9846132885815675,0.9663438007261191,0.9990445972284681
+Esri stratified sample,wall_filtered,tussenwoning/geschakeld,precision,506,449,0.8937867227547792,0.8509575329930291,0.9333863752447878
+Esri stratified sample,wall_filtered,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,wall_filtered,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986
+Esri stratified sample,wall_residential,vrijstaande woning,recall,504,500,0.997156679741201,0.9928910261694119,1.0
+Esri stratified sample,wall_residential,vrijstaande woning,precision,555,500,0.8507897730994379,0.7588345474464546,0.9098129084192492
+Esri stratified sample,wall_residential,twee-onder-een-kap,recall,459,450,0.9832838569565641,0.968338584297569,0.9932786573512699
+Esri stratified sample,wall_residential,twee-onder-een-kap,precision,476,450,0.8957786240630528,0.7554073853473965,0.9717981086140951
+Esri stratified sample,wall_residential,hoekwoning,recall,525,496,0.9419362734190734,0.8835528016957813,0.9832010352454906
+Esri stratified sample,wall_residential,hoekwoning,precision,518,496,0.9185617139889695,0.8674169539320083,0.9593487593019628
+Esri stratified sample,wall_residential,tussenwoning/geschakeld,recall,455,443,0.9713862807552472,0.949421581870893,0.9904460671715544
+Esri stratified sample,wall_residential,tussenwoning/geschakeld,precision,468,443,0.9483079399262242,0.9051885273411248,0.9813157926735193
+Esri stratified sample,wall_residential,appartement,recall,574,496,0.9724038962193465,0.9519779147987573,0.9879320434863919
+Esri stratified sample,wall_residential,appartement,precision,500,496,0.9920000000000001,0.9833727981590215,0.9980879541108986

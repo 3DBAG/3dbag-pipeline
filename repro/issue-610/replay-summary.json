@@ -1,0 +1,183 @@
+{
+  "shapely": "2.1.2",
+  "geos": "3.13.1",
+  "raw_pands": 140722,
+  "filtered_pands": 140169,
+  "reconstruction_pands": 140169,
+  "residential_pands_in_reconstruction": 91428,
+  "single_vbo_pands_in_reconstruction": 34618,
+  "raw_residential_pands_excluded": 203,
+  "eligible_pands_with_null_type": 0,
+  "nonresidential_pands_with_type": 0,
+  "staging_replay_mismatches": 0,
+  "reconstruction_label_mismatches": 0,
+  "counts": {
+    "": 48741,
+    "tussenwoning/geschakeld": 26229,
+    "appartement": 56810,
+    "twee-onder-een-kap": 1490,
+    "vrijstaande woning": 1296,
+    "hoekwoning": 5575,
+    "rijwoning": 28
+  },
+  "reconstruction_bbox_rd": [
+    114887.626,
+    481234.055,
+    125121.023,
+    493116.822
+  ],
+  "edges": {
+    "exact_edges_filtered": 127632,
+    "point_only_exact_edges_filtered": 5705,
+    "buffered_only_edges_filtered": 1003,
+    "buffered_only_edges_both_residential_filtered": 428,
+    "wall_edges_filtered": 122034
+  },
+  "changes": {
+    "staging_replay": 0,
+    "raw_all_mixed": 44,
+    "raw_residential_mixed": 1908,
+    "original_report": 1954,
+    "residential_buffered_groups_wall_count": 2033,
+    "filtered_exact": 83,
+    "buffer_5cm": 139,
+    "buffer_10cm": 141,
+    "buffer_20cm": 147,
+    "wall_filtered": 212,
+    "wall_residential": 2041
+  },
+  "rijwoning_counts": {
+    "staging_replay": 28,
+    "raw_all_mixed": 28,
+    "raw_residential_mixed": 22,
+    "original_report": 0,
+    "residential_buffered_groups_wall_count": 15,
+    "filtered_exact": 0,
+    "buffer_5cm": 0,
+    "buffer_10cm": 0,
+    "buffer_20cm": 0,
+    "wall_filtered": 0,
+    "wall_residential": 0
+  },
+  "isolated_changes": {
+    "include_filtered_out_footprints": 44,
+    "only_residential_neighbors": 1937,
+    "use_exact_clustering": 65
+  },
+  "cases": {
+    "NL.IMBAG.Pand.0363100012108961": {
+      "staging_replay": {
+        "type": "rijwoning",
+        "size": 20,
+        "degree": 0
+      },
+      "raw_all_mixed": {
+        "type": "rijwoning",
+        "size": 20,
+        "degree": 0
+      },
+      "raw_residential_mixed": {
+        "type": "rijwoning",
+        "size": 9,
+        "degree": 0
+      },
+      "original_report": {
+        "type": "vrijstaande woning",
+        "size": 1,
+        "degree": 0
+      },
+      "residential_buffered_groups_wall_count": {
+        "type": "hoekwoning",
+        "size": 9,
+        "degree": 1
+      },
+      "filtered_exact": {
+        "type": "vrijstaande woning",
+        "size": 1,
+        "degree": 0
+      },
+      "buffer_5cm": {
+        "type": "hoekwoning",
+        "size": 20,
+        "degree": 1
+      },
+      "buffer_10cm": {
+        "type": "hoekwoning",
+        "size": 20,
+        "degree": 1
+      },
+      "buffer_20cm": {
+        "type": "hoekwoning",
+        "size": 20,
+        "degree": 1
+      },
+      "wall_filtered": {
+        "type": "hoekwoning",
+        "size": 20,
+        "degree": 1
+      },
+      "wall_residential": {
+        "type": "hoekwoning",
+        "size": 9,
+        "degree": 1
+      }
+    },
+    "NL.IMBAG.Pand.0363100012148793": {
+      "staging_replay": {
+        "type": "hoekwoning",
+        "size": 20,
+        "degree": 1
+      },
+      "raw_all_mixed": {
+        "type": "hoekwoning",
+        "size": 20,
+        "degree": 1
+      },
+      "raw_residential_mixed": {
+        "type": "hoekwoning",
+        "size": 9,
+        "degree": 1
+      },
+      "original_report": {
+        "type": "hoekwoning",
+        "size": 8,
+        "degree": 1
+      },
+      "residential_buffered_groups_wall_count": {
+        "type": "tussenwoning/geschakeld",
+        "size": 9,
+        "degree": 2
+      },
+      "filtered_exact": {
+        "type": "hoekwoning",
+        "size": 19,
+        "degree": 1
+      },
+      "buffer_5cm": {
+        "type": "tussenwoning/geschakeld",
+        "size": 20,
+        "degree": 2
+      },
+      "buffer_10cm": {
+        "type": "tussenwoning/geschakeld",
+        "size": 20,
+        "degree": 2
+      },
+      "buffer_20cm": {
+        "type": "tussenwoning/geschakeld",
+        "size": 20,
+        "degree": 2
+      },
+      "wall_filtered": {
+        "type": "tussenwoning/geschakeld",
+        "size": 20,
+        "degree": 2
+      },
+      "wall_residential": {
+        "type": "tussenwoning/geschakeld",
+        "size": 9,
+        "degree": 2
+      }
+    }
+  }
+}

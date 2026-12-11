@@ -1,0 +1,1621 @@
+reference,policy,reference_type,predicted_type,pands,weighted_pands
+"EP Amsterdam 2026, paired IDs",staged_type,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",staged_type,appartement,hoekwoning,48,48.0
+"EP Amsterdam 2026, paired IDs",staged_type,appartement,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",staged_type,appartement,tussenwoning/geschakeld,528,528.0
+"EP Amsterdam 2026, paired IDs",staged_type,appartement,twee-onder-een-kap,5,5.0
+"EP Amsterdam 2026, paired IDs",staged_type,appartement,vrijstaande woning,7,7.0
+"EP Amsterdam 2026, paired IDs",staged_type,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",staged_type,hoekwoning,hoekwoning,1584,1584.0
+"EP Amsterdam 2026, paired IDs",staged_type,hoekwoning,rijwoning,3,3.0
+"EP Amsterdam 2026, paired IDs",staged_type,hoekwoning,tussenwoning/geschakeld,512,512.0
+"EP Amsterdam 2026, paired IDs",staged_type,hoekwoning,twee-onder-een-kap,121,121.0
+"EP Amsterdam 2026, paired IDs",staged_type,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, paired IDs",staged_type,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",staged_type,tussenwoning/geschakeld,hoekwoning,64,64.0
+"EP Amsterdam 2026, paired IDs",staged_type,tussenwoning/geschakeld,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",staged_type,tussenwoning/geschakeld,tussenwoning/geschakeld,6842,6842.0
+"EP Amsterdam 2026, paired IDs",staged_type,tussenwoning/geschakeld,twee-onder-een-kap,1,1.0
+"EP Amsterdam 2026, paired IDs",staged_type,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, paired IDs",staged_type,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",staged_type,twee-onder-een-kap,hoekwoning,37,37.0
+"EP Amsterdam 2026, paired IDs",staged_type,twee-onder-een-kap,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",staged_type,twee-onder-een-kap,tussenwoning/geschakeld,72,72.0
+"EP Amsterdam 2026, paired IDs",staged_type,twee-onder-een-kap,twee-onder-een-kap,255,255.0
+"EP Amsterdam 2026, paired IDs",staged_type,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",staged_type,vrijstaande woning,hoekwoning,14,14.0
+"EP Amsterdam 2026, paired IDs",staged_type,vrijstaande woning,rijwoning,3,3.0
+"EP Amsterdam 2026, paired IDs",staged_type,vrijstaande woning,tussenwoning/geschakeld,20,20.0
+"EP Amsterdam 2026, paired IDs",staged_type,vrijstaande woning,twee-onder-een-kap,32,32.0
+"EP Amsterdam 2026, paired IDs",staged_type,vrijstaande woning,vrijstaande woning,259,259.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,appartement,hoekwoning,48,48.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,appartement,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,appartement,tussenwoning/geschakeld,528,528.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,appartement,twee-onder-een-kap,5,5.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,appartement,vrijstaande woning,7,7.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,hoekwoning,hoekwoning,1582,1582.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,hoekwoning,rijwoning,3,3.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,hoekwoning,tussenwoning/geschakeld,514,514.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,hoekwoning,twee-onder-een-kap,121,121.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,tussenwoning/geschakeld,hoekwoning,63,63.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,tussenwoning/geschakeld,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,6843,6843.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,tussenwoning/geschakeld,twee-onder-een-kap,1,1.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,twee-onder-een-kap,hoekwoning,37,37.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,twee-onder-een-kap,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,twee-onder-een-kap,tussenwoning/geschakeld,74,74.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,twee-onder-een-kap,twee-onder-een-kap,253,253.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,vrijstaande woning,hoekwoning,15,15.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,vrijstaande woning,rijwoning,3,3.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,vrijstaande woning,tussenwoning/geschakeld,20,20.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,vrijstaande woning,twee-onder-een-kap,32,32.0
+"EP Amsterdam 2026, paired IDs",raw_all_mixed,vrijstaande woning,vrijstaande woning,258,258.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,appartement,hoekwoning,76,76.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,appartement,rijwoning,2,2.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,appartement,tussenwoning/geschakeld,470,470.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,appartement,twee-onder-een-kap,18,18.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,appartement,vrijstaande woning,23,23.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,hoekwoning,hoekwoning,1782,1782.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,hoekwoning,rijwoning,4,4.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,hoekwoning,tussenwoning/geschakeld,286,286.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,hoekwoning,twee-onder-een-kap,138,138.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,hoekwoning,vrijstaande woning,21,21.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,hoekwoning,120,120.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,6760,6760.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,twee-onder-een-kap,17,17.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,vrijstaande woning,13,13.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,twee-onder-een-kap,hoekwoning,25,25.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,twee-onder-een-kap,tussenwoning/geschakeld,43,43.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,twee-onder-een-kap,twee-onder-een-kap,295,295.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,twee-onder-een-kap,vrijstaande woning,2,2.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,vrijstaande woning,hoekwoning,9,9.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,vrijstaande woning,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,vrijstaande woning,tussenwoning/geschakeld,12,12.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,vrijstaande woning,twee-onder-een-kap,16,16.0
+"EP Amsterdam 2026, paired IDs",raw_residential_mixed,vrijstaande woning,vrijstaande woning,290,290.0
+"EP Amsterdam 2026, paired IDs",original_report,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",original_report,appartement,hoekwoning,76,76.0
+"EP Amsterdam 2026, paired IDs",original_report,appartement,tussenwoning/geschakeld,470,470.0
+"EP Amsterdam 2026, paired IDs",original_report,appartement,twee-onder-een-kap,17,17.0
+"EP Amsterdam 2026, paired IDs",original_report,appartement,vrijstaande woning,26,26.0
+"EP Amsterdam 2026, paired IDs",original_report,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",original_report,hoekwoning,hoekwoning,1776,1776.0
+"EP Amsterdam 2026, paired IDs",original_report,hoekwoning,tussenwoning/geschakeld,286,286.0
+"EP Amsterdam 2026, paired IDs",original_report,hoekwoning,twee-onder-een-kap,144,144.0
+"EP Amsterdam 2026, paired IDs",original_report,hoekwoning,vrijstaande woning,25,25.0
+"EP Amsterdam 2026, paired IDs",original_report,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",original_report,tussenwoning/geschakeld,hoekwoning,118,118.0
+"EP Amsterdam 2026, paired IDs",original_report,tussenwoning/geschakeld,tussenwoning/geschakeld,6760,6760.0
+"EP Amsterdam 2026, paired IDs",original_report,tussenwoning/geschakeld,twee-onder-een-kap,18,18.0
+"EP Amsterdam 2026, paired IDs",original_report,tussenwoning/geschakeld,vrijstaande woning,15,15.0
+"EP Amsterdam 2026, paired IDs",original_report,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",original_report,twee-onder-een-kap,hoekwoning,24,24.0
+"EP Amsterdam 2026, paired IDs",original_report,twee-onder-een-kap,tussenwoning/geschakeld,43,43.0
+"EP Amsterdam 2026, paired IDs",original_report,twee-onder-een-kap,twee-onder-een-kap,295,295.0
+"EP Amsterdam 2026, paired IDs",original_report,twee-onder-een-kap,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, paired IDs",original_report,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",original_report,vrijstaande woning,hoekwoning,9,9.0
+"EP Amsterdam 2026, paired IDs",original_report,vrijstaande woning,tussenwoning/geschakeld,12,12.0
+"EP Amsterdam 2026, paired IDs",original_report,vrijstaande woning,twee-onder-een-kap,13,13.0
+"EP Amsterdam 2026, paired IDs",original_report,vrijstaande woning,vrijstaande woning,294,294.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,appartement,hoekwoning,76,76.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,appartement,tussenwoning/geschakeld,472,472.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,appartement,twee-onder-een-kap,18,18.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,appartement,vrijstaande woning,23,23.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,hoekwoning,hoekwoning,1789,1789.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,hoekwoning,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,hoekwoning,tussenwoning/geschakeld,282,282.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,hoekwoning,twee-onder-een-kap,138,138.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,hoekwoning,vrijstaande woning,21,21.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,hoekwoning,106,106.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,rijwoning,1,1.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,tussenwoning/geschakeld,6774,6774.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,twee-onder-een-kap,17,17.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,vrijstaande woning,13,13.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,hoekwoning,27,27.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,tussenwoning/geschakeld,41,41.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,twee-onder-een-kap,295,295.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,vrijstaande woning,2,2.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,hoekwoning,9,9.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,rijwoning,2,2.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,tussenwoning/geschakeld,11,11.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,twee-onder-een-kap,16,16.0
+"EP Amsterdam 2026, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,vrijstaande woning,290,290.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,appartement,hoekwoning,48,48.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,appartement,tussenwoning/geschakeld,528,528.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,appartement,twee-onder-een-kap,4,4.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,appartement,vrijstaande woning,9,9.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,hoekwoning,hoekwoning,1579,1579.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,hoekwoning,tussenwoning/geschakeld,512,512.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,hoekwoning,twee-onder-een-kap,126,126.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,hoekwoning,vrijstaande woning,14,14.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,tussenwoning/geschakeld,hoekwoning,61,61.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,tussenwoning/geschakeld,tussenwoning/geschakeld,6842,6842.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,tussenwoning/geschakeld,twee-onder-een-kap,4,4.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,tussenwoning/geschakeld,vrijstaande woning,4,4.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,twee-onder-een-kap,hoekwoning,34,34.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,twee-onder-een-kap,tussenwoning/geschakeld,72,72.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,twee-onder-een-kap,twee-onder-een-kap,258,258.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,twee-onder-een-kap,vrijstaande woning,1,1.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,vrijstaande woning,hoekwoning,14,14.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,vrijstaande woning,tussenwoning/geschakeld,20,20.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,vrijstaande woning,twee-onder-een-kap,25,25.0
+"EP Amsterdam 2026, paired IDs",filtered_exact,vrijstaande woning,vrijstaande woning,269,269.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,appartement,hoekwoning,47,47.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,appartement,tussenwoning/geschakeld,530,530.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,appartement,twee-onder-een-kap,5,5.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,appartement,vrijstaande woning,7,7.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,hoekwoning,hoekwoning,1585,1585.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,hoekwoning,tussenwoning/geschakeld,512,512.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,hoekwoning,twee-onder-een-kap,123,123.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,tussenwoning/geschakeld,hoekwoning,44,44.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,tussenwoning/geschakeld,tussenwoning/geschakeld,6862,6862.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,tussenwoning/geschakeld,twee-onder-een-kap,2,2.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,twee-onder-een-kap,hoekwoning,35,35.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,twee-onder-een-kap,tussenwoning/geschakeld,72,72.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,twee-onder-een-kap,twee-onder-een-kap,258,258.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,vrijstaande woning,hoekwoning,15,15.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,vrijstaande woning,tussenwoning/geschakeld,20,20.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,vrijstaande woning,twee-onder-een-kap,28,28.0
+"EP Amsterdam 2026, paired IDs",buffer_5cm,vrijstaande woning,vrijstaande woning,265,265.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,appartement,hoekwoning,47,47.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,appartement,tussenwoning/geschakeld,530,530.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,appartement,twee-onder-een-kap,5,5.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,appartement,vrijstaande woning,7,7.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,hoekwoning,hoekwoning,1587,1587.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,hoekwoning,tussenwoning/geschakeld,512,512.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,hoekwoning,twee-onder-een-kap,121,121.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,tussenwoning/geschakeld,hoekwoning,44,44.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,tussenwoning/geschakeld,tussenwoning/geschakeld,6863,6863.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,tussenwoning/geschakeld,twee-onder-een-kap,1,1.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,twee-onder-een-kap,hoekwoning,35,35.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,twee-onder-een-kap,tussenwoning/geschakeld,74,74.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,twee-onder-een-kap,twee-onder-een-kap,256,256.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,vrijstaande woning,hoekwoning,15,15.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,vrijstaande woning,tussenwoning/geschakeld,20,20.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,vrijstaande woning,twee-onder-een-kap,30,30.0
+"EP Amsterdam 2026, paired IDs",buffer_10cm,vrijstaande woning,vrijstaande woning,263,263.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,appartement,hoekwoning,47,47.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,appartement,tussenwoning/geschakeld,530,530.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,appartement,twee-onder-een-kap,5,5.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,appartement,vrijstaande woning,7,7.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,hoekwoning,hoekwoning,1583,1583.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,hoekwoning,tussenwoning/geschakeld,516,516.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,hoekwoning,twee-onder-een-kap,121,121.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,tussenwoning/geschakeld,hoekwoning,44,44.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,tussenwoning/geschakeld,tussenwoning/geschakeld,6863,6863.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,tussenwoning/geschakeld,twee-onder-een-kap,1,1.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,twee-onder-een-kap,hoekwoning,36,36.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,twee-onder-een-kap,tussenwoning/geschakeld,74,74.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,twee-onder-een-kap,twee-onder-een-kap,255,255.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,vrijstaande woning,hoekwoning,17,17.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,vrijstaande woning,tussenwoning/geschakeld,20,20.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,vrijstaande woning,twee-onder-een-kap,32,32.0
+"EP Amsterdam 2026, paired IDs",buffer_20cm,vrijstaande woning,vrijstaande woning,259,259.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,appartement,hoekwoning,46,46.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,appartement,tussenwoning/geschakeld,530,530.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,appartement,twee-onder-een-kap,6,6.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,appartement,vrijstaande woning,7,7.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,hoekwoning,hoekwoning,1592,1592.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,hoekwoning,tussenwoning/geschakeld,504,504.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,hoekwoning,twee-onder-een-kap,124,124.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,tussenwoning/geschakeld,hoekwoning,47,47.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,tussenwoning/geschakeld,tussenwoning/geschakeld,6859,6859.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,tussenwoning/geschakeld,twee-onder-een-kap,2,2.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,twee-onder-een-kap,hoekwoning,36,36.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,twee-onder-een-kap,tussenwoning/geschakeld,67,67.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,twee-onder-een-kap,twee-onder-een-kap,262,262.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,vrijstaande woning,hoekwoning,14,14.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,vrijstaande woning,tussenwoning/geschakeld,17,17.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,vrijstaande woning,twee-onder-een-kap,27,27.0
+"EP Amsterdam 2026, paired IDs",wall_filtered,vrijstaande woning,vrijstaande woning,270,270.0
+"EP Amsterdam 2026, paired IDs",wall_residential,appartement,appartement,40177,40177.0
+"EP Amsterdam 2026, paired IDs",wall_residential,appartement,hoekwoning,76,76.0
+"EP Amsterdam 2026, paired IDs",wall_residential,appartement,tussenwoning/geschakeld,472,472.0
+"EP Amsterdam 2026, paired IDs",wall_residential,appartement,twee-onder-een-kap,18,18.0
+"EP Amsterdam 2026, paired IDs",wall_residential,appartement,vrijstaande woning,23,23.0
+"EP Amsterdam 2026, paired IDs",wall_residential,hoekwoning,appartement,141,141.0
+"EP Amsterdam 2026, paired IDs",wall_residential,hoekwoning,hoekwoning,1787,1787.0
+"EP Amsterdam 2026, paired IDs",wall_residential,hoekwoning,tussenwoning/geschakeld,282,282.0
+"EP Amsterdam 2026, paired IDs",wall_residential,hoekwoning,twee-onder-een-kap,140,140.0
+"EP Amsterdam 2026, paired IDs",wall_residential,hoekwoning,vrijstaande woning,22,22.0
+"EP Amsterdam 2026, paired IDs",wall_residential,tussenwoning/geschakeld,appartement,572,572.0
+"EP Amsterdam 2026, paired IDs",wall_residential,tussenwoning/geschakeld,hoekwoning,106,106.0
+"EP Amsterdam 2026, paired IDs",wall_residential,tussenwoning/geschakeld,tussenwoning/geschakeld,6772,6772.0
+"EP Amsterdam 2026, paired IDs",wall_residential,tussenwoning/geschakeld,twee-onder-een-kap,19,19.0
+"EP Amsterdam 2026, paired IDs",wall_residential,tussenwoning/geschakeld,vrijstaande woning,14,14.0
+"EP Amsterdam 2026, paired IDs",wall_residential,twee-onder-een-kap,appartement,13,13.0
+"EP Amsterdam 2026, paired IDs",wall_residential,twee-onder-een-kap,hoekwoning,24,24.0
+"EP Amsterdam 2026, paired IDs",wall_residential,twee-onder-een-kap,tussenwoning/geschakeld,41,41.0
+"EP Amsterdam 2026, paired IDs",wall_residential,twee-onder-een-kap,twee-onder-een-kap,298,298.0
+"EP Amsterdam 2026, paired IDs",wall_residential,twee-onder-een-kap,vrijstaande woning,2,2.0
+"EP Amsterdam 2026, paired IDs",wall_residential,vrijstaande woning,appartement,9,9.0
+"EP Amsterdam 2026, paired IDs",wall_residential,vrijstaande woning,hoekwoning,9,9.0
+"EP Amsterdam 2026, paired IDs",wall_residential,vrijstaande woning,tussenwoning/geschakeld,11,11.0
+"EP Amsterdam 2026, paired IDs",wall_residential,vrijstaande woning,twee-onder-een-kap,13,13.0
+"EP Amsterdam 2026, paired IDs",wall_residential,vrijstaande woning,vrijstaande woning,295,295.0
+"EP Amsterdam 2026, including VBO-only",staged_type,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",staged_type,appartement,hoekwoning,91,91.0
+"EP Amsterdam 2026, including VBO-only",staged_type,appartement,rijwoning,1,1.0
+"EP Amsterdam 2026, including VBO-only",staged_type,appartement,tussenwoning/geschakeld,830,830.0
+"EP Amsterdam 2026, including VBO-only",staged_type,appartement,twee-onder-een-kap,7,7.0
+"EP Amsterdam 2026, including VBO-only",staged_type,appartement,vrijstaande woning,9,9.0
+"EP Amsterdam 2026, including VBO-only",staged_type,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",staged_type,hoekwoning,hoekwoning,1584,1584.0
+"EP Amsterdam 2026, including VBO-only",staged_type,hoekwoning,rijwoning,3,3.0
+"EP Amsterdam 2026, including VBO-only",staged_type,hoekwoning,tussenwoning/geschakeld,512,512.0
+"EP Amsterdam 2026, including VBO-only",staged_type,hoekwoning,twee-onder-een-kap,121,121.0
+"EP Amsterdam 2026, including VBO-only",staged_type,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, including VBO-only",staged_type,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",staged_type,tussenwoning/geschakeld,hoekwoning,102,102.0
+"EP Amsterdam 2026, including VBO-only",staged_type,tussenwoning/geschakeld,rijwoning,2,2.0
+"EP Amsterdam 2026, including VBO-only",staged_type,tussenwoning/geschakeld,tussenwoning/geschakeld,13322,13322.0
+"EP Amsterdam 2026, including VBO-only",staged_type,tussenwoning/geschakeld,twee-onder-een-kap,8,8.0
+"EP Amsterdam 2026, including VBO-only",staged_type,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, including VBO-only",staged_type,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",staged_type,twee-onder-een-kap,hoekwoning,37,37.0
+"EP Amsterdam 2026, including VBO-only",staged_type,twee-onder-een-kap,rijwoning,1,1.0
+"EP Amsterdam 2026, including VBO-only",staged_type,twee-onder-een-kap,tussenwoning/geschakeld,72,72.0
+"EP Amsterdam 2026, including VBO-only",staged_type,twee-onder-een-kap,twee-onder-een-kap,255,255.0
+"EP Amsterdam 2026, including VBO-only",staged_type,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",staged_type,vrijstaande woning,hoekwoning,25,25.0
+"EP Amsterdam 2026, including VBO-only",staged_type,vrijstaande woning,rijwoning,6,6.0
+"EP Amsterdam 2026, including VBO-only",staged_type,vrijstaande woning,tussenwoning/geschakeld,28,28.0
+"EP Amsterdam 2026, including VBO-only",staged_type,vrijstaande woning,twee-onder-een-kap,56,56.0
+"EP Amsterdam 2026, including VBO-only",staged_type,vrijstaande woning,vrijstaande woning,486,486.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,appartement,hoekwoning,92,92.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,appartement,rijwoning,1,1.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,appartement,tussenwoning/geschakeld,830,830.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,appartement,twee-onder-een-kap,6,6.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,appartement,vrijstaande woning,9,9.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,hoekwoning,hoekwoning,1582,1582.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,hoekwoning,rijwoning,3,3.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,hoekwoning,tussenwoning/geschakeld,514,514.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,hoekwoning,twee-onder-een-kap,121,121.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,hoekwoning,101,101.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,rijwoning,2,2.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,13323,13323.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,twee-onder-een-kap,8,8.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,twee-onder-een-kap,hoekwoning,37,37.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,twee-onder-een-kap,rijwoning,1,1.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,twee-onder-een-kap,tussenwoning/geschakeld,74,74.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,twee-onder-een-kap,twee-onder-een-kap,253,253.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,vrijstaande woning,hoekwoning,26,26.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,vrijstaande woning,rijwoning,6,6.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,vrijstaande woning,tussenwoning/geschakeld,28,28.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,vrijstaande woning,twee-onder-een-kap,56,56.0
+"EP Amsterdam 2026, including VBO-only",raw_all_mixed,vrijstaande woning,vrijstaande woning,485,485.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,appartement,hoekwoning,130,130.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,appartement,rijwoning,2,2.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,appartement,tussenwoning/geschakeld,749,749.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,appartement,twee-onder-een-kap,26,26.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,appartement,vrijstaande woning,31,31.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,hoekwoning,hoekwoning,1782,1782.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,hoekwoning,rijwoning,4,4.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,hoekwoning,tussenwoning/geschakeld,286,286.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,hoekwoning,twee-onder-een-kap,138,138.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,hoekwoning,vrijstaande woning,21,21.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,hoekwoning,201,201.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,rijwoning,2,2.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,13191,13191.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,twee-onder-een-kap,27,27.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,vrijstaande woning,16,16.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,twee-onder-een-kap,hoekwoning,25,25.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,twee-onder-een-kap,tussenwoning/geschakeld,43,43.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,twee-onder-een-kap,twee-onder-een-kap,295,295.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,twee-onder-een-kap,vrijstaande woning,2,2.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,vrijstaande woning,hoekwoning,13,13.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,vrijstaande woning,rijwoning,2,2.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,vrijstaande woning,tussenwoning/geschakeld,15,15.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,vrijstaande woning,twee-onder-een-kap,33,33.0
+"EP Amsterdam 2026, including VBO-only",raw_residential_mixed,vrijstaande woning,vrijstaande woning,538,538.0
+"EP Amsterdam 2026, including VBO-only",original_report,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",original_report,appartement,hoekwoning,130,130.0
+"EP Amsterdam 2026, including VBO-only",original_report,appartement,tussenwoning/geschakeld,749,749.0
+"EP Amsterdam 2026, including VBO-only",original_report,appartement,twee-onder-een-kap,25,25.0
+"EP Amsterdam 2026, including VBO-only",original_report,appartement,vrijstaande woning,34,34.0
+"EP Amsterdam 2026, including VBO-only",original_report,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",original_report,hoekwoning,hoekwoning,1776,1776.0
+"EP Amsterdam 2026, including VBO-only",original_report,hoekwoning,tussenwoning/geschakeld,286,286.0
+"EP Amsterdam 2026, including VBO-only",original_report,hoekwoning,twee-onder-een-kap,144,144.0
+"EP Amsterdam 2026, including VBO-only",original_report,hoekwoning,vrijstaande woning,25,25.0
+"EP Amsterdam 2026, including VBO-only",original_report,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",original_report,tussenwoning/geschakeld,hoekwoning,193,193.0
+"EP Amsterdam 2026, including VBO-only",original_report,tussenwoning/geschakeld,tussenwoning/geschakeld,13191,13191.0
+"EP Amsterdam 2026, including VBO-only",original_report,tussenwoning/geschakeld,twee-onder-een-kap,34,34.0
+"EP Amsterdam 2026, including VBO-only",original_report,tussenwoning/geschakeld,vrijstaande woning,19,19.0
+"EP Amsterdam 2026, including VBO-only",original_report,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",original_report,twee-onder-een-kap,hoekwoning,24,24.0
+"EP Amsterdam 2026, including VBO-only",original_report,twee-onder-een-kap,tussenwoning/geschakeld,43,43.0
+"EP Amsterdam 2026, including VBO-only",original_report,twee-onder-een-kap,twee-onder-een-kap,295,295.0
+"EP Amsterdam 2026, including VBO-only",original_report,twee-onder-een-kap,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, including VBO-only",original_report,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",original_report,vrijstaande woning,hoekwoning,13,13.0
+"EP Amsterdam 2026, including VBO-only",original_report,vrijstaande woning,tussenwoning/geschakeld,15,15.0
+"EP Amsterdam 2026, including VBO-only",original_report,vrijstaande woning,twee-onder-een-kap,29,29.0
+"EP Amsterdam 2026, including VBO-only",original_report,vrijstaande woning,vrijstaande woning,544,544.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,appartement,hoekwoning,131,131.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,appartement,rijwoning,1,1.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,appartement,tussenwoning/geschakeld,749,749.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,appartement,twee-onder-een-kap,26,26.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,appartement,vrijstaande woning,31,31.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,hoekwoning,1789,1789.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,rijwoning,1,1.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,tussenwoning/geschakeld,282,282.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,twee-onder-een-kap,138,138.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,vrijstaande woning,21,21.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,hoekwoning,178,178.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,rijwoning,1,1.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,tussenwoning/geschakeld,13215,13215.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,twee-onder-een-kap,27,27.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,vrijstaande woning,16,16.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,hoekwoning,27,27.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,tussenwoning/geschakeld,41,41.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,twee-onder-een-kap,295,295.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,vrijstaande woning,2,2.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,hoekwoning,14,14.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,rijwoning,2,2.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,tussenwoning/geschakeld,14,14.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,twee-onder-een-kap,33,33.0
+"EP Amsterdam 2026, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,vrijstaande woning,538,538.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,appartement,hoekwoning,90,90.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,appartement,tussenwoning/geschakeld,830,830.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,appartement,twee-onder-een-kap,7,7.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,appartement,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,hoekwoning,hoekwoning,1579,1579.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,hoekwoning,tussenwoning/geschakeld,512,512.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,hoekwoning,twee-onder-een-kap,126,126.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,hoekwoning,vrijstaande woning,14,14.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,tussenwoning/geschakeld,hoekwoning,94,94.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,tussenwoning/geschakeld,tussenwoning/geschakeld,13322,13322.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,tussenwoning/geschakeld,twee-onder-een-kap,16,16.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,tussenwoning/geschakeld,vrijstaande woning,5,5.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,twee-onder-een-kap,hoekwoning,34,34.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,twee-onder-een-kap,tussenwoning/geschakeld,72,72.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,twee-onder-een-kap,twee-onder-een-kap,258,258.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,twee-onder-een-kap,vrijstaande woning,1,1.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,vrijstaande woning,hoekwoning,25,25.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,vrijstaande woning,tussenwoning/geschakeld,28,28.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,vrijstaande woning,twee-onder-een-kap,46,46.0
+"EP Amsterdam 2026, including VBO-only",filtered_exact,vrijstaande woning,vrijstaande woning,502,502.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,appartement,hoekwoning,88,88.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,appartement,tussenwoning/geschakeld,833,833.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,appartement,twee-onder-een-kap,8,8.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,appartement,vrijstaande woning,9,9.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,hoekwoning,hoekwoning,1585,1585.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,hoekwoning,tussenwoning/geschakeld,512,512.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,hoekwoning,twee-onder-een-kap,123,123.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,tussenwoning/geschakeld,hoekwoning,69,69.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,tussenwoning/geschakeld,tussenwoning/geschakeld,13356,13356.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,tussenwoning/geschakeld,twee-onder-een-kap,9,9.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,twee-onder-een-kap,hoekwoning,35,35.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,twee-onder-een-kap,tussenwoning/geschakeld,72,72.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,twee-onder-een-kap,twee-onder-een-kap,258,258.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,vrijstaande woning,hoekwoning,27,27.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,vrijstaande woning,tussenwoning/geschakeld,28,28.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,vrijstaande woning,twee-onder-een-kap,49,49.0
+"EP Amsterdam 2026, including VBO-only",buffer_5cm,vrijstaande woning,vrijstaande woning,497,497.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,appartement,hoekwoning,89,89.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,appartement,tussenwoning/geschakeld,833,833.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,appartement,twee-onder-een-kap,7,7.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,appartement,vrijstaande woning,9,9.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,hoekwoning,hoekwoning,1587,1587.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,hoekwoning,tussenwoning/geschakeld,512,512.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,hoekwoning,twee-onder-een-kap,121,121.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,tussenwoning/geschakeld,hoekwoning,68,68.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,tussenwoning/geschakeld,tussenwoning/geschakeld,13358,13358.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,tussenwoning/geschakeld,twee-onder-een-kap,8,8.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,twee-onder-een-kap,hoekwoning,35,35.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,twee-onder-een-kap,tussenwoning/geschakeld,74,74.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,twee-onder-een-kap,twee-onder-een-kap,256,256.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,vrijstaande woning,hoekwoning,28,28.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,vrijstaande woning,tussenwoning/geschakeld,29,29.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,vrijstaande woning,twee-onder-een-kap,52,52.0
+"EP Amsterdam 2026, including VBO-only",buffer_10cm,vrijstaande woning,vrijstaande woning,492,492.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,appartement,hoekwoning,88,88.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,appartement,tussenwoning/geschakeld,834,834.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,appartement,twee-onder-een-kap,7,7.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,appartement,vrijstaande woning,9,9.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,hoekwoning,hoekwoning,1583,1583.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,hoekwoning,tussenwoning/geschakeld,516,516.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,hoekwoning,twee-onder-een-kap,121,121.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,tussenwoning/geschakeld,hoekwoning,68,68.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,tussenwoning/geschakeld,tussenwoning/geschakeld,13358,13358.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,tussenwoning/geschakeld,twee-onder-een-kap,8,8.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,twee-onder-een-kap,hoekwoning,36,36.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,twee-onder-een-kap,tussenwoning/geschakeld,74,74.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,twee-onder-een-kap,twee-onder-een-kap,255,255.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,vrijstaande woning,hoekwoning,29,29.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,vrijstaande woning,tussenwoning/geschakeld,30,30.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,vrijstaande woning,twee-onder-een-kap,56,56.0
+"EP Amsterdam 2026, including VBO-only",buffer_20cm,vrijstaande woning,vrijstaande woning,486,486.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,appartement,hoekwoning,91,91.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,appartement,tussenwoning/geschakeld,830,830.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,appartement,twee-onder-een-kap,8,8.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,appartement,vrijstaande woning,9,9.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,hoekwoning,hoekwoning,1592,1592.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,hoekwoning,tussenwoning/geschakeld,504,504.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,hoekwoning,twee-onder-een-kap,124,124.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,hoekwoning,vrijstaande woning,11,11.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,tussenwoning/geschakeld,hoekwoning,73,73.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,tussenwoning/geschakeld,tussenwoning/geschakeld,13352,13352.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,tussenwoning/geschakeld,twee-onder-een-kap,9,9.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,twee-onder-een-kap,hoekwoning,36,36.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,twee-onder-een-kap,tussenwoning/geschakeld,67,67.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,twee-onder-een-kap,twee-onder-een-kap,262,262.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,vrijstaande woning,hoekwoning,27,27.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,vrijstaande woning,tussenwoning/geschakeld,26,26.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,vrijstaande woning,twee-onder-een-kap,48,48.0
+"EP Amsterdam 2026, including VBO-only",wall_filtered,vrijstaande woning,vrijstaande woning,500,500.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,appartement,appartement,48900,48900.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,appartement,hoekwoning,131,131.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,appartement,tussenwoning/geschakeld,749,749.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,appartement,twee-onder-een-kap,26,26.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,appartement,vrijstaande woning,32,32.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,hoekwoning,appartement,98,98.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,hoekwoning,hoekwoning,1787,1787.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,hoekwoning,tussenwoning/geschakeld,282,282.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,hoekwoning,twee-onder-een-kap,140,140.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,hoekwoning,vrijstaande woning,22,22.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,tussenwoning/geschakeld,appartement,689,689.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,tussenwoning/geschakeld,hoekwoning,178,178.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,tussenwoning/geschakeld,tussenwoning/geschakeld,13213,13213.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,tussenwoning/geschakeld,twee-onder-een-kap,29,29.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,tussenwoning/geschakeld,vrijstaande woning,17,17.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,twee-onder-een-kap,appartement,12,12.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,twee-onder-een-kap,hoekwoning,24,24.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,twee-onder-een-kap,tussenwoning/geschakeld,41,41.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,twee-onder-een-kap,twee-onder-een-kap,298,298.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,twee-onder-een-kap,vrijstaande woning,2,2.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,vrijstaande woning,appartement,11,11.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,vrijstaande woning,hoekwoning,14,14.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,vrijstaande woning,tussenwoning/geschakeld,14,14.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,vrijstaande woning,twee-onder-een-kap,29,29.0
+"EP Amsterdam 2026, including VBO-only",wall_residential,vrijstaande woning,vrijstaande woning,544,544.0
+"EP archive 2023, paired IDs",staged_type,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",staged_type,appartement,hoekwoning,11,11.0
+"EP archive 2023, paired IDs",staged_type,appartement,tussenwoning/geschakeld,192,192.0
+"EP archive 2023, paired IDs",staged_type,appartement,twee-onder-een-kap,1,1.0
+"EP archive 2023, paired IDs",staged_type,appartement,vrijstaande woning,4,4.0
+"EP archive 2023, paired IDs",staged_type,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",staged_type,hoekwoning,hoekwoning,635,635.0
+"EP archive 2023, paired IDs",staged_type,hoekwoning,rijwoning,2,2.0
+"EP archive 2023, paired IDs",staged_type,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, paired IDs",staged_type,hoekwoning,twee-onder-een-kap,51,51.0
+"EP archive 2023, paired IDs",staged_type,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",staged_type,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",staged_type,tussenwoning/geschakeld,hoekwoning,28,28.0
+"EP archive 2023, paired IDs",staged_type,tussenwoning/geschakeld,tussenwoning/geschakeld,2767,2767.0
+"EP archive 2023, paired IDs",staged_type,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",staged_type,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",staged_type,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, paired IDs",staged_type,twee-onder-een-kap,rijwoning,1,1.0
+"EP archive 2023, paired IDs",staged_type,twee-onder-een-kap,tussenwoning/geschakeld,26,26.0
+"EP archive 2023, paired IDs",staged_type,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, paired IDs",staged_type,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",staged_type,vrijstaande woning,hoekwoning,1,1.0
+"EP archive 2023, paired IDs",staged_type,vrijstaande woning,rijwoning,1,1.0
+"EP archive 2023, paired IDs",staged_type,vrijstaande woning,tussenwoning/geschakeld,4,4.0
+"EP archive 2023, paired IDs",staged_type,vrijstaande woning,twee-onder-een-kap,12,12.0
+"EP archive 2023, paired IDs",staged_type,vrijstaande woning,vrijstaande woning,118,118.0
+"EP archive 2023, paired IDs",raw_all_mixed,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",raw_all_mixed,appartement,hoekwoning,11,11.0
+"EP archive 2023, paired IDs",raw_all_mixed,appartement,tussenwoning/geschakeld,192,192.0
+"EP archive 2023, paired IDs",raw_all_mixed,appartement,twee-onder-een-kap,1,1.0
+"EP archive 2023, paired IDs",raw_all_mixed,appartement,vrijstaande woning,4,4.0
+"EP archive 2023, paired IDs",raw_all_mixed,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",raw_all_mixed,hoekwoning,hoekwoning,635,635.0
+"EP archive 2023, paired IDs",raw_all_mixed,hoekwoning,rijwoning,2,2.0
+"EP archive 2023, paired IDs",raw_all_mixed,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, paired IDs",raw_all_mixed,hoekwoning,twee-onder-een-kap,51,51.0
+"EP archive 2023, paired IDs",raw_all_mixed,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",raw_all_mixed,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",raw_all_mixed,tussenwoning/geschakeld,hoekwoning,28,28.0
+"EP archive 2023, paired IDs",raw_all_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,2767,2767.0
+"EP archive 2023, paired IDs",raw_all_mixed,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",raw_all_mixed,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",raw_all_mixed,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, paired IDs",raw_all_mixed,twee-onder-een-kap,rijwoning,1,1.0
+"EP archive 2023, paired IDs",raw_all_mixed,twee-onder-een-kap,tussenwoning/geschakeld,28,28.0
+"EP archive 2023, paired IDs",raw_all_mixed,twee-onder-een-kap,twee-onder-een-kap,102,102.0
+"EP archive 2023, paired IDs",raw_all_mixed,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",raw_all_mixed,vrijstaande woning,hoekwoning,2,2.0
+"EP archive 2023, paired IDs",raw_all_mixed,vrijstaande woning,rijwoning,1,1.0
+"EP archive 2023, paired IDs",raw_all_mixed,vrijstaande woning,tussenwoning/geschakeld,4,4.0
+"EP archive 2023, paired IDs",raw_all_mixed,vrijstaande woning,twee-onder-een-kap,13,13.0
+"EP archive 2023, paired IDs",raw_all_mixed,vrijstaande woning,vrijstaande woning,116,116.0
+"EP archive 2023, paired IDs",raw_residential_mixed,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",raw_residential_mixed,appartement,hoekwoning,27,27.0
+"EP archive 2023, paired IDs",raw_residential_mixed,appartement,tussenwoning/geschakeld,165,165.0
+"EP archive 2023, paired IDs",raw_residential_mixed,appartement,twee-onder-een-kap,7,7.0
+"EP archive 2023, paired IDs",raw_residential_mixed,appartement,vrijstaande woning,9,9.0
+"EP archive 2023, paired IDs",raw_residential_mixed,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",raw_residential_mixed,hoekwoning,hoekwoning,716,716.0
+"EP archive 2023, paired IDs",raw_residential_mixed,hoekwoning,rijwoning,2,2.0
+"EP archive 2023, paired IDs",raw_residential_mixed,hoekwoning,tussenwoning/geschakeld,124,124.0
+"EP archive 2023, paired IDs",raw_residential_mixed,hoekwoning,twee-onder-een-kap,58,58.0
+"EP archive 2023, paired IDs",raw_residential_mixed,hoekwoning,vrijstaande woning,7,7.0
+"EP archive 2023, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,hoekwoning,58,58.0
+"EP archive 2023, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,2731,2731.0
+"EP archive 2023, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,twee-onder-een-kap,5,5.0
+"EP archive 2023, paired IDs",raw_residential_mixed,tussenwoning/geschakeld,vrijstaande woning,2,2.0
+"EP archive 2023, paired IDs",raw_residential_mixed,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",raw_residential_mixed,twee-onder-een-kap,hoekwoning,11,11.0
+"EP archive 2023, paired IDs",raw_residential_mixed,twee-onder-een-kap,tussenwoning/geschakeld,18,18.0
+"EP archive 2023, paired IDs",raw_residential_mixed,twee-onder-een-kap,twee-onder-een-kap,116,116.0
+"EP archive 2023, paired IDs",raw_residential_mixed,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",raw_residential_mixed,vrijstaande woning,hoekwoning,1,1.0
+"EP archive 2023, paired IDs",raw_residential_mixed,vrijstaande woning,tussenwoning/geschakeld,2,2.0
+"EP archive 2023, paired IDs",raw_residential_mixed,vrijstaande woning,twee-onder-een-kap,8,8.0
+"EP archive 2023, paired IDs",raw_residential_mixed,vrijstaande woning,vrijstaande woning,125,125.0
+"EP archive 2023, paired IDs",original_report,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",original_report,appartement,hoekwoning,27,27.0
+"EP archive 2023, paired IDs",original_report,appartement,tussenwoning/geschakeld,165,165.0
+"EP archive 2023, paired IDs",original_report,appartement,twee-onder-een-kap,7,7.0
+"EP archive 2023, paired IDs",original_report,appartement,vrijstaande woning,9,9.0
+"EP archive 2023, paired IDs",original_report,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",original_report,hoekwoning,hoekwoning,715,715.0
+"EP archive 2023, paired IDs",original_report,hoekwoning,tussenwoning/geschakeld,124,124.0
+"EP archive 2023, paired IDs",original_report,hoekwoning,twee-onder-een-kap,59,59.0
+"EP archive 2023, paired IDs",original_report,hoekwoning,vrijstaande woning,9,9.0
+"EP archive 2023, paired IDs",original_report,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",original_report,tussenwoning/geschakeld,hoekwoning,58,58.0
+"EP archive 2023, paired IDs",original_report,tussenwoning/geschakeld,tussenwoning/geschakeld,2731,2731.0
+"EP archive 2023, paired IDs",original_report,tussenwoning/geschakeld,twee-onder-een-kap,4,4.0
+"EP archive 2023, paired IDs",original_report,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP archive 2023, paired IDs",original_report,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",original_report,twee-onder-een-kap,hoekwoning,11,11.0
+"EP archive 2023, paired IDs",original_report,twee-onder-een-kap,tussenwoning/geschakeld,18,18.0
+"EP archive 2023, paired IDs",original_report,twee-onder-een-kap,twee-onder-een-kap,115,115.0
+"EP archive 2023, paired IDs",original_report,twee-onder-een-kap,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",original_report,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",original_report,vrijstaande woning,hoekwoning,1,1.0
+"EP archive 2023, paired IDs",original_report,vrijstaande woning,tussenwoning/geschakeld,2,2.0
+"EP archive 2023, paired IDs",original_report,vrijstaande woning,twee-onder-een-kap,7,7.0
+"EP archive 2023, paired IDs",original_report,vrijstaande woning,vrijstaande woning,126,126.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,appartement,hoekwoning,26,26.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,appartement,tussenwoning/geschakeld,166,166.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,appartement,twee-onder-een-kap,7,7.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,appartement,vrijstaande woning,9,9.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,hoekwoning,hoekwoning,718,718.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,hoekwoning,rijwoning,1,1.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,hoekwoning,tussenwoning/geschakeld,123,123.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,hoekwoning,twee-onder-een-kap,58,58.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,hoekwoning,vrijstaande woning,7,7.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,hoekwoning,55,55.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,tussenwoning/geschakeld,2734,2734.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,twee-onder-een-kap,5,5.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,tussenwoning/geschakeld,vrijstaande woning,2,2.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,hoekwoning,12,12.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,tussenwoning/geschakeld,17,17.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,twee-onder-een-kap,twee-onder-een-kap,116,116.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,hoekwoning,2,2.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,tussenwoning/geschakeld,1,1.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,twee-onder-een-kap,8,8.0
+"EP archive 2023, paired IDs",residential_buffered_groups_wall_count,vrijstaande woning,vrijstaande woning,125,125.0
+"EP archive 2023, paired IDs",filtered_exact,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",filtered_exact,appartement,hoekwoning,11,11.0
+"EP archive 2023, paired IDs",filtered_exact,appartement,tussenwoning/geschakeld,192,192.0
+"EP archive 2023, paired IDs",filtered_exact,appartement,twee-onder-een-kap,1,1.0
+"EP archive 2023, paired IDs",filtered_exact,appartement,vrijstaande woning,4,4.0
+"EP archive 2023, paired IDs",filtered_exact,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",filtered_exact,hoekwoning,hoekwoning,634,634.0
+"EP archive 2023, paired IDs",filtered_exact,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, paired IDs",filtered_exact,hoekwoning,twee-onder-een-kap,52,52.0
+"EP archive 2023, paired IDs",filtered_exact,hoekwoning,vrijstaande woning,3,3.0
+"EP archive 2023, paired IDs",filtered_exact,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",filtered_exact,tussenwoning/geschakeld,hoekwoning,27,27.0
+"EP archive 2023, paired IDs",filtered_exact,tussenwoning/geschakeld,tussenwoning/geschakeld,2767,2767.0
+"EP archive 2023, paired IDs",filtered_exact,tussenwoning/geschakeld,twee-onder-een-kap,1,1.0
+"EP archive 2023, paired IDs",filtered_exact,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",filtered_exact,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",filtered_exact,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, paired IDs",filtered_exact,twee-onder-een-kap,tussenwoning/geschakeld,26,26.0
+"EP archive 2023, paired IDs",filtered_exact,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, paired IDs",filtered_exact,twee-onder-een-kap,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",filtered_exact,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",filtered_exact,vrijstaande woning,hoekwoning,1,1.0
+"EP archive 2023, paired IDs",filtered_exact,vrijstaande woning,tussenwoning/geschakeld,4,4.0
+"EP archive 2023, paired IDs",filtered_exact,vrijstaande woning,twee-onder-een-kap,8,8.0
+"EP archive 2023, paired IDs",filtered_exact,vrijstaande woning,vrijstaande woning,123,123.0
+"EP archive 2023, paired IDs",buffer_5cm,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",buffer_5cm,appartement,hoekwoning,10,10.0
+"EP archive 2023, paired IDs",buffer_5cm,appartement,tussenwoning/geschakeld,193,193.0
+"EP archive 2023, paired IDs",buffer_5cm,appartement,twee-onder-een-kap,1,1.0
+"EP archive 2023, paired IDs",buffer_5cm,appartement,vrijstaande woning,4,4.0
+"EP archive 2023, paired IDs",buffer_5cm,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",buffer_5cm,hoekwoning,hoekwoning,636,636.0
+"EP archive 2023, paired IDs",buffer_5cm,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, paired IDs",buffer_5cm,hoekwoning,twee-onder-een-kap,52,52.0
+"EP archive 2023, paired IDs",buffer_5cm,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",buffer_5cm,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",buffer_5cm,tussenwoning/geschakeld,hoekwoning,23,23.0
+"EP archive 2023, paired IDs",buffer_5cm,tussenwoning/geschakeld,tussenwoning/geschakeld,2772,2772.0
+"EP archive 2023, paired IDs",buffer_5cm,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",buffer_5cm,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",buffer_5cm,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, paired IDs",buffer_5cm,twee-onder-een-kap,tussenwoning/geschakeld,27,27.0
+"EP archive 2023, paired IDs",buffer_5cm,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, paired IDs",buffer_5cm,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",buffer_5cm,vrijstaande woning,hoekwoning,2,2.0
+"EP archive 2023, paired IDs",buffer_5cm,vrijstaande woning,tussenwoning/geschakeld,4,4.0
+"EP archive 2023, paired IDs",buffer_5cm,vrijstaande woning,twee-onder-een-kap,10,10.0
+"EP archive 2023, paired IDs",buffer_5cm,vrijstaande woning,vrijstaande woning,120,120.0
+"EP archive 2023, paired IDs",buffer_10cm,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",buffer_10cm,appartement,hoekwoning,10,10.0
+"EP archive 2023, paired IDs",buffer_10cm,appartement,tussenwoning/geschakeld,193,193.0
+"EP archive 2023, paired IDs",buffer_10cm,appartement,twee-onder-een-kap,1,1.0
+"EP archive 2023, paired IDs",buffer_10cm,appartement,vrijstaande woning,4,4.0
+"EP archive 2023, paired IDs",buffer_10cm,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",buffer_10cm,hoekwoning,hoekwoning,637,637.0
+"EP archive 2023, paired IDs",buffer_10cm,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, paired IDs",buffer_10cm,hoekwoning,twee-onder-een-kap,51,51.0
+"EP archive 2023, paired IDs",buffer_10cm,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",buffer_10cm,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",buffer_10cm,tussenwoning/geschakeld,hoekwoning,23,23.0
+"EP archive 2023, paired IDs",buffer_10cm,tussenwoning/geschakeld,tussenwoning/geschakeld,2772,2772.0
+"EP archive 2023, paired IDs",buffer_10cm,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",buffer_10cm,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",buffer_10cm,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, paired IDs",buffer_10cm,twee-onder-een-kap,tussenwoning/geschakeld,27,27.0
+"EP archive 2023, paired IDs",buffer_10cm,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, paired IDs",buffer_10cm,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",buffer_10cm,vrijstaande woning,hoekwoning,2,2.0
+"EP archive 2023, paired IDs",buffer_10cm,vrijstaande woning,tussenwoning/geschakeld,4,4.0
+"EP archive 2023, paired IDs",buffer_10cm,vrijstaande woning,twee-onder-een-kap,10,10.0
+"EP archive 2023, paired IDs",buffer_10cm,vrijstaande woning,vrijstaande woning,120,120.0
+"EP archive 2023, paired IDs",buffer_20cm,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",buffer_20cm,appartement,hoekwoning,10,10.0
+"EP archive 2023, paired IDs",buffer_20cm,appartement,tussenwoning/geschakeld,193,193.0
+"EP archive 2023, paired IDs",buffer_20cm,appartement,twee-onder-een-kap,1,1.0
+"EP archive 2023, paired IDs",buffer_20cm,appartement,vrijstaande woning,4,4.0
+"EP archive 2023, paired IDs",buffer_20cm,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",buffer_20cm,hoekwoning,hoekwoning,636,636.0
+"EP archive 2023, paired IDs",buffer_20cm,hoekwoning,tussenwoning/geschakeld,219,219.0
+"EP archive 2023, paired IDs",buffer_20cm,hoekwoning,twee-onder-een-kap,51,51.0
+"EP archive 2023, paired IDs",buffer_20cm,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",buffer_20cm,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",buffer_20cm,tussenwoning/geschakeld,hoekwoning,23,23.0
+"EP archive 2023, paired IDs",buffer_20cm,tussenwoning/geschakeld,tussenwoning/geschakeld,2772,2772.0
+"EP archive 2023, paired IDs",buffer_20cm,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",buffer_20cm,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",buffer_20cm,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, paired IDs",buffer_20cm,twee-onder-een-kap,tussenwoning/geschakeld,27,27.0
+"EP archive 2023, paired IDs",buffer_20cm,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, paired IDs",buffer_20cm,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",buffer_20cm,vrijstaande woning,hoekwoning,2,2.0
+"EP archive 2023, paired IDs",buffer_20cm,vrijstaande woning,tussenwoning/geschakeld,4,4.0
+"EP archive 2023, paired IDs",buffer_20cm,vrijstaande woning,twee-onder-een-kap,12,12.0
+"EP archive 2023, paired IDs",buffer_20cm,vrijstaande woning,vrijstaande woning,118,118.0
+"EP archive 2023, paired IDs",wall_filtered,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",wall_filtered,appartement,hoekwoning,10,10.0
+"EP archive 2023, paired IDs",wall_filtered,appartement,tussenwoning/geschakeld,193,193.0
+"EP archive 2023, paired IDs",wall_filtered,appartement,twee-onder-een-kap,1,1.0
+"EP archive 2023, paired IDs",wall_filtered,appartement,vrijstaande woning,4,4.0
+"EP archive 2023, paired IDs",wall_filtered,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",wall_filtered,hoekwoning,hoekwoning,641,641.0
+"EP archive 2023, paired IDs",wall_filtered,hoekwoning,tussenwoning/geschakeld,212,212.0
+"EP archive 2023, paired IDs",wall_filtered,hoekwoning,twee-onder-een-kap,53,53.0
+"EP archive 2023, paired IDs",wall_filtered,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",wall_filtered,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",wall_filtered,tussenwoning/geschakeld,hoekwoning,23,23.0
+"EP archive 2023, paired IDs",wall_filtered,tussenwoning/geschakeld,tussenwoning/geschakeld,2772,2772.0
+"EP archive 2023, paired IDs",wall_filtered,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+"EP archive 2023, paired IDs",wall_filtered,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",wall_filtered,twee-onder-een-kap,hoekwoning,13,13.0
+"EP archive 2023, paired IDs",wall_filtered,twee-onder-een-kap,tussenwoning/geschakeld,26,26.0
+"EP archive 2023, paired IDs",wall_filtered,twee-onder-een-kap,twee-onder-een-kap,106,106.0
+"EP archive 2023, paired IDs",wall_filtered,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",wall_filtered,vrijstaande woning,hoekwoning,3,3.0
+"EP archive 2023, paired IDs",wall_filtered,vrijstaande woning,tussenwoning/geschakeld,3,3.0
+"EP archive 2023, paired IDs",wall_filtered,vrijstaande woning,twee-onder-een-kap,10,10.0
+"EP archive 2023, paired IDs",wall_filtered,vrijstaande woning,vrijstaande woning,120,120.0
+"EP archive 2023, paired IDs",wall_residential,appartement,appartement,19832,19832.0
+"EP archive 2023, paired IDs",wall_residential,appartement,hoekwoning,26,26.0
+"EP archive 2023, paired IDs",wall_residential,appartement,tussenwoning/geschakeld,166,166.0
+"EP archive 2023, paired IDs",wall_residential,appartement,twee-onder-een-kap,7,7.0
+"EP archive 2023, paired IDs",wall_residential,appartement,vrijstaande woning,9,9.0
+"EP archive 2023, paired IDs",wall_residential,hoekwoning,appartement,66,66.0
+"EP archive 2023, paired IDs",wall_residential,hoekwoning,hoekwoning,717,717.0
+"EP archive 2023, paired IDs",wall_residential,hoekwoning,tussenwoning/geschakeld,123,123.0
+"EP archive 2023, paired IDs",wall_residential,hoekwoning,twee-onder-een-kap,59,59.0
+"EP archive 2023, paired IDs",wall_residential,hoekwoning,vrijstaande woning,8,8.0
+"EP archive 2023, paired IDs",wall_residential,tussenwoning/geschakeld,appartement,288,288.0
+"EP archive 2023, paired IDs",wall_residential,tussenwoning/geschakeld,hoekwoning,54,54.0
+"EP archive 2023, paired IDs",wall_residential,tussenwoning/geschakeld,tussenwoning/geschakeld,2734,2734.0
+"EP archive 2023, paired IDs",wall_residential,tussenwoning/geschakeld,twee-onder-een-kap,6,6.0
+"EP archive 2023, paired IDs",wall_residential,tussenwoning/geschakeld,vrijstaande woning,2,2.0
+"EP archive 2023, paired IDs",wall_residential,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, paired IDs",wall_residential,twee-onder-een-kap,hoekwoning,10,10.0
+"EP archive 2023, paired IDs",wall_residential,twee-onder-een-kap,tussenwoning/geschakeld,17,17.0
+"EP archive 2023, paired IDs",wall_residential,twee-onder-een-kap,twee-onder-een-kap,118,118.0
+"EP archive 2023, paired IDs",wall_residential,vrijstaande woning,appartement,4,4.0
+"EP archive 2023, paired IDs",wall_residential,vrijstaande woning,hoekwoning,2,2.0
+"EP archive 2023, paired IDs",wall_residential,vrijstaande woning,tussenwoning/geschakeld,1,1.0
+"EP archive 2023, paired IDs",wall_residential,vrijstaande woning,twee-onder-een-kap,6,6.0
+"EP archive 2023, paired IDs",wall_residential,vrijstaande woning,vrijstaande woning,127,127.0
+"EP archive 2023, including VBO-only",staged_type,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",staged_type,appartement,hoekwoning,81,81.0
+"EP archive 2023, including VBO-only",staged_type,appartement,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",staged_type,appartement,tussenwoning/geschakeld,686,686.0
+"EP archive 2023, including VBO-only",staged_type,appartement,twee-onder-een-kap,3,3.0
+"EP archive 2023, including VBO-only",staged_type,appartement,vrijstaande woning,7,7.0
+"EP archive 2023, including VBO-only",staged_type,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",staged_type,hoekwoning,hoekwoning,635,635.0
+"EP archive 2023, including VBO-only",staged_type,hoekwoning,rijwoning,2,2.0
+"EP archive 2023, including VBO-only",staged_type,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, including VBO-only",staged_type,hoekwoning,twee-onder-een-kap,51,51.0
+"EP archive 2023, including VBO-only",staged_type,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, including VBO-only",staged_type,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",staged_type,tussenwoning/geschakeld,hoekwoning,97,97.0
+"EP archive 2023, including VBO-only",staged_type,tussenwoning/geschakeld,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",staged_type,tussenwoning/geschakeld,tussenwoning/geschakeld,13074,13074.0
+"EP archive 2023, including VBO-only",staged_type,tussenwoning/geschakeld,twee-onder-een-kap,9,9.0
+"EP archive 2023, including VBO-only",staged_type,tussenwoning/geschakeld,vrijstaande woning,2,2.0
+"EP archive 2023, including VBO-only",staged_type,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",staged_type,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, including VBO-only",staged_type,twee-onder-een-kap,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",staged_type,twee-onder-een-kap,tussenwoning/geschakeld,26,26.0
+"EP archive 2023, including VBO-only",staged_type,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, including VBO-only",staged_type,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",staged_type,vrijstaande woning,hoekwoning,24,24.0
+"EP archive 2023, including VBO-only",staged_type,vrijstaande woning,rijwoning,6,6.0
+"EP archive 2023, including VBO-only",staged_type,vrijstaande woning,tussenwoning/geschakeld,19,19.0
+"EP archive 2023, including VBO-only",staged_type,vrijstaande woning,twee-onder-een-kap,56,56.0
+"EP archive 2023, including VBO-only",staged_type,vrijstaande woning,vrijstaande woning,478,478.0
+"EP archive 2023, including VBO-only",raw_all_mixed,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",raw_all_mixed,appartement,hoekwoning,82,82.0
+"EP archive 2023, including VBO-only",raw_all_mixed,appartement,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",raw_all_mixed,appartement,tussenwoning/geschakeld,686,686.0
+"EP archive 2023, including VBO-only",raw_all_mixed,appartement,twee-onder-een-kap,2,2.0
+"EP archive 2023, including VBO-only",raw_all_mixed,appartement,vrijstaande woning,7,7.0
+"EP archive 2023, including VBO-only",raw_all_mixed,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",raw_all_mixed,hoekwoning,hoekwoning,635,635.0
+"EP archive 2023, including VBO-only",raw_all_mixed,hoekwoning,rijwoning,2,2.0
+"EP archive 2023, including VBO-only",raw_all_mixed,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, including VBO-only",raw_all_mixed,hoekwoning,twee-onder-een-kap,51,51.0
+"EP archive 2023, including VBO-only",raw_all_mixed,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,hoekwoning,97,97.0
+"EP archive 2023, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,13074,13074.0
+"EP archive 2023, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,twee-onder-een-kap,9,9.0
+"EP archive 2023, including VBO-only",raw_all_mixed,tussenwoning/geschakeld,vrijstaande woning,2,2.0
+"EP archive 2023, including VBO-only",raw_all_mixed,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",raw_all_mixed,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, including VBO-only",raw_all_mixed,twee-onder-een-kap,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",raw_all_mixed,twee-onder-een-kap,tussenwoning/geschakeld,28,28.0
+"EP archive 2023, including VBO-only",raw_all_mixed,twee-onder-een-kap,twee-onder-een-kap,102,102.0
+"EP archive 2023, including VBO-only",raw_all_mixed,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",raw_all_mixed,vrijstaande woning,hoekwoning,25,25.0
+"EP archive 2023, including VBO-only",raw_all_mixed,vrijstaande woning,rijwoning,6,6.0
+"EP archive 2023, including VBO-only",raw_all_mixed,vrijstaande woning,tussenwoning/geschakeld,19,19.0
+"EP archive 2023, including VBO-only",raw_all_mixed,vrijstaande woning,twee-onder-een-kap,57,57.0
+"EP archive 2023, including VBO-only",raw_all_mixed,vrijstaande woning,vrijstaande woning,476,476.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,appartement,hoekwoning,110,110.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,appartement,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,appartement,tussenwoning/geschakeld,624,624.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,appartement,twee-onder-een-kap,19,19.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,appartement,vrijstaande woning,24,24.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,hoekwoning,hoekwoning,716,716.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,hoekwoning,rijwoning,2,2.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,hoekwoning,tussenwoning/geschakeld,124,124.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,hoekwoning,twee-onder-een-kap,58,58.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,hoekwoning,vrijstaande woning,7,7.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,hoekwoning,196,196.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,12951,12951.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,twee-onder-een-kap,23,23.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,tussenwoning/geschakeld,vrijstaande woning,12,12.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,twee-onder-een-kap,hoekwoning,11,11.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,twee-onder-een-kap,tussenwoning/geschakeld,18,18.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,twee-onder-een-kap,twee-onder-een-kap,116,116.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,vrijstaande woning,hoekwoning,14,14.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,vrijstaande woning,rijwoning,2,2.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,vrijstaande woning,tussenwoning/geschakeld,11,11.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,vrijstaande woning,twee-onder-een-kap,31,31.0
+"EP archive 2023, including VBO-only",raw_residential_mixed,vrijstaande woning,vrijstaande woning,525,525.0
+"EP archive 2023, including VBO-only",original_report,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",original_report,appartement,hoekwoning,110,110.0
+"EP archive 2023, including VBO-only",original_report,appartement,tussenwoning/geschakeld,624,624.0
+"EP archive 2023, including VBO-only",original_report,appartement,twee-onder-een-kap,19,19.0
+"EP archive 2023, including VBO-only",original_report,appartement,vrijstaande woning,25,25.0
+"EP archive 2023, including VBO-only",original_report,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",original_report,hoekwoning,hoekwoning,715,715.0
+"EP archive 2023, including VBO-only",original_report,hoekwoning,tussenwoning/geschakeld,124,124.0
+"EP archive 2023, including VBO-only",original_report,hoekwoning,twee-onder-een-kap,59,59.0
+"EP archive 2023, including VBO-only",original_report,hoekwoning,vrijstaande woning,9,9.0
+"EP archive 2023, including VBO-only",original_report,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",original_report,tussenwoning/geschakeld,hoekwoning,188,188.0
+"EP archive 2023, including VBO-only",original_report,tussenwoning/geschakeld,tussenwoning/geschakeld,12951,12951.0
+"EP archive 2023, including VBO-only",original_report,tussenwoning/geschakeld,twee-onder-een-kap,30,30.0
+"EP archive 2023, including VBO-only",original_report,tussenwoning/geschakeld,vrijstaande woning,14,14.0
+"EP archive 2023, including VBO-only",original_report,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",original_report,twee-onder-een-kap,hoekwoning,11,11.0
+"EP archive 2023, including VBO-only",original_report,twee-onder-een-kap,tussenwoning/geschakeld,18,18.0
+"EP archive 2023, including VBO-only",original_report,twee-onder-een-kap,twee-onder-een-kap,115,115.0
+"EP archive 2023, including VBO-only",original_report,twee-onder-een-kap,vrijstaande woning,1,1.0
+"EP archive 2023, including VBO-only",original_report,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",original_report,vrijstaande woning,hoekwoning,14,14.0
+"EP archive 2023, including VBO-only",original_report,vrijstaande woning,tussenwoning/geschakeld,11,11.0
+"EP archive 2023, including VBO-only",original_report,vrijstaande woning,twee-onder-een-kap,28,28.0
+"EP archive 2023, including VBO-only",original_report,vrijstaande woning,vrijstaande woning,530,530.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,appartement,hoekwoning,111,111.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,appartement,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,appartement,tussenwoning/geschakeld,623,623.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,appartement,twee-onder-een-kap,19,19.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,appartement,vrijstaande woning,24,24.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,hoekwoning,718,718.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,rijwoning,1,1.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,tussenwoning/geschakeld,123,123.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,twee-onder-een-kap,58,58.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,hoekwoning,vrijstaande woning,7,7.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,hoekwoning,177,177.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,tussenwoning/geschakeld,12971,12971.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,twee-onder-een-kap,23,23.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,tussenwoning/geschakeld,vrijstaande woning,12,12.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,hoekwoning,12,12.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,tussenwoning/geschakeld,17,17.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,twee-onder-een-kap,twee-onder-een-kap,116,116.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,hoekwoning,15,15.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,rijwoning,2,2.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,tussenwoning/geschakeld,10,10.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,twee-onder-een-kap,31,31.0
+"EP archive 2023, including VBO-only",residential_buffered_groups_wall_count,vrijstaande woning,vrijstaande woning,525,525.0
+"EP archive 2023, including VBO-only",filtered_exact,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",filtered_exact,appartement,hoekwoning,80,80.0
+"EP archive 2023, including VBO-only",filtered_exact,appartement,tussenwoning/geschakeld,686,686.0
+"EP archive 2023, including VBO-only",filtered_exact,appartement,twee-onder-een-kap,4,4.0
+"EP archive 2023, including VBO-only",filtered_exact,appartement,vrijstaande woning,8,8.0
+"EP archive 2023, including VBO-only",filtered_exact,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",filtered_exact,hoekwoning,hoekwoning,634,634.0
+"EP archive 2023, including VBO-only",filtered_exact,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, including VBO-only",filtered_exact,hoekwoning,twee-onder-een-kap,52,52.0
+"EP archive 2023, including VBO-only",filtered_exact,hoekwoning,vrijstaande woning,3,3.0
+"EP archive 2023, including VBO-only",filtered_exact,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",filtered_exact,tussenwoning/geschakeld,hoekwoning,90,90.0
+"EP archive 2023, including VBO-only",filtered_exact,tussenwoning/geschakeld,tussenwoning/geschakeld,13074,13074.0
+"EP archive 2023, including VBO-only",filtered_exact,tussenwoning/geschakeld,twee-onder-een-kap,16,16.0
+"EP archive 2023, including VBO-only",filtered_exact,tussenwoning/geschakeld,vrijstaande woning,3,3.0
+"EP archive 2023, including VBO-only",filtered_exact,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",filtered_exact,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, including VBO-only",filtered_exact,twee-onder-een-kap,tussenwoning/geschakeld,26,26.0
+"EP archive 2023, including VBO-only",filtered_exact,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, including VBO-only",filtered_exact,twee-onder-een-kap,vrijstaande woning,1,1.0
+"EP archive 2023, including VBO-only",filtered_exact,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",filtered_exact,vrijstaande woning,hoekwoning,23,23.0
+"EP archive 2023, including VBO-only",filtered_exact,vrijstaande woning,tussenwoning/geschakeld,19,19.0
+"EP archive 2023, including VBO-only",filtered_exact,vrijstaande woning,twee-onder-een-kap,50,50.0
+"EP archive 2023, including VBO-only",filtered_exact,vrijstaande woning,vrijstaande woning,491,491.0
+"EP archive 2023, including VBO-only",buffer_5cm,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",buffer_5cm,appartement,hoekwoning,78,78.0
+"EP archive 2023, including VBO-only",buffer_5cm,appartement,tussenwoning/geschakeld,688,688.0
+"EP archive 2023, including VBO-only",buffer_5cm,appartement,twee-onder-een-kap,4,4.0
+"EP archive 2023, including VBO-only",buffer_5cm,appartement,vrijstaande woning,8,8.0
+"EP archive 2023, including VBO-only",buffer_5cm,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",buffer_5cm,hoekwoning,hoekwoning,636,636.0
+"EP archive 2023, including VBO-only",buffer_5cm,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, including VBO-only",buffer_5cm,hoekwoning,twee-onder-een-kap,52,52.0
+"EP archive 2023, including VBO-only",buffer_5cm,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, including VBO-only",buffer_5cm,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",buffer_5cm,tussenwoning/geschakeld,hoekwoning,69,69.0
+"EP archive 2023, including VBO-only",buffer_5cm,tussenwoning/geschakeld,tussenwoning/geschakeld,13102,13102.0
+"EP archive 2023, including VBO-only",buffer_5cm,tussenwoning/geschakeld,twee-onder-een-kap,10,10.0
+"EP archive 2023, including VBO-only",buffer_5cm,tussenwoning/geschakeld,vrijstaande woning,2,2.0
+"EP archive 2023, including VBO-only",buffer_5cm,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",buffer_5cm,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, including VBO-only",buffer_5cm,twee-onder-een-kap,tussenwoning/geschakeld,27,27.0
+"EP archive 2023, including VBO-only",buffer_5cm,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, including VBO-only",buffer_5cm,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",buffer_5cm,vrijstaande woning,hoekwoning,25,25.0
+"EP archive 2023, including VBO-only",buffer_5cm,vrijstaande woning,tussenwoning/geschakeld,19,19.0
+"EP archive 2023, including VBO-only",buffer_5cm,vrijstaande woning,twee-onder-een-kap,52,52.0
+"EP archive 2023, including VBO-only",buffer_5cm,vrijstaande woning,vrijstaande woning,487,487.0
+"EP archive 2023, including VBO-only",buffer_10cm,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",buffer_10cm,appartement,hoekwoning,79,79.0
+"EP archive 2023, including VBO-only",buffer_10cm,appartement,tussenwoning/geschakeld,688,688.0
+"EP archive 2023, including VBO-only",buffer_10cm,appartement,twee-onder-een-kap,3,3.0
+"EP archive 2023, including VBO-only",buffer_10cm,appartement,vrijstaande woning,8,8.0
+"EP archive 2023, including VBO-only",buffer_10cm,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",buffer_10cm,hoekwoning,hoekwoning,637,637.0
+"EP archive 2023, including VBO-only",buffer_10cm,hoekwoning,tussenwoning/geschakeld,218,218.0
+"EP archive 2023, including VBO-only",buffer_10cm,hoekwoning,twee-onder-een-kap,51,51.0
+"EP archive 2023, including VBO-only",buffer_10cm,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, including VBO-only",buffer_10cm,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",buffer_10cm,tussenwoning/geschakeld,hoekwoning,68,68.0
+"EP archive 2023, including VBO-only",buffer_10cm,tussenwoning/geschakeld,tussenwoning/geschakeld,13104,13104.0
+"EP archive 2023, including VBO-only",buffer_10cm,tussenwoning/geschakeld,twee-onder-een-kap,9,9.0
+"EP archive 2023, including VBO-only",buffer_10cm,tussenwoning/geschakeld,vrijstaande woning,2,2.0
+"EP archive 2023, including VBO-only",buffer_10cm,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",buffer_10cm,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, including VBO-only",buffer_10cm,twee-onder-een-kap,tussenwoning/geschakeld,27,27.0
+"EP archive 2023, including VBO-only",buffer_10cm,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, including VBO-only",buffer_10cm,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",buffer_10cm,vrijstaande woning,hoekwoning,26,26.0
+"EP archive 2023, including VBO-only",buffer_10cm,vrijstaande woning,tussenwoning/geschakeld,20,20.0
+"EP archive 2023, including VBO-only",buffer_10cm,vrijstaande woning,twee-onder-een-kap,54,54.0
+"EP archive 2023, including VBO-only",buffer_10cm,vrijstaande woning,vrijstaande woning,483,483.0
+"EP archive 2023, including VBO-only",buffer_20cm,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",buffer_20cm,appartement,hoekwoning,78,78.0
+"EP archive 2023, including VBO-only",buffer_20cm,appartement,tussenwoning/geschakeld,690,690.0
+"EP archive 2023, including VBO-only",buffer_20cm,appartement,twee-onder-een-kap,3,3.0
+"EP archive 2023, including VBO-only",buffer_20cm,appartement,vrijstaande woning,7,7.0
+"EP archive 2023, including VBO-only",buffer_20cm,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",buffer_20cm,hoekwoning,hoekwoning,636,636.0
+"EP archive 2023, including VBO-only",buffer_20cm,hoekwoning,tussenwoning/geschakeld,219,219.0
+"EP archive 2023, including VBO-only",buffer_20cm,hoekwoning,twee-onder-een-kap,51,51.0
+"EP archive 2023, including VBO-only",buffer_20cm,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, including VBO-only",buffer_20cm,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",buffer_20cm,tussenwoning/geschakeld,hoekwoning,66,66.0
+"EP archive 2023, including VBO-only",buffer_20cm,tussenwoning/geschakeld,tussenwoning/geschakeld,13106,13106.0
+"EP archive 2023, including VBO-only",buffer_20cm,tussenwoning/geschakeld,twee-onder-een-kap,9,9.0
+"EP archive 2023, including VBO-only",buffer_20cm,tussenwoning/geschakeld,vrijstaande woning,2,2.0
+"EP archive 2023, including VBO-only",buffer_20cm,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",buffer_20cm,twee-onder-een-kap,hoekwoning,14,14.0
+"EP archive 2023, including VBO-only",buffer_20cm,twee-onder-een-kap,tussenwoning/geschakeld,27,27.0
+"EP archive 2023, including VBO-only",buffer_20cm,twee-onder-een-kap,twee-onder-een-kap,104,104.0
+"EP archive 2023, including VBO-only",buffer_20cm,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",buffer_20cm,vrijstaande woning,hoekwoning,28,28.0
+"EP archive 2023, including VBO-only",buffer_20cm,vrijstaande woning,tussenwoning/geschakeld,21,21.0
+"EP archive 2023, including VBO-only",buffer_20cm,vrijstaande woning,twee-onder-een-kap,56,56.0
+"EP archive 2023, including VBO-only",buffer_20cm,vrijstaande woning,vrijstaande woning,478,478.0
+"EP archive 2023, including VBO-only",wall_filtered,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",wall_filtered,appartement,hoekwoning,82,82.0
+"EP archive 2023, including VBO-only",wall_filtered,appartement,tussenwoning/geschakeld,685,685.0
+"EP archive 2023, including VBO-only",wall_filtered,appartement,twee-onder-een-kap,3,3.0
+"EP archive 2023, including VBO-only",wall_filtered,appartement,vrijstaande woning,8,8.0
+"EP archive 2023, including VBO-only",wall_filtered,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",wall_filtered,hoekwoning,hoekwoning,641,641.0
+"EP archive 2023, including VBO-only",wall_filtered,hoekwoning,tussenwoning/geschakeld,212,212.0
+"EP archive 2023, including VBO-only",wall_filtered,hoekwoning,twee-onder-een-kap,53,53.0
+"EP archive 2023, including VBO-only",wall_filtered,hoekwoning,vrijstaande woning,1,1.0
+"EP archive 2023, including VBO-only",wall_filtered,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",wall_filtered,tussenwoning/geschakeld,hoekwoning,71,71.0
+"EP archive 2023, including VBO-only",wall_filtered,tussenwoning/geschakeld,tussenwoning/geschakeld,13100,13100.0
+"EP archive 2023, including VBO-only",wall_filtered,tussenwoning/geschakeld,twee-onder-een-kap,10,10.0
+"EP archive 2023, including VBO-only",wall_filtered,tussenwoning/geschakeld,vrijstaande woning,2,2.0
+"EP archive 2023, including VBO-only",wall_filtered,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",wall_filtered,twee-onder-een-kap,hoekwoning,13,13.0
+"EP archive 2023, including VBO-only",wall_filtered,twee-onder-een-kap,tussenwoning/geschakeld,26,26.0
+"EP archive 2023, including VBO-only",wall_filtered,twee-onder-een-kap,twee-onder-een-kap,106,106.0
+"EP archive 2023, including VBO-only",wall_filtered,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",wall_filtered,vrijstaande woning,hoekwoning,26,26.0
+"EP archive 2023, including VBO-only",wall_filtered,vrijstaande woning,tussenwoning/geschakeld,19,19.0
+"EP archive 2023, including VBO-only",wall_filtered,vrijstaande woning,twee-onder-een-kap,50,50.0
+"EP archive 2023, including VBO-only",wall_filtered,vrijstaande woning,vrijstaande woning,488,488.0
+"EP archive 2023, including VBO-only",wall_residential,appartement,appartement,46251,46251.0
+"EP archive 2023, including VBO-only",wall_residential,appartement,hoekwoning,111,111.0
+"EP archive 2023, including VBO-only",wall_residential,appartement,tussenwoning/geschakeld,623,623.0
+"EP archive 2023, including VBO-only",wall_residential,appartement,twee-onder-een-kap,19,19.0
+"EP archive 2023, including VBO-only",wall_residential,appartement,vrijstaande woning,25,25.0
+"EP archive 2023, including VBO-only",wall_residential,hoekwoning,appartement,44,44.0
+"EP archive 2023, including VBO-only",wall_residential,hoekwoning,hoekwoning,717,717.0
+"EP archive 2023, including VBO-only",wall_residential,hoekwoning,tussenwoning/geschakeld,123,123.0
+"EP archive 2023, including VBO-only",wall_residential,hoekwoning,twee-onder-een-kap,59,59.0
+"EP archive 2023, including VBO-only",wall_residential,hoekwoning,vrijstaande woning,8,8.0
+"EP archive 2023, including VBO-only",wall_residential,tussenwoning/geschakeld,appartement,572,572.0
+"EP archive 2023, including VBO-only",wall_residential,tussenwoning/geschakeld,hoekwoning,175,175.0
+"EP archive 2023, including VBO-only",wall_residential,tussenwoning/geschakeld,tussenwoning/geschakeld,12971,12971.0
+"EP archive 2023, including VBO-only",wall_residential,tussenwoning/geschakeld,twee-onder-een-kap,25,25.0
+"EP archive 2023, including VBO-only",wall_residential,tussenwoning/geschakeld,vrijstaande woning,12,12.0
+"EP archive 2023, including VBO-only",wall_residential,twee-onder-een-kap,appartement,3,3.0
+"EP archive 2023, including VBO-only",wall_residential,twee-onder-een-kap,hoekwoning,10,10.0
+"EP archive 2023, including VBO-only",wall_residential,twee-onder-een-kap,tussenwoning/geschakeld,17,17.0
+"EP archive 2023, including VBO-only",wall_residential,twee-onder-een-kap,twee-onder-een-kap,118,118.0
+"EP archive 2023, including VBO-only",wall_residential,vrijstaande woning,appartement,15,15.0
+"EP archive 2023, including VBO-only",wall_residential,vrijstaande woning,hoekwoning,15,15.0
+"EP archive 2023, including VBO-only",wall_residential,vrijstaande woning,tussenwoning/geschakeld,10,10.0
+"EP archive 2023, including VBO-only",wall_residential,vrijstaande woning,twee-onder-een-kap,28,28.0
+"EP archive 2023, including VBO-only",wall_residential,vrijstaande woning,vrijstaande woning,530,530.0
+Amsterdam BAG Plus,staged_type,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,staged_type,appartement,tussenwoning/geschakeld,1,1.0
+Amsterdam BAG Plus,staged_type,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,staged_type,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,staged_type,hoekwoning,hoekwoning,4980,4980.0
+Amsterdam BAG Plus,staged_type,hoekwoning,rijwoning,19,19.0
+Amsterdam BAG Plus,staged_type,hoekwoning,tussenwoning/geschakeld,106,106.0
+Amsterdam BAG Plus,staged_type,hoekwoning,twee-onder-een-kap,4,4.0
+Amsterdam BAG Plus,staged_type,hoekwoning,vrijstaande woning,3,3.0
+Amsterdam BAG Plus,staged_type,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,staged_type,tussenwoning/geschakeld,hoekwoning,112,112.0
+Amsterdam BAG Plus,staged_type,tussenwoning/geschakeld,rijwoning,4,4.0
+Amsterdam BAG Plus,staged_type,tussenwoning/geschakeld,tussenwoning/geschakeld,24689,24689.0
+Amsterdam BAG Plus,staged_type,tussenwoning/geschakeld,twee-onder-een-kap,2,2.0
+Amsterdam BAG Plus,staged_type,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,staged_type,twee-onder-een-kap,hoekwoning,11,11.0
+Amsterdam BAG Plus,staged_type,twee-onder-een-kap,tussenwoning/geschakeld,17,17.0
+Amsterdam BAG Plus,staged_type,twee-onder-een-kap,twee-onder-een-kap,1321,1321.0
+Amsterdam BAG Plus,staged_type,twee-onder-een-kap,vrijstaande woning,2,2.0
+Amsterdam BAG Plus,staged_type,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,staged_type,vrijstaande woning,hoekwoning,6,6.0
+Amsterdam BAG Plus,staged_type,vrijstaande woning,rijwoning,1,1.0
+Amsterdam BAG Plus,staged_type,vrijstaande woning,tussenwoning/geschakeld,2,2.0
+Amsterdam BAG Plus,staged_type,vrijstaande woning,twee-onder-een-kap,9,9.0
+Amsterdam BAG Plus,staged_type,vrijstaande woning,vrijstaande woning,1139,1139.0
+Amsterdam BAG Plus,raw_all_mixed,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,raw_all_mixed,appartement,tussenwoning/geschakeld,1,1.0
+Amsterdam BAG Plus,raw_all_mixed,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,raw_all_mixed,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,raw_all_mixed,hoekwoning,hoekwoning,4953,4953.0
+Amsterdam BAG Plus,raw_all_mixed,hoekwoning,rijwoning,19,19.0
+Amsterdam BAG Plus,raw_all_mixed,hoekwoning,tussenwoning/geschakeld,135,135.0
+Amsterdam BAG Plus,raw_all_mixed,hoekwoning,twee-onder-een-kap,4,4.0
+Amsterdam BAG Plus,raw_all_mixed,hoekwoning,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,raw_all_mixed,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,raw_all_mixed,tussenwoning/geschakeld,hoekwoning,106,106.0
+Amsterdam BAG Plus,raw_all_mixed,tussenwoning/geschakeld,rijwoning,4,4.0
+Amsterdam BAG Plus,raw_all_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,24695,24695.0
+Amsterdam BAG Plus,raw_all_mixed,tussenwoning/geschakeld,twee-onder-een-kap,2,2.0
+Amsterdam BAG Plus,raw_all_mixed,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,raw_all_mixed,twee-onder-een-kap,hoekwoning,12,12.0
+Amsterdam BAG Plus,raw_all_mixed,twee-onder-een-kap,tussenwoning/geschakeld,19,19.0
+Amsterdam BAG Plus,raw_all_mixed,twee-onder-een-kap,twee-onder-een-kap,1319,1319.0
+Amsterdam BAG Plus,raw_all_mixed,twee-onder-een-kap,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,raw_all_mixed,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,raw_all_mixed,vrijstaande woning,hoekwoning,6,6.0
+Amsterdam BAG Plus,raw_all_mixed,vrijstaande woning,rijwoning,1,1.0
+Amsterdam BAG Plus,raw_all_mixed,vrijstaande woning,tussenwoning/geschakeld,3,3.0
+Amsterdam BAG Plus,raw_all_mixed,vrijstaande woning,twee-onder-een-kap,9,9.0
+Amsterdam BAG Plus,raw_all_mixed,vrijstaande woning,vrijstaande woning,1138,1138.0
+Amsterdam BAG Plus,raw_residential_mixed,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,raw_residential_mixed,appartement,hoekwoning,1,1.0
+Amsterdam BAG Plus,raw_residential_mixed,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,raw_residential_mixed,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,raw_residential_mixed,hoekwoning,hoekwoning,4863,4863.0
+Amsterdam BAG Plus,raw_residential_mixed,hoekwoning,rijwoning,13,13.0
+Amsterdam BAG Plus,raw_residential_mixed,hoekwoning,tussenwoning/geschakeld,54,54.0
+Amsterdam BAG Plus,raw_residential_mixed,hoekwoning,twee-onder-een-kap,93,93.0
+Amsterdam BAG Plus,raw_residential_mixed,hoekwoning,vrijstaande woning,89,89.0
+Amsterdam BAG Plus,raw_residential_mixed,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,raw_residential_mixed,tussenwoning/geschakeld,hoekwoning,1154,1154.0
+Amsterdam BAG Plus,raw_residential_mixed,tussenwoning/geschakeld,rijwoning,7,7.0
+Amsterdam BAG Plus,raw_residential_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,23290,23290.0
+Amsterdam BAG Plus,raw_residential_mixed,tussenwoning/geschakeld,twee-onder-een-kap,242,242.0
+Amsterdam BAG Plus,raw_residential_mixed,tussenwoning/geschakeld,vrijstaande woning,114,114.0
+Amsterdam BAG Plus,raw_residential_mixed,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,raw_residential_mixed,twee-onder-een-kap,hoekwoning,5,5.0
+Amsterdam BAG Plus,raw_residential_mixed,twee-onder-een-kap,tussenwoning/geschakeld,7,7.0
+Amsterdam BAG Plus,raw_residential_mixed,twee-onder-een-kap,twee-onder-een-kap,1240,1240.0
+Amsterdam BAG Plus,raw_residential_mixed,twee-onder-een-kap,vrijstaande woning,99,99.0
+Amsterdam BAG Plus,raw_residential_mixed,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,raw_residential_mixed,vrijstaande woning,hoekwoning,5,5.0
+Amsterdam BAG Plus,raw_residential_mixed,vrijstaande woning,rijwoning,1,1.0
+Amsterdam BAG Plus,raw_residential_mixed,vrijstaande woning,tussenwoning/geschakeld,1,1.0
+Amsterdam BAG Plus,raw_residential_mixed,vrijstaande woning,twee-onder-een-kap,2,2.0
+Amsterdam BAG Plus,raw_residential_mixed,vrijstaande woning,vrijstaande woning,1148,1148.0
+Amsterdam BAG Plus,original_report,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,original_report,appartement,hoekwoning,1,1.0
+Amsterdam BAG Plus,original_report,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,original_report,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,original_report,hoekwoning,hoekwoning,4854,4854.0
+Amsterdam BAG Plus,original_report,hoekwoning,tussenwoning/geschakeld,54,54.0
+Amsterdam BAG Plus,original_report,hoekwoning,twee-onder-een-kap,98,98.0
+Amsterdam BAG Plus,original_report,hoekwoning,vrijstaande woning,106,106.0
+Amsterdam BAG Plus,original_report,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,original_report,tussenwoning/geschakeld,hoekwoning,1138,1138.0
+Amsterdam BAG Plus,original_report,tussenwoning/geschakeld,tussenwoning/geschakeld,23290,23290.0
+Amsterdam BAG Plus,original_report,tussenwoning/geschakeld,twee-onder-een-kap,254,254.0
+Amsterdam BAG Plus,original_report,tussenwoning/geschakeld,vrijstaande woning,125,125.0
+Amsterdam BAG Plus,original_report,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,original_report,twee-onder-een-kap,hoekwoning,5,5.0
+Amsterdam BAG Plus,original_report,twee-onder-een-kap,tussenwoning/geschakeld,7,7.0
+Amsterdam BAG Plus,original_report,twee-onder-een-kap,twee-onder-een-kap,1235,1235.0
+Amsterdam BAG Plus,original_report,twee-onder-een-kap,vrijstaande woning,104,104.0
+Amsterdam BAG Plus,original_report,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,original_report,vrijstaande woning,hoekwoning,5,5.0
+Amsterdam BAG Plus,original_report,vrijstaande woning,tussenwoning/geschakeld,1,1.0
+Amsterdam BAG Plus,original_report,vrijstaande woning,twee-onder-een-kap,2,2.0
+Amsterdam BAG Plus,original_report,vrijstaande woning,vrijstaande woning,1149,1149.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,appartement,hoekwoning,1,1.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,hoekwoning,hoekwoning,4888,4888.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,hoekwoning,rijwoning,4,4.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,hoekwoning,tussenwoning/geschakeld,38,38.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,hoekwoning,twee-onder-een-kap,93,93.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,hoekwoning,vrijstaande woning,89,89.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,tussenwoning/geschakeld,hoekwoning,1115,1115.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,tussenwoning/geschakeld,rijwoning,4,4.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,tussenwoning/geschakeld,tussenwoning/geschakeld,23332,23332.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,tussenwoning/geschakeld,twee-onder-een-kap,242,242.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,tussenwoning/geschakeld,vrijstaande woning,114,114.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,twee-onder-een-kap,hoekwoning,9,9.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,twee-onder-een-kap,tussenwoning/geschakeld,3,3.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,twee-onder-een-kap,twee-onder-een-kap,1240,1240.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,twee-onder-een-kap,vrijstaande woning,99,99.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,vrijstaande woning,rijwoning,7,7.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,vrijstaande woning,twee-onder-een-kap,2,2.0
+Amsterdam BAG Plus,residential_buffered_groups_wall_count,vrijstaande woning,vrijstaande woning,1148,1148.0
+Amsterdam BAG Plus,filtered_exact,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,filtered_exact,appartement,tussenwoning/geschakeld,1,1.0
+Amsterdam BAG Plus,filtered_exact,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,filtered_exact,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,filtered_exact,hoekwoning,hoekwoning,4968,4968.0
+Amsterdam BAG Plus,filtered_exact,hoekwoning,tussenwoning/geschakeld,106,106.0
+Amsterdam BAG Plus,filtered_exact,hoekwoning,twee-onder-een-kap,16,16.0
+Amsterdam BAG Plus,filtered_exact,hoekwoning,vrijstaande woning,22,22.0
+Amsterdam BAG Plus,filtered_exact,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,filtered_exact,tussenwoning/geschakeld,hoekwoning,96,96.0
+Amsterdam BAG Plus,filtered_exact,tussenwoning/geschakeld,tussenwoning/geschakeld,24689,24689.0
+Amsterdam BAG Plus,filtered_exact,tussenwoning/geschakeld,twee-onder-een-kap,18,18.0
+Amsterdam BAG Plus,filtered_exact,tussenwoning/geschakeld,vrijstaande woning,4,4.0
+Amsterdam BAG Plus,filtered_exact,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,filtered_exact,twee-onder-een-kap,hoekwoning,8,8.0
+Amsterdam BAG Plus,filtered_exact,twee-onder-een-kap,tussenwoning/geschakeld,17,17.0
+Amsterdam BAG Plus,filtered_exact,twee-onder-een-kap,twee-onder-een-kap,1313,1313.0
+Amsterdam BAG Plus,filtered_exact,twee-onder-een-kap,vrijstaande woning,13,13.0
+Amsterdam BAG Plus,filtered_exact,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,filtered_exact,vrijstaande woning,hoekwoning,6,6.0
+Amsterdam BAG Plus,filtered_exact,vrijstaande woning,tussenwoning/geschakeld,2,2.0
+Amsterdam BAG Plus,filtered_exact,vrijstaande woning,twee-onder-een-kap,5,5.0
+Amsterdam BAG Plus,filtered_exact,vrijstaande woning,vrijstaande woning,1144,1144.0
+Amsterdam BAG Plus,buffer_5cm,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,buffer_5cm,appartement,tussenwoning/geschakeld,1,1.0
+Amsterdam BAG Plus,buffer_5cm,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,buffer_5cm,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,buffer_5cm,hoekwoning,hoekwoning,4986,4986.0
+Amsterdam BAG Plus,buffer_5cm,hoekwoning,tussenwoning/geschakeld,107,107.0
+Amsterdam BAG Plus,buffer_5cm,hoekwoning,twee-onder-een-kap,9,9.0
+Amsterdam BAG Plus,buffer_5cm,hoekwoning,vrijstaande woning,10,10.0
+Amsterdam BAG Plus,buffer_5cm,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,buffer_5cm,tussenwoning/geschakeld,hoekwoning,37,37.0
+Amsterdam BAG Plus,buffer_5cm,tussenwoning/geschakeld,tussenwoning/geschakeld,24761,24761.0
+Amsterdam BAG Plus,buffer_5cm,tussenwoning/geschakeld,twee-onder-een-kap,8,8.0
+Amsterdam BAG Plus,buffer_5cm,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,buffer_5cm,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,buffer_5cm,twee-onder-een-kap,hoekwoning,9,9.0
+Amsterdam BAG Plus,buffer_5cm,twee-onder-een-kap,tussenwoning/geschakeld,17,17.0
+Amsterdam BAG Plus,buffer_5cm,twee-onder-een-kap,twee-onder-een-kap,1316,1316.0
+Amsterdam BAG Plus,buffer_5cm,twee-onder-een-kap,vrijstaande woning,9,9.0
+Amsterdam BAG Plus,buffer_5cm,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,buffer_5cm,vrijstaande woning,hoekwoning,6,6.0
+Amsterdam BAG Plus,buffer_5cm,vrijstaande woning,tussenwoning/geschakeld,2,2.0
+Amsterdam BAG Plus,buffer_5cm,vrijstaande woning,twee-onder-een-kap,5,5.0
+Amsterdam BAG Plus,buffer_5cm,vrijstaande woning,vrijstaande woning,1144,1144.0
+Amsterdam BAG Plus,buffer_10cm,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,buffer_10cm,appartement,tussenwoning/geschakeld,1,1.0
+Amsterdam BAG Plus,buffer_10cm,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,buffer_10cm,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,buffer_10cm,hoekwoning,hoekwoning,4987,4987.0
+Amsterdam BAG Plus,buffer_10cm,hoekwoning,tussenwoning/geschakeld,111,111.0
+Amsterdam BAG Plus,buffer_10cm,hoekwoning,twee-onder-een-kap,8,8.0
+Amsterdam BAG Plus,buffer_10cm,hoekwoning,vrijstaande woning,6,6.0
+Amsterdam BAG Plus,buffer_10cm,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,buffer_10cm,tussenwoning/geschakeld,hoekwoning,32,32.0
+Amsterdam BAG Plus,buffer_10cm,tussenwoning/geschakeld,tussenwoning/geschakeld,24769,24769.0
+Amsterdam BAG Plus,buffer_10cm,tussenwoning/geschakeld,twee-onder-een-kap,5,5.0
+Amsterdam BAG Plus,buffer_10cm,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,buffer_10cm,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,buffer_10cm,twee-onder-een-kap,hoekwoning,10,10.0
+Amsterdam BAG Plus,buffer_10cm,twee-onder-een-kap,tussenwoning/geschakeld,18,18.0
+Amsterdam BAG Plus,buffer_10cm,twee-onder-een-kap,twee-onder-een-kap,1318,1318.0
+Amsterdam BAG Plus,buffer_10cm,twee-onder-een-kap,vrijstaande woning,5,5.0
+Amsterdam BAG Plus,buffer_10cm,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,buffer_10cm,vrijstaande woning,hoekwoning,6,6.0
+Amsterdam BAG Plus,buffer_10cm,vrijstaande woning,tussenwoning/geschakeld,2,2.0
+Amsterdam BAG Plus,buffer_10cm,vrijstaande woning,twee-onder-een-kap,5,5.0
+Amsterdam BAG Plus,buffer_10cm,vrijstaande woning,vrijstaande woning,1144,1144.0
+Amsterdam BAG Plus,buffer_20cm,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,buffer_20cm,appartement,tussenwoning/geschakeld,1,1.0
+Amsterdam BAG Plus,buffer_20cm,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,buffer_20cm,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,buffer_20cm,hoekwoning,hoekwoning,4989,4989.0
+Amsterdam BAG Plus,buffer_20cm,hoekwoning,tussenwoning/geschakeld,116,116.0
+Amsterdam BAG Plus,buffer_20cm,hoekwoning,twee-onder-een-kap,4,4.0
+Amsterdam BAG Plus,buffer_20cm,hoekwoning,vrijstaande woning,3,3.0
+Amsterdam BAG Plus,buffer_20cm,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,buffer_20cm,tussenwoning/geschakeld,hoekwoning,24,24.0
+Amsterdam BAG Plus,buffer_20cm,tussenwoning/geschakeld,tussenwoning/geschakeld,24781,24781.0
+Amsterdam BAG Plus,buffer_20cm,tussenwoning/geschakeld,twee-onder-een-kap,2,2.0
+Amsterdam BAG Plus,buffer_20cm,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,buffer_20cm,twee-onder-een-kap,hoekwoning,10,10.0
+Amsterdam BAG Plus,buffer_20cm,twee-onder-een-kap,tussenwoning/geschakeld,18,18.0
+Amsterdam BAG Plus,buffer_20cm,twee-onder-een-kap,twee-onder-een-kap,1321,1321.0
+Amsterdam BAG Plus,buffer_20cm,twee-onder-een-kap,vrijstaande woning,2,2.0
+Amsterdam BAG Plus,buffer_20cm,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,buffer_20cm,vrijstaande woning,hoekwoning,7,7.0
+Amsterdam BAG Plus,buffer_20cm,vrijstaande woning,tussenwoning/geschakeld,2,2.0
+Amsterdam BAG Plus,buffer_20cm,vrijstaande woning,twee-onder-een-kap,9,9.0
+Amsterdam BAG Plus,buffer_20cm,vrijstaande woning,vrijstaande woning,1139,1139.0
+Amsterdam BAG Plus,wall_filtered,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,wall_filtered,appartement,tussenwoning/geschakeld,1,1.0
+Amsterdam BAG Plus,wall_filtered,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,wall_filtered,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,wall_filtered,hoekwoning,hoekwoning,5021,5021.0
+Amsterdam BAG Plus,wall_filtered,hoekwoning,tussenwoning/geschakeld,72,72.0
+Amsterdam BAG Plus,wall_filtered,hoekwoning,twee-onder-een-kap,10,10.0
+Amsterdam BAG Plus,wall_filtered,hoekwoning,vrijstaande woning,9,9.0
+Amsterdam BAG Plus,wall_filtered,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,wall_filtered,tussenwoning/geschakeld,hoekwoning,41,41.0
+Amsterdam BAG Plus,wall_filtered,tussenwoning/geschakeld,tussenwoning/geschakeld,24758,24758.0
+Amsterdam BAG Plus,wall_filtered,tussenwoning/geschakeld,twee-onder-een-kap,7,7.0
+Amsterdam BAG Plus,wall_filtered,tussenwoning/geschakeld,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,wall_filtered,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,wall_filtered,twee-onder-een-kap,hoekwoning,4,4.0
+Amsterdam BAG Plus,wall_filtered,twee-onder-een-kap,tussenwoning/geschakeld,7,7.0
+Amsterdam BAG Plus,wall_filtered,twee-onder-een-kap,twee-onder-een-kap,1330,1330.0
+Amsterdam BAG Plus,wall_filtered,twee-onder-een-kap,vrijstaande woning,10,10.0
+Amsterdam BAG Plus,wall_filtered,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,wall_filtered,vrijstaande woning,hoekwoning,1,1.0
+Amsterdam BAG Plus,wall_filtered,vrijstaande woning,twee-onder-een-kap,3,3.0
+Amsterdam BAG Plus,wall_filtered,vrijstaande woning,vrijstaande woning,1153,1153.0
+Amsterdam BAG Plus,wall_residential,appartement,appartement,55255,55255.0
+Amsterdam BAG Plus,wall_residential,appartement,hoekwoning,1,1.0
+Amsterdam BAG Plus,wall_residential,appartement,vrijstaande woning,1,1.0
+Amsterdam BAG Plus,wall_residential,hoekwoning,appartement,110,110.0
+Amsterdam BAG Plus,wall_residential,hoekwoning,hoekwoning,4885,4885.0
+Amsterdam BAG Plus,wall_residential,hoekwoning,tussenwoning/geschakeld,38,38.0
+Amsterdam BAG Plus,wall_residential,hoekwoning,twee-onder-een-kap,93,93.0
+Amsterdam BAG Plus,wall_residential,hoekwoning,vrijstaande woning,96,96.0
+Amsterdam BAG Plus,wall_residential,tussenwoning/geschakeld,appartement,962,962.0
+Amsterdam BAG Plus,wall_residential,tussenwoning/geschakeld,hoekwoning,1113,1113.0
+Amsterdam BAG Plus,wall_residential,tussenwoning/geschakeld,tussenwoning/geschakeld,23329,23329.0
+Amsterdam BAG Plus,wall_residential,tussenwoning/geschakeld,twee-onder-een-kap,245,245.0
+Amsterdam BAG Plus,wall_residential,tussenwoning/geschakeld,vrijstaande woning,120,120.0
+Amsterdam BAG Plus,wall_residential,twee-onder-een-kap,appartement,34,34.0
+Amsterdam BAG Plus,wall_residential,twee-onder-een-kap,hoekwoning,3,3.0
+Amsterdam BAG Plus,wall_residential,twee-onder-een-kap,tussenwoning/geschakeld,3,3.0
+Amsterdam BAG Plus,wall_residential,twee-onder-een-kap,twee-onder-een-kap,1242,1242.0
+Amsterdam BAG Plus,wall_residential,twee-onder-een-kap,vrijstaande woning,103,103.0
+Amsterdam BAG Plus,wall_residential,vrijstaande woning,appartement,19,19.0
+Amsterdam BAG Plus,wall_residential,vrijstaande woning,twee-onder-een-kap,1,1.0
+Amsterdam BAG Plus,wall_residential,vrijstaande woning,vrijstaande woning,1156,1156.0
+Esri stratified sample,staged_type,appartement,appartement,496,56355.51999999999
+Esri stratified sample,staged_type,appartement,hoekwoning,12,133.8
+Esri stratified sample,staged_type,appartement,rijwoning,3,3.0
+Esri stratified sample,staged_type,appartement,tussenwoning/geschakeld,26,1363.9080000000001
+Esri stratified sample,staged_type,appartement,twee-onder-een-kap,7,20.86
+Esri stratified sample,staged_type,appartement,vrijstaande woning,30,77.75999999999999
+Esri stratified sample,staged_type,hoekwoning,appartement,1,113.62
+Esri stratified sample,staged_type,hoekwoning,hoekwoning,473,5273.950000000003
+Esri stratified sample,staged_type,hoekwoning,rijwoning,13,13.0
+Esri stratified sample,staged_type,hoekwoning,tussenwoning/geschakeld,23,1206.534
+Esri stratified sample,staged_type,hoekwoning,twee-onder-een-kap,14,41.71999999999999
+Esri stratified sample,staged_type,hoekwoning,vrijstaande woning,1,2.592
+Esri stratified sample,staged_type,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,staged_type,tussenwoning/geschakeld,hoekwoning,5,55.75
+Esri stratified sample,staged_type,tussenwoning/geschakeld,tussenwoning/geschakeld,446,23396.26799999999
+Esri stratified sample,staged_type,tussenwoning/geschakeld,twee-onder-een-kap,1,2.98
+Esri stratified sample,staged_type,twee-onder-een-kap,hoekwoning,8,89.2
+Esri stratified sample,staged_type,twee-onder-een-kap,tussenwoning/geschakeld,3,157.374
+Esri stratified sample,staged_type,twee-onder-een-kap,twee-onder-een-kap,447,1332.06
+Esri stratified sample,staged_type,twee-onder-een-kap,vrijstaande woning,1,2.592
+Esri stratified sample,staged_type,vrijstaande woning,hoekwoning,1,11.15
+Esri stratified sample,staged_type,vrijstaande woning,rijwoning,12,12.0
+Esri stratified sample,staged_type,vrijstaande woning,tussenwoning/geschakeld,2,104.916
+Esri stratified sample,staged_type,vrijstaande woning,twee-onder-een-kap,29,86.42000000000002
+Esri stratified sample,staged_type,vrijstaande woning,vrijstaande woning,460,1192.3199999999997
+Esri stratified sample,raw_all_mixed,appartement,appartement,496,56355.51999999999
+Esri stratified sample,raw_all_mixed,appartement,hoekwoning,12,133.8
+Esri stratified sample,raw_all_mixed,appartement,rijwoning,3,3.0
+Esri stratified sample,raw_all_mixed,appartement,tussenwoning/geschakeld,26,1363.9080000000001
+Esri stratified sample,raw_all_mixed,appartement,twee-onder-een-kap,7,20.86
+Esri stratified sample,raw_all_mixed,appartement,vrijstaande woning,30,77.75999999999999
+Esri stratified sample,raw_all_mixed,hoekwoning,appartement,1,113.62
+Esri stratified sample,raw_all_mixed,hoekwoning,hoekwoning,471,5243.092000000002
+Esri stratified sample,raw_all_mixed,hoekwoning,rijwoning,13,13.0
+Esri stratified sample,raw_all_mixed,hoekwoning,tussenwoning/geschakeld,26,1239.9840000000002
+Esri stratified sample,raw_all_mixed,hoekwoning,twee-onder-een-kap,14,41.71999999999999
+Esri stratified sample,raw_all_mixed,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,raw_all_mixed,tussenwoning/geschakeld,hoekwoning,4,44.6
+Esri stratified sample,raw_all_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,447,23407.41799999999
+Esri stratified sample,raw_all_mixed,tussenwoning/geschakeld,twee-onder-een-kap,1,2.98
+Esri stratified sample,raw_all_mixed,twee-onder-een-kap,hoekwoning,8,89.2
+Esri stratified sample,raw_all_mixed,twee-onder-een-kap,tussenwoning/geschakeld,3,157.374
+Esri stratified sample,raw_all_mixed,twee-onder-een-kap,twee-onder-een-kap,447,1332.06
+Esri stratified sample,raw_all_mixed,twee-onder-een-kap,vrijstaande woning,1,2.592
+Esri stratified sample,raw_all_mixed,vrijstaande woning,hoekwoning,2,13.742
+Esri stratified sample,raw_all_mixed,vrijstaande woning,rijwoning,12,12.0
+Esri stratified sample,raw_all_mixed,vrijstaande woning,tussenwoning/geschakeld,3,107.508
+Esri stratified sample,raw_all_mixed,vrijstaande woning,twee-onder-een-kap,29,86.42000000000002
+Esri stratified sample,raw_all_mixed,vrijstaande woning,vrijstaande woning,458,1187.136
+Esri stratified sample,raw_residential_mixed,appartement,appartement,496,56355.51999999999
+Esri stratified sample,raw_residential_mixed,appartement,hoekwoning,13,268.874
+Esri stratified sample,raw_residential_mixed,appartement,rijwoning,1,1.0
+Esri stratified sample,raw_residential_mixed,appartement,tussenwoning/geschakeld,23,1206.534
+Esri stratified sample,raw_residential_mixed,appartement,twee-onder-een-kap,4,20.09
+Esri stratified sample,raw_residential_mixed,appartement,vrijstaande woning,37,102.83
+Esri stratified sample,raw_residential_mixed,hoekwoning,appartement,1,113.62
+Esri stratified sample,raw_residential_mixed,hoekwoning,hoekwoning,487,6214.902000000002
+Esri stratified sample,raw_residential_mixed,hoekwoning,rijwoning,10,10.0
+Esri stratified sample,raw_residential_mixed,hoekwoning,tussenwoning/geschakeld,3,157.374
+Esri stratified sample,raw_residential_mixed,hoekwoning,twee-onder-een-kap,17,61.059999999999995
+Esri stratified sample,raw_residential_mixed,hoekwoning,vrijstaande woning,7,94.46
+Esri stratified sample,raw_residential_mixed,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,raw_residential_mixed,tussenwoning/geschakeld,hoekwoning,9,306.89
+Esri stratified sample,raw_residential_mixed,tussenwoning/geschakeld,tussenwoning/geschakeld,441,23092.66999999999
+Esri stratified sample,raw_residential_mixed,tussenwoning/geschakeld,twee-onder-een-kap,2,55.437999999999995
+Esri stratified sample,raw_residential_mixed,twee-onder-een-kap,twee-onder-een-kap,450,1554.7939999999999
+Esri stratified sample,raw_residential_mixed,twee-onder-een-kap,vrijstaande woning,9,26.432
+Esri stratified sample,raw_residential_mixed,vrijstaande woning,rijwoning,6,6.0
+Esri stratified sample,raw_residential_mixed,vrijstaande woning,tussenwoning/geschakeld,1,2.592
+Esri stratified sample,raw_residential_mixed,vrijstaande woning,twee-onder-een-kap,3,3.0
+Esri stratified sample,raw_residential_mixed,vrijstaande woning,vrijstaande woning,494,1395.214
+Esri stratified sample,original_report,appartement,appartement,496,56355.51999999999
+Esri stratified sample,original_report,appartement,hoekwoning,13,268.874
+Esri stratified sample,original_report,appartement,tussenwoning/geschakeld,23,1206.534
+Esri stratified sample,original_report,appartement,twee-onder-een-kap,3,17.11
+Esri stratified sample,original_report,appartement,vrijstaande woning,39,106.81
+Esri stratified sample,original_report,hoekwoning,appartement,1,113.62
+Esri stratified sample,original_report,hoekwoning,hoekwoning,486,6203.752000000002
+Esri stratified sample,original_report,hoekwoning,tussenwoning/geschakeld,3,157.374
+Esri stratified sample,original_report,hoekwoning,twee-onder-een-kap,15,69.21
+Esri stratified sample,original_report,hoekwoning,vrijstaande woning,20,107.46000000000001
+Esri stratified sample,original_report,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,original_report,tussenwoning/geschakeld,hoekwoning,7,284.59000000000003
+Esri stratified sample,original_report,tussenwoning/geschakeld,tussenwoning/geschakeld,441,23092.66999999999
+Esri stratified sample,original_report,tussenwoning/geschakeld,twee-onder-een-kap,4,77.738
+Esri stratified sample,original_report,twee-onder-een-kap,twee-onder-een-kap,450,1554.7939999999999
+Esri stratified sample,original_report,twee-onder-een-kap,vrijstaande woning,9,26.432
+Esri stratified sample,original_report,vrijstaande woning,tussenwoning/geschakeld,1,2.592
+Esri stratified sample,original_report,vrijstaande woning,vrijstaande woning,503,1404.214
+Esri stratified sample,residential_buffered_groups_wall_count,appartement,appartement,496,56355.51999999999
+Esri stratified sample,residential_buffered_groups_wall_count,appartement,hoekwoning,14,269.874
+Esri stratified sample,residential_buffered_groups_wall_count,appartement,tussenwoning/geschakeld,23,1206.534
+Esri stratified sample,residential_buffered_groups_wall_count,appartement,twee-onder-een-kap,4,20.09
+Esri stratified sample,residential_buffered_groups_wall_count,appartement,vrijstaande woning,37,102.83
+Esri stratified sample,residential_buffered_groups_wall_count,hoekwoning,appartement,1,113.62
+Esri stratified sample,residential_buffered_groups_wall_count,hoekwoning,hoekwoning,497,6317.6680000000015
+Esri stratified sample,residential_buffered_groups_wall_count,hoekwoning,rijwoning,1,11.15
+Esri stratified sample,residential_buffered_groups_wall_count,hoekwoning,tussenwoning/geschakeld,2,53.458
+Esri stratified sample,residential_buffered_groups_wall_count,hoekwoning,twee-onder-een-kap,17,61.059999999999995
+Esri stratified sample,residential_buffered_groups_wall_count,hoekwoning,vrijstaande woning,7,94.46
+Esri stratified sample,residential_buffered_groups_wall_count,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,residential_buffered_groups_wall_count,tussenwoning/geschakeld,hoekwoning,6,273.44
+Esri stratified sample,residential_buffered_groups_wall_count,tussenwoning/geschakeld,tussenwoning/geschakeld,444,23126.11999999999
+Esri stratified sample,residential_buffered_groups_wall_count,tussenwoning/geschakeld,twee-onder-een-kap,2,55.437999999999995
+Esri stratified sample,residential_buffered_groups_wall_count,twee-onder-een-kap,twee-onder-een-kap,450,1554.7939999999999
+Esri stratified sample,residential_buffered_groups_wall_count,twee-onder-een-kap,vrijstaande woning,9,26.432
+Esri stratified sample,residential_buffered_groups_wall_count,vrijstaande woning,hoekwoning,1,1.0
+Esri stratified sample,residential_buffered_groups_wall_count,vrijstaande woning,rijwoning,6,7.5920000000000005
+Esri stratified sample,residential_buffered_groups_wall_count,vrijstaande woning,twee-onder-een-kap,3,3.0
+Esri stratified sample,residential_buffered_groups_wall_count,vrijstaande woning,vrijstaande woning,494,1395.214
+Esri stratified sample,filtered_exact,appartement,appartement,496,56355.51999999999
+Esri stratified sample,filtered_exact,appartement,hoekwoning,12,133.8
+Esri stratified sample,filtered_exact,appartement,tussenwoning/geschakeld,26,1363.9080000000001
+Esri stratified sample,filtered_exact,appartement,twee-onder-een-kap,6,17.88
+Esri stratified sample,filtered_exact,appartement,vrijstaande woning,34,83.74
+Esri stratified sample,filtered_exact,hoekwoning,appartement,1,113.62
+Esri stratified sample,filtered_exact,hoekwoning,hoekwoning,472,5262.800000000002
+Esri stratified sample,filtered_exact,hoekwoning,tussenwoning/geschakeld,23,1206.534
+Esri stratified sample,filtered_exact,hoekwoning,twee-onder-een-kap,15,52.86999999999999
+Esri stratified sample,filtered_exact,hoekwoning,vrijstaande woning,14,15.592
+Esri stratified sample,filtered_exact,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,filtered_exact,tussenwoning/geschakeld,hoekwoning,4,44.6
+Esri stratified sample,filtered_exact,tussenwoning/geschakeld,tussenwoning/geschakeld,446,23396.26799999999
+Esri stratified sample,filtered_exact,tussenwoning/geschakeld,twee-onder-een-kap,2,14.13
+Esri stratified sample,filtered_exact,twee-onder-een-kap,hoekwoning,6,66.9
+Esri stratified sample,filtered_exact,twee-onder-een-kap,tussenwoning/geschakeld,3,157.374
+Esri stratified sample,filtered_exact,twee-onder-een-kap,twee-onder-een-kap,449,1354.3599999999997
+Esri stratified sample,filtered_exact,twee-onder-een-kap,vrijstaande woning,1,2.592
+Esri stratified sample,filtered_exact,vrijstaande woning,hoekwoning,1,11.15
+Esri stratified sample,filtered_exact,vrijstaande woning,tussenwoning/geschakeld,2,104.916
+Esri stratified sample,filtered_exact,vrijstaande woning,twee-onder-een-kap,22,65.55999999999999
+Esri stratified sample,filtered_exact,vrijstaande woning,vrijstaande woning,479,1225.1799999999996
+Esri stratified sample,buffer_5cm,appartement,appartement,496,56355.51999999999
+Esri stratified sample,buffer_5cm,appartement,hoekwoning,14,135.80000000000004
+Esri stratified sample,buffer_5cm,appartement,tussenwoning/geschakeld,26,1363.9080000000001
+Esri stratified sample,buffer_5cm,appartement,twee-onder-een-kap,7,20.86
+Esri stratified sample,buffer_5cm,appartement,vrijstaande woning,31,78.75999999999999
+Esri stratified sample,buffer_5cm,hoekwoning,appartement,1,113.62
+Esri stratified sample,buffer_5cm,hoekwoning,hoekwoning,483,5283.950000000003
+Esri stratified sample,buffer_5cm,hoekwoning,tussenwoning/geschakeld,26,1209.534
+Esri stratified sample,buffer_5cm,hoekwoning,twee-onder-een-kap,14,41.71999999999999
+Esri stratified sample,buffer_5cm,hoekwoning,vrijstaande woning,1,2.592
+Esri stratified sample,buffer_5cm,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,buffer_5cm,tussenwoning/geschakeld,hoekwoning,2,22.3
+Esri stratified sample,buffer_5cm,tussenwoning/geschakeld,tussenwoning/geschakeld,449,23429.717999999993
+Esri stratified sample,buffer_5cm,tussenwoning/geschakeld,twee-onder-een-kap,1,2.98
+Esri stratified sample,buffer_5cm,twee-onder-een-kap,hoekwoning,6,66.9
+Esri stratified sample,buffer_5cm,twee-onder-een-kap,tussenwoning/geschakeld,3,157.374
+Esri stratified sample,buffer_5cm,twee-onder-een-kap,twee-onder-een-kap,449,1354.3599999999997
+Esri stratified sample,buffer_5cm,twee-onder-een-kap,vrijstaande woning,1,2.592
+Esri stratified sample,buffer_5cm,vrijstaande woning,hoekwoning,4,14.15
+Esri stratified sample,buffer_5cm,vrijstaande woning,tussenwoning/geschakeld,2,104.916
+Esri stratified sample,buffer_5cm,vrijstaande woning,twee-onder-een-kap,24,71.52
+Esri stratified sample,buffer_5cm,vrijstaande woning,vrijstaande woning,474,1216.2199999999998
+Esri stratified sample,buffer_10cm,appartement,appartement,496,56355.51999999999
+Esri stratified sample,buffer_10cm,appartement,hoekwoning,13,134.80000000000004
+Esri stratified sample,buffer_10cm,appartement,tussenwoning/geschakeld,27,1364.9080000000001
+Esri stratified sample,buffer_10cm,appartement,twee-onder-een-kap,7,20.86
+Esri stratified sample,buffer_10cm,appartement,vrijstaande woning,31,78.75999999999999
+Esri stratified sample,buffer_10cm,hoekwoning,appartement,1,113.62
+Esri stratified sample,buffer_10cm,hoekwoning,hoekwoning,482,5282.950000000003
+Esri stratified sample,buffer_10cm,hoekwoning,tussenwoning/geschakeld,27,1210.534
+Esri stratified sample,buffer_10cm,hoekwoning,twee-onder-een-kap,14,41.71999999999999
+Esri stratified sample,buffer_10cm,hoekwoning,vrijstaande woning,1,2.592
+Esri stratified sample,buffer_10cm,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,buffer_10cm,tussenwoning/geschakeld,hoekwoning,2,22.3
+Esri stratified sample,buffer_10cm,tussenwoning/geschakeld,tussenwoning/geschakeld,449,23429.717999999993
+Esri stratified sample,buffer_10cm,tussenwoning/geschakeld,twee-onder-een-kap,1,2.98
+Esri stratified sample,buffer_10cm,twee-onder-een-kap,hoekwoning,6,66.9
+Esri stratified sample,buffer_10cm,twee-onder-een-kap,tussenwoning/geschakeld,4,168.524
+Esri stratified sample,buffer_10cm,twee-onder-een-kap,twee-onder-een-kap,448,1343.2099999999996
+Esri stratified sample,buffer_10cm,twee-onder-een-kap,vrijstaande woning,1,2.592
+Esri stratified sample,buffer_10cm,vrijstaande woning,hoekwoning,6,16.15
+Esri stratified sample,buffer_10cm,vrijstaande woning,tussenwoning/geschakeld,2,104.916
+Esri stratified sample,buffer_10cm,vrijstaande woning,twee-onder-een-kap,28,79.48000000000002
+Esri stratified sample,buffer_10cm,vrijstaande woning,vrijstaande woning,468,1206.2599999999998
+Esri stratified sample,buffer_20cm,appartement,appartement,496,56355.51999999999
+Esri stratified sample,buffer_20cm,appartement,hoekwoning,13,134.80000000000004
+Esri stratified sample,buffer_20cm,appartement,tussenwoning/geschakeld,28,1365.9080000000004
+Esri stratified sample,buffer_20cm,appartement,twee-onder-een-kap,7,20.86
+Esri stratified sample,buffer_20cm,appartement,vrijstaande woning,30,77.75999999999999
+Esri stratified sample,buffer_20cm,hoekwoning,appartement,1,113.62
+Esri stratified sample,buffer_20cm,hoekwoning,hoekwoning,480,5260.650000000002
+Esri stratified sample,buffer_20cm,hoekwoning,tussenwoning/geschakeld,29,1232.8340000000003
+Esri stratified sample,buffer_20cm,hoekwoning,twee-onder-een-kap,14,41.71999999999999
+Esri stratified sample,buffer_20cm,hoekwoning,vrijstaande woning,1,2.592
+Esri stratified sample,buffer_20cm,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,buffer_20cm,tussenwoning/geschakeld,hoekwoning,2,22.3
+Esri stratified sample,buffer_20cm,tussenwoning/geschakeld,tussenwoning/geschakeld,449,23429.717999999993
+Esri stratified sample,buffer_20cm,tussenwoning/geschakeld,twee-onder-een-kap,1,2.98
+Esri stratified sample,buffer_20cm,twee-onder-een-kap,hoekwoning,7,78.05000000000001
+Esri stratified sample,buffer_20cm,twee-onder-een-kap,tussenwoning/geschakeld,4,168.524
+Esri stratified sample,buffer_20cm,twee-onder-een-kap,twee-onder-een-kap,447,1332.06
+Esri stratified sample,buffer_20cm,twee-onder-een-kap,vrijstaande woning,1,2.592
+Esri stratified sample,buffer_20cm,vrijstaande woning,hoekwoning,11,21.15
+Esri stratified sample,buffer_20cm,vrijstaande woning,tussenwoning/geschakeld,4,106.916
+Esri stratified sample,buffer_20cm,vrijstaande woning,twee-onder-een-kap,29,86.42000000000002
+Esri stratified sample,buffer_20cm,vrijstaande woning,vrijstaande woning,460,1192.3199999999997
+Esri stratified sample,wall_filtered,appartement,appartement,496,56355.51999999999
+Esri stratified sample,wall_filtered,appartement,hoekwoning,13,134.80000000000004
+Esri stratified sample,wall_filtered,appartement,tussenwoning/geschakeld,27,1364.9080000000001
+Esri stratified sample,wall_filtered,appartement,twee-onder-een-kap,7,20.86
+Esri stratified sample,wall_filtered,appartement,vrijstaande woning,31,78.75999999999999
+Esri stratified sample,wall_filtered,hoekwoning,appartement,1,113.62
+Esri stratified sample,wall_filtered,hoekwoning,hoekwoning,482,5314.108000000002
+Esri stratified sample,wall_filtered,hoekwoning,tussenwoning/geschakeld,25,1157.076
+Esri stratified sample,wall_filtered,hoekwoning,twee-onder-een-kap,14,41.71999999999999
+Esri stratified sample,wall_filtered,hoekwoning,vrijstaande woning,3,24.892
+Esri stratified sample,wall_filtered,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,wall_filtered,tussenwoning/geschakeld,hoekwoning,2,22.3
+Esri stratified sample,wall_filtered,tussenwoning/geschakeld,tussenwoning/geschakeld,449,23429.717999999993
+Esri stratified sample,wall_filtered,tussenwoning/geschakeld,twee-onder-een-kap,1,2.98
+Esri stratified sample,wall_filtered,twee-onder-een-kap,hoekwoning,6,66.9
+Esri stratified sample,wall_filtered,twee-onder-een-kap,tussenwoning/geschakeld,3,157.374
+Esri stratified sample,wall_filtered,twee-onder-een-kap,twee-onder-een-kap,449,1354.3599999999997
+Esri stratified sample,wall_filtered,twee-onder-een-kap,vrijstaande woning,1,2.592
+Esri stratified sample,wall_filtered,vrijstaande woning,hoekwoning,5,15.15
+Esri stratified sample,wall_filtered,vrijstaande woning,tussenwoning/geschakeld,2,104.916
+Esri stratified sample,wall_filtered,vrijstaande woning,twee-onder-een-kap,24,67.56
+Esri stratified sample,wall_filtered,vrijstaande woning,vrijstaande woning,473,1219.1799999999998
+Esri stratified sample,wall_residential,appartement,appartement,496,56355.51999999999
+Esri stratified sample,wall_residential,appartement,hoekwoning,14,269.874
+Esri stratified sample,wall_residential,appartement,tussenwoning/geschakeld,23,1206.534
+Esri stratified sample,wall_residential,appartement,twee-onder-een-kap,4,20.09
+Esri stratified sample,wall_residential,appartement,vrijstaande woning,37,102.83
+Esri stratified sample,wall_residential,hoekwoning,appartement,1,113.62
+Esri stratified sample,wall_residential,hoekwoning,hoekwoning,496,6265.210000000001
+Esri stratified sample,wall_residential,hoekwoning,tussenwoning/geschakeld,2,53.458
+Esri stratified sample,wall_residential,hoekwoning,twee-onder-een-kap,17,102.368
+Esri stratified sample,wall_residential,hoekwoning,vrijstaande woning,9,116.76
+Esri stratified sample,wall_residential,tussenwoning/geschakeld,appartement,3,340.86
+Esri stratified sample,wall_residential,tussenwoning/geschakeld,hoekwoning,7,284.59000000000003
+Esri stratified sample,wall_residential,tussenwoning/geschakeld,tussenwoning/geschakeld,443,23114.96999999999
+Esri stratified sample,wall_residential,tussenwoning/geschakeld,twee-onder-een-kap,2,55.437999999999995
+Esri stratified sample,wall_residential,twee-onder-een-kap,twee-onder-een-kap,450,1554.7939999999999
+Esri stratified sample,wall_residential,twee-onder-een-kap,vrijstaande woning,9,26.432
+Esri stratified sample,wall_residential,vrijstaande woning,hoekwoning,1,1.0
+Esri stratified sample,wall_residential,vrijstaande woning,twee-onder-een-kap,3,3.0
+Esri stratified sample,wall_residential,vrijstaande woning,vrijstaande woning,500,1402.8059999999998
