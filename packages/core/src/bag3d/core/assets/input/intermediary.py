@@ -184,9 +184,9 @@ def bag_building_type(
 ) -> Output[PostgresTableIdentifier]:
     """Classify BAG buildings into dwelling types (woningtypen).
 
-    Groups all residential BAG footprints using 10 cm buffers and counts
-    neighbors by shared boundary proximity. Returns types for the filtered
-    reconstruction input using the single- and multi-residential-VBO views.
+    Uses the same 3 m boundary-proximity rule to group residential BAG
+    footprints and count their neighbors. Returns types for filtered buildings
+    using the single- and multi-residential-VBO views.
     """
     new_table = PostgresTableIdentifier(RECONSTRUCTION_INPUT_SCHEMA, "woningtypen")
     pand_vbo_single = PostgresTableIdentifier(

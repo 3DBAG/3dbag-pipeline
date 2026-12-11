@@ -17,14 +17,8 @@ ANALYZE pg_temp.woningtypen_residential;
 DROP TABLE IF EXISTS ${new_table} CASCADE;
 
 CREATE TABLE ${new_table} AS
-WITH clusters AS (
-    SELECT fid, ST_ClusterIntersectingWin(buffered) OVER () AS cluster
-    FROM pg_temp.woningtypen_residential
-), cluster_sizes AS (
-    SELECT fid, count(*) OVER (PARTITION BY cluster) AS cluster_size
-    FROM clusters
-), neighbor_pairs AS (
-    -- Require at least 1 m of each boundary within 10 cm of the other
+WITH neighbor_pairs AS (
+    -- Require at least 3 m of each boundary within 10 cm of the other
     -- footprint. Exclude overlaps over 10% of the smaller footprint.
     SELECT a.fid AS a_fid, b.fid AS b_fid
     FROM pg_temp.woningtypen_residential AS a
@@ -32,35 +26,37 @@ WITH clusters AS (
       ON a.fid < b.fid
      AND a.identificatie <> b.identificatie
      AND ST_Intersects(a.buffered, b.buffered)
-    WHERE ST_Length(ST_Intersection(ST_Boundary(a.geometrie), b.buffered)) >= 1.0
-      AND ST_Length(ST_Intersection(ST_Boundary(b.geometrie), a.buffered)) >= 1.0
+    WHERE ST_Length(ST_Intersection(ST_Boundary(a.geometrie), b.buffered)) >= 3.0
+      AND ST_Length(ST_Intersection(ST_Boundary(b.geometrie), a.buffered)) >= 3.0
       AND ST_Area(ST_Intersection(a.geometrie, b.geometrie))
           <= 0.10 * LEAST(ST_Area(a.geometrie), ST_Area(b.geometrie))
 ), neighbor_counts AS (
-    SELECT endpoint.fid, count(*) AS neighbor_count
+    SELECT endpoint.fid, count(*) AS neighbor_count,
+           min(endpoint.neighbor_fid) AS first_neighbor_fid
     FROM neighbor_pairs
-    CROSS JOIN LATERAL (VALUES (a_fid), (b_fid)) AS endpoint(fid)
+    CROSS JOIN LATERAL (VALUES (a_fid, b_fid), (b_fid, a_fid)) AS endpoint(fid, neighbor_fid)
     GROUP BY endpoint.fid
 )
 SELECT p.identificatie,
        CASE
-           WHEN c.cluster_size = 1 THEN 'vrijstaande woning'
-           WHEN c.cluster_size = 2 THEN 'twee-onder-een-kap'
-           WHEN n.neighbor_count = 1 THEN 'hoekwoning'
+           WHEN n.neighbor_count IS NULL THEN 'vrijstaande woning'
            WHEN n.neighbor_count > 1 THEN 'tussenwoning/geschakeld'
-           ELSE 'rijwoning'
+           -- With one neighbor each, the two buildings form an isolated pair.
+           WHEN neighbor.neighbor_count = 1 THEN 'twee-onder-een-kap'
+           ELSE 'hoekwoning'
        END AS woningtypering,
        p.fid
-FROM cluster_sizes AS c
-JOIN ${bag_pand_filtered} AS p USING (fid)
+FROM ${bag_pand_filtered} AS p
 JOIN ${pand_vbo_single} AS pv USING (identificatie)
-LEFT JOIN neighbor_counts AS n USING (fid)
+LEFT JOIN neighbor_counts AS n ON n.fid = p.fid
+LEFT JOIN neighbor_counts AS neighbor
+    ON n.neighbor_count = 1 AND neighbor.fid = n.first_neighbor_fid
 UNION
 SELECT DISTINCT p.identificatie, 'appartement' AS woningtypering, p.fid
 FROM ${bag_pand_filtered} AS p
          INNER JOIN ${pand_vbo_multi} AS pv USING (identificatie);
 
-COMMENT ON TABLE ${new_table} IS 'Dwelling types for filtered BAG buildings with residential VBOs. Residential BAG footprints are grouped by 10 cm buffers, and neighbors are counted by shared boundary proximity.';
+COMMENT ON TABLE ${new_table} IS 'Dwelling types for filtered BAG buildings with residential VBOs. The same 3 m boundary-proximity rule defines building groups and neighbor counts.';
 
 ALTER TABLE ${new_table}
     ADD PRIMARY KEY (fid),
