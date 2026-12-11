@@ -48,7 +48,7 @@ dev = [
 
 [tool.uv.sources]
 pgutils = { git = "https://github.com/balazsdukai/pgutils.git", rev = "2026.1017" }
-bag3d-specs = { git = "https://github.com/3DBAG/3dbag-specs.git", rev = "5449b5663cc077b75bdfc001c51efa77f53d1d9c" }
+bag3d-specs = { git = "https://github.com/3DBAG/3dbag-specs.git", rev = "d00a3708e03ddc5ebfe36b96a33f37e5c3922c82" }
 
 [tool.pytest.ini_options]
 filterwarnings = [

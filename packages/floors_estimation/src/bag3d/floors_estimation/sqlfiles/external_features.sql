@@ -47,7 +47,7 @@ SELECT  p.identificatie
              WHEN bbt.b3_gebouwpositie = 'twee-onder-een-kap' THEN 0
              WHEN bbt.b3_gebouwpositie = 'vrijstaand' THEN 1
              WHEN bbt.b3_gebouwpositie = 'hoek' THEN 3
-             WHEN bbt.b3_gebouwpositie = 'rij' THEN 4
+             WHEN bbt.b3_gebouwpositie IN ('tussen', 'rij') THEN 4
          END AS buildingtype
 FROM lvbag.pandactueelbestaand p
 JOIN verblijfsobject_features v

@@ -42,7 +42,7 @@ SELECT p.identificatie,
        CASE
            WHEN r.fid IS NULL THEN NULL
            WHEN n.neighbor_count IS NULL THEN 'vrijstaand'
-           WHEN n.neighbor_count > 1 THEN 'rij'
+           WHEN n.neighbor_count > 1 THEN 'tussen'
            -- With one neighbor each, the two buildings form an isolated pair.
            WHEN neighbor.neighbor_count = 1 THEN 'twee-onder-een-kap'
            ELSE 'hoek'

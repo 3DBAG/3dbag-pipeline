@@ -16,7 +16,7 @@ from shapely import STRtree
 DETACHED = "vrijstaand"
 SEMI = "twee-onder-een-kap"
 END = "hoek"
-MID = "rij"
+MID = "tussen"
 APARTMENT = "appartement"
 CASES = (
     "NL.IMBAG.Pand.0363100012108961",
@@ -232,9 +232,12 @@ def main(source: Path, output: Path, experiments: bool = False) -> None:
         footprints, filtered, vbos, experiments
     )
     positions_3m = result["residential_wall_3m"][0]
-    position_mismatches = np.count_nonzero(filtered & (positions_3m != staged_position))
+    normalized_position = np.where(staged_position == "rij", MID, staged_position)
+    position_mismatches = np.count_nonzero(
+        filtered & (positions_3m != normalized_position)
+    )
     # Dwelling references and the floor model group multi-dwelling buildings.
-    stored = np.where(staged_counts > 1, APARTMENT, staged_position)
+    stored = np.where(staged_counts > 1, APARTMENT, normalized_position)
     result = {
         name: (np.where(vbos > 1, APARTMENT, position), size, degree)
         for name, (position, size, degree) in result.items()
