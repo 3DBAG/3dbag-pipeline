@@ -4,7 +4,7 @@ from logging import Logger
 
 from dagster import MarkdownMetadataValue, get_dagster_logger
 from pgutils import PostgresTableIdentifier, inject_parameters
-from psycopg.sql import SQL, Composed, Identifier, Literal
+from psycopg.sql import SQL, Composed, Identifier
 
 from bag3d.common.resources.database import DatabaseResource
 
@@ -158,18 +158,3 @@ def create_schema(computation_db: DatabaseResource, new_schema: str, logger: Log
     with conn.connect() as pg_conn:
         pg_conn.execute(lock_q, (new_schema,))
         pg_conn.execute(q)
-
-
-def table_exists(computation_db: DatabaseResource, table) -> bool:
-    """CHECKS IF TABLE EXISTS"""
-    query = SQL("""SELECT EXISTS (
-                   SELECT FROM
-                        pg_tables
-                   WHERE
-                        schemaname = {schema} AND
-                        tablename  = {table}
-                    );""").format(
-        schema=Literal(table.schema.str), table=Literal(table.table.str)
-    )
-    res = computation_db.connection.get_dict(query)
-    return res[0]["exists"]  # type: ignore[index]

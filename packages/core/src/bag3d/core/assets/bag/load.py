@@ -7,7 +7,7 @@ from bag3d.common.utils.database import (
     load_sql,
     postgrestable_from_query,
 )
-from bag3d.common.utils.lineage import table_inputs, table_output
+from bag3d.common.utils.lineage import input_references, references_metadata
 from dagster import (
     AssetExecutionContext,
     AutomationCondition,
@@ -90,28 +90,22 @@ def bag_verblijfsobjectactueelbestaand(
             "reference_date": reference_date,
         }
     )
-    with table_inputs(
-        context,
-        computation_db,
-        stage_bag_verblijfsobject=stage_bag_verblijfsobject,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
+    refs = input_references(context, "stage_bag_verblijfsobject")
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    computation_db.connection.send_query(
+        SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    computation_db.connection.send_query(
+        SQL("CREATE INDEX {} ON {} USING gist (geometrie)").format(
+            Identifier(f"{table_name}_geometrie_idx"), new_table.id
         )
-        computation_db.connection.send_query(
-            SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    computation_db.connection.send_query(
+        SQL("CREATE INDEX {} ON {} (identificatie)").format(
+            Identifier(f"{table_name}_identificatie_idx"), new_table.id
         )
-        computation_db.connection.send_query(
-            SQL("CREATE INDEX {} ON {} USING gist (geometrie)").format(
-                Identifier(f"{table_name}_geometrie_idx"), new_table.id
-            )
-        )
-        computation_db.connection.send_query(
-            SQL("CREATE INDEX {} ON {} (identificatie)").format(
-                Identifier(f"{table_name}_identificatie_idx"), new_table.id
-            )
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    )
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)
 
 
@@ -144,32 +138,26 @@ def bag_pandactueelbestaand(
             "reference_date": reference_date,
         }
     )
-    with table_inputs(
-        context,
-        computation_db,
-        stage_bag_pand=stage_bag_pand,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
+    refs = input_references(context, "stage_bag_pand")
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    computation_db.connection.send_query(
+        SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    geom_idx_name = f"{table_name}_geometrie_idx"
+    computation_db.connection.send_query(
+        SQL("CREATE INDEX {} ON {} USING gist (geometrie)").format(
+            Identifier(geom_idx_name), new_table.id
         )
-        computation_db.connection.send_query(
-            SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    computation_db.connection.send_query(
+        SQL("CREATE INDEX {} ON {} (identificatie)").format(
+            Identifier(f"{table_name}_identificatie_idx"), new_table.id
         )
-        geom_idx_name = f"{table_name}_geometrie_idx"
-        computation_db.connection.send_query(
-            SQL("CREATE INDEX {} ON {} USING gist (geometrie)").format(
-                Identifier(geom_idx_name), new_table.id
-            )
-        )
-        computation_db.connection.send_query(
-            SQL("CREATE INDEX {} ON {} (identificatie)").format(
-                Identifier(f"{table_name}_identificatie_idx"), new_table.id
-            )
-        )
-        computation_db.connection.send_query(
-            SQL("CLUSTER {} USING {}").format(new_table.id, Identifier(geom_idx_name))
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    )
+    computation_db.connection.send_query(
+        SQL("CLUSTER {} USING {}").format(new_table.id, Identifier(geom_idx_name))
+    )
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)
 
 

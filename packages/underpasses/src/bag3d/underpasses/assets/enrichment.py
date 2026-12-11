@@ -6,7 +6,6 @@ from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.database import create_schema, postgrestable_metadata
-from bag3d.common.utils.lineage import table_output
 from dagster import (
     AssetExecutionContext,
     AssetIn,
@@ -71,7 +70,6 @@ def heights(
         target,
         metadata={
             **postgrestable_metadata(computation_db, target),
-            **table_output(context, computation_db, target, []),
             **stats,
         },
     )

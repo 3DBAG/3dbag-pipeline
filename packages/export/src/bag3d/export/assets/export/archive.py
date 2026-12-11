@@ -3,10 +3,11 @@ import json
 import zipfile
 import zlib
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from fcntl import LOCK_EX, flock
+from hashlib import sha256
 from os import getenv
 from pathlib import Path
 from shutil import copyfileobj
@@ -25,14 +26,13 @@ from bag3d.common.utils.files import (
 )
 from bag3d.common.utils.lineage import (
     TOOLS,
+    artifact_files,
     artifact_metadata,
-    artifact_revision,
     executing,
     handoff_error,
     references_metadata,
     select_input,
     tool_version,
-    verify_artifact,
 )
 from dagster import (
     AssetExecutionContext,
@@ -106,11 +106,10 @@ def geopackage(
             quadtree_ref = select_input(context, export_key(QUADTREE))
             tiles_ref = select_input(context, export_key(GPKG))
             refs = [quadtree_ref, tiles_ref]
-            verify_artifact(context, quadtree_ref, merged_quadtree)
         tiles = _national_tile_paths(merged_quadtree, export_dir / tiles_dir.name)
         if refs:
             _, tiles_ref = refs
-            selected = verify_artifact(context, tiles_ref)
+            selected = artifact_files(context, tiles_ref)
             expected = {path for _, path in tiles}
             supplied = set(selected)
             if supplied != expected or len(supplied) != len(selected):
@@ -143,8 +142,6 @@ def geopackage(
                 **references_metadata(refs),
                 TOOLS: MetadataValue.json({"gdal": tool_version(runner, "ogr2ogr")}),
             }
-            for ref in refs:
-                verify_artifact(context, ref)
             staged_archive.replace(archive)
             metadata.update(artifact_metadata(archive))
     return Output(archive, metadata=metadata)
@@ -428,10 +425,8 @@ def compressed_tiles(
     if receipt and receipt["events"] == selected_ids:
         archives = [Path(path) for path in receipt["files"]]
         if all(path.is_file() for path in archives) and (
-            artifact_revision(path_tiles_dir, archives) == receipt["artifact"]
+            _archive_revision(path_tiles_dir, archives) == receipt["artifact"]
         ):
-            verify_artifact(context, refs[0], export_index)
-            verify_artifact(context, refs[1])
             _remove_sources(tile_ids, path_tiles_dir, receipt["sources"])
             return _archive_output(
                 path_tiles_dir,
@@ -441,17 +436,17 @@ def compressed_tiles(
                 receipt["missing"],
                 refs,
             )
-        # Rebuild from source files only if they still match the selected materializations.
 
     logger.info("Compressing %d indexed tiles from %s", len(tile_ids), export_index)
     source_paths = {}
     for ref in refs:
-        selected = verify_artifact(
-            context, ref, export_index if ref == refs[0] else None
-        )
         if ref.asset_key[-1] in (CITYJSON, GPKG, IFC, OBJ):
             source_paths.update(
-                {str(path): artifact_revision(path)["revision"] for path in selected}
+                {
+                    str(path): _archive_revision(path, (path,))["revision"]
+                    for path in artifact_files(context, ref)
+                    if path.is_file()
+                }
             )
 
     if refs:
@@ -482,13 +477,11 @@ def compressed_tiles(
         if fmt.target.is_file()
     ]
     if refs:
-        for ref in refs:
-            verify_artifact(context, ref)
         write_json_atomic(
             receipt_path,
             {
                 "events": selected_ids,
-                "artifact": artifact_revision(path_tiles_dir, archives),
+                "artifact": _archive_revision(path_tiles_dir, archives),
                 "files": [str(path) for path in archives],
                 "sources": source_paths,
                 "missing": dict(missing_counts),
@@ -500,6 +493,19 @@ def compressed_tiles(
     )
 
 
+def _archive_revision(path: Path, files: Iterable[Path]) -> dict[str, str]:
+    """Track files that a compression retry can reuse or safely remove."""
+    digest = sha256()
+    for entry in sorted(files):
+        stat = entry.stat()
+        digest.update(
+            json.dumps(
+                [str(entry.absolute()), stat.st_size, stat.st_mtime_ns, stat.st_ino]
+            ).encode()
+        )
+    return {"path": str(path.absolute()), "revision": digest.hexdigest()}
+
+
 def _remove_sources(
     tile_ids: list[str], tiles_dir: Path, revisions: dict[str, str]
 ) -> None:
@@ -508,7 +514,8 @@ def _remove_sources(
             for path in fmt.candidates:
                 if (
                     path.is_file()
-                    and revisions.get(str(path)) == artifact_revision(path)["revision"]
+                    and revisions.get(str(path))
+                    == _archive_revision(path, (path,))["revision"]
                 ):
                     path.unlink()
 

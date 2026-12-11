@@ -198,11 +198,16 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
     from bag3d.common.utils.lineage import (
         INPUTS,
         RECONSTRUCTION,
-        TABLE,
         files_metadata,
         sha256_file,
     )
-    from dagster import AssetKey, AssetMaterialization, DagsterInstance, materialize
+    from dagster import (
+        AssetKey,
+        AssetMaterialization,
+        DagsterInstance,
+        MetadataValue,
+        materialize,
+    )
 
     root = tmp_path / "stages" / "reconstruction"
     tiles = {
@@ -226,31 +231,26 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
             area_roof_sloped=0.0,
         ),
     )
-    db = MagicMock(host="db", port=5432, dbname="test")
-    db.connection.get_query.return_value = [("101", "102")]
+    db = MagicMock()
     db.connection.get_dict.return_value = []
     adjacency = AssetKey(["input", "intermediary", "bag_adjacency"])
     with DagsterInstance.ephemeral() as instance:
-        instance.report_runless_asset_event(
-            AssetMaterialization(
-                adjacency,
-                metadata={
-                    TABLE: {
-                        "database": "db:5432/test",
-                        "table": "reconstruction_input.bag_adjacency",
-                        "oid": "101",
-                        "filenode": "102",
-                    }
-                },
-            )
-        )
+        instance.report_runless_asset_event(AssetMaterialization(adjacency))
         selected = {}
-        for tile in list(tiles)[:2]:
+        for index, tile in enumerate(list(tiles)[:2]):
+            metadata = files_metadata([paths[tile]])
+            if index == 0:
+                # Existing materializations recorded a digest for each path.
+                metadata = {
+                    "output files": MetadataValue.json(
+                        {str(paths[tile]): sha256_file(paths[tile])}
+                    )
+                }
             instance.report_runless_asset_event(
                 AssetMaterialization(
                     RECONSTRUCTION,
                     partition=tile,
-                    metadata=files_metadata([paths[tile]]),
+                    metadata=metadata,
                 )
             )
             from dagster import AssetRecordsFilter
@@ -294,17 +294,11 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
             partition: ref["storage_id"] for partition, ref in refs.items()
         } == selected
         for partition, ref in refs.items():
-            assert ref["output"]["output files"] == {
-                str(paths[partition]): sha256_file(paths[partition])
-            }
+            assert list(ref["output"]["output files"]) == [str(paths[partition])]
         assert len(result.output_for_node("building_surfaces")) == 2
+        db.connection.get_query.assert_not_called()
 
-        paths[next(iter(selected))].write_text("replaced", encoding="utf-8")
         import pytest
 
-        with pytest.raises(
-            ValueError, match="Selected input file is missing or changed"
-        ):
-            run(selected)
         with pytest.raises(ValueError, match="Missing materialization.*10/434/718"):
             run({**selected, "10/434/718": max(selected.values()) + 100})

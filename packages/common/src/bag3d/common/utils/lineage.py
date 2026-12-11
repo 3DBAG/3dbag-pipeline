@@ -1,9 +1,9 @@
-"""Resolve and verify release handoffs against the Dagster event log."""
+"""Record release provenance from the Dagster event log."""
 
 import json
 import os
 from collections.abc import Iterable, Iterator
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from hashlib import file_digest, sha256
 from pathlib import Path
@@ -16,19 +16,15 @@ from dagster import (
     AssetRecordsFilter,
     DagsterInstance,
     EventLogRecord,
+    JsonMetadataValue,
     MetadataValue,
 )
 from dagster._core.execution.context.invocation import DirectAssetExecutionContext
-from dagster import JsonMetadataValue
-from pgutils import PostgresTableIdentifier
-from psycopg.sql import SQL, Literal
 
-from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.executables import CommandRunner
 
 INPUTS = "release inputs"
 FILES = "output files"
-TABLE = "table revision"
 TOOLS = "tool versions"
 POINT_CLOUD_SOURCES = "point cloud sources"
 ARTIFACT = "output artifact"
@@ -82,7 +78,8 @@ class MaterializationRef:
             {
                 key: value.value
                 for key, value in materialization.metadata.items()
-                if key in {FILES, TABLE, ARTIFACT, "output value"}
+                # Include historical metadata so saved references still resolve.
+                if key in {FILES, ARTIFACT, "table revision", "output value"}
             },
         )
 
@@ -156,6 +153,21 @@ def select_input(
     return reference
 
 
+def input_references(
+    context: AssetExecutionContext, *inputs: str | AssetKey
+) -> list[MaterializationRef]:
+    """Record the Dagster events for named inputs or declared dependency keys."""
+    if not executing(context):
+        return []
+    return [
+        select_input(
+            context,
+            context.asset_key_for_input(item) if isinstance(item, str) else item,
+        )
+        for item in inputs
+    ]
+
+
 def references_metadata(refs: Iterable[MaterializationRef]) -> dict[str, MetadataValue]:
     return {INPUTS: MetadataValue.json([asdict(ref) for ref in refs])}
 
@@ -208,17 +220,13 @@ def sha256_file(path: Path) -> str:
 
 
 def files_metadata(paths: Iterable[Path]) -> dict[str, MetadataValue]:
-    return {
-        FILES: MetadataValue.json(
-            {str(path.absolute()): sha256_file(path) for path in sorted(set(paths))}
-        )
-    }
+    return {FILES: MetadataValue.json(sorted({str(path.absolute()) for path in paths}))}
 
 
 def selected_files(
     context: AssetExecutionContext, refs: Iterable[MaterializationRef]
-) -> dict[Path, str]:
-    files = {}
+) -> set[Path]:
+    files = set()
     for ref in refs:
         if FILES not in ref.output:
             raise handoff_error(
@@ -226,21 +234,15 @@ def selected_files(
                 f"Missing output files for {'/'.join(ref.asset_key)} "
                 f"partition {ref.partition!r}, event {ref.storage_id}",
             )
-        for path, digest in ref.output[FILES].items():
-            if Path(path) in files:
+        # Older materializations stored a path-to-digest mapping.
+        for filename in ref.output[FILES]:
+            path = Path(filename)
+            if path in files:
                 raise handoff_error(
                     context, f"Multiple selected materializations provide {path}"
                 )
-            files[Path(path)] = digest
+            files.add(path)
     return files
-
-
-def verify_files(context: AssetExecutionContext, files: dict[Path, str]) -> None:
-    for path, digest in files.items():
-        if not path.is_file() or sha256_file(path) != digest:
-            raise handoff_error(
-                context, f"Selected input file is missing or changed: {path}"
-            )
 
 
 def reconstruction_refs(
@@ -265,98 +267,33 @@ def reconstruction_refs(
     ]
 
 
-def table_revision(db: DatabaseResource, table: PostgresTableIdentifier) -> dict:
-    # Pipeline tables are replaced by DROP/CREATE or rewritten by TRUNCATE/CLUSTER.
-    # OID and filenode detect those replacements.
-    rows = db.connection.get_query(
-        SQL(
-            "SELECT oid::text, pg_relation_filenode(oid)::text "
-            "FROM pg_class WHERE oid = to_regclass({})"
-        ).format(Literal(str(table)))
-    )
-    if not rows:
-        raise ValueError(f"Missing table {table}")
-    return {
-        "database": f"{db.host}:{db.port}/{db.dbname}",
-        "table": str(table),
-        "oid": rows[0][0],
-        "filenode": rows[0][1],
-    }
-
-
-def verify_table(
-    context: AssetExecutionContext,
-    ref: MaterializationRef,
-    db: DatabaseResource,
-    table: PostgresTableIdentifier,
-) -> None:
-    expected = ref.output.get(TABLE)
-    if expected is None or expected != table_revision(db, table):
-        raise handoff_error(
-            context,
-            f"Table {table} does not match {'/'.join(ref.asset_key)} "
-            f"event {ref.storage_id}. Rerun the table handoff.",
-        )
-
-
 def artifact_metadata(
     path: Path, files: Iterable[Path] | None = None
 ) -> dict[str, MetadataValue]:
-    """Record the selected artifact files and the revision at the handoff."""
-    path = path.absolute()
-    selected = list(files) if files is not None else artifact_files(path)
-    digest = artifact_revision(path, selected)
-    metadata: dict[str, MetadataValue] = {ARTIFACT: MetadataValue.json(digest)}
+    """Record where to find an artifact and its files."""
+    metadata: dict[str, MetadataValue] = {
+        ARTIFACT: MetadataValue.json({"path": str(path.absolute())})
+    }
     if files is not None:
         metadata["artifact files"] = MetadataValue.json(
-            [str(entry.absolute()) for entry in selected]
+            [str(entry.absolute()) for entry in files]
         )
     return metadata
 
 
-def artifact_revision(
-    path: Path, selected: Iterable[Path] | None = None
-) -> dict[str, str]:
-    digest = sha256()
-    for entry in sorted(selected if selected is not None else artifact_files(path)):
-        stat = entry.stat()
-        digest.update(
-            json.dumps(
-                [str(entry.absolute()), stat.st_size, stat.st_mtime_ns, stat.st_ino]
-            ).encode()
-        )
-    return {"path": str(path.absolute()), "revision": digest.hexdigest()}
-
-
-def artifact_files(path: Path) -> list[Path]:
-    return (
-        [entry for entry in path.rglob("*") if entry.is_file()]
-        if path.is_dir()
-        else [path]
-    )
-
-
-def verify_artifact(
-    context: AssetExecutionContext, ref: MaterializationRef, path: Path | None = None
+def artifact_files(
+    context: AssetExecutionContext, ref: MaterializationRef
 ) -> list[Path]:
     if ARTIFACT not in ref.output:
         raise handoff_error(
             context,
-            f"Missing artifact revision on {'/'.join(ref.asset_key)} "
+            f"Missing artifact path on {'/'.join(ref.asset_key)} "
             f"event {ref.storage_id}",
-        )
-    revision = ref.output[ARTIFACT]
-    expected_path = Path(revision["path"])
-    if path is not None and path.absolute() != expected_path:
-        raise handoff_error(
-            context,
-            f"Loaded {path} differs from {expected_path} on event {ref.storage_id}",
         )
     event = ref.resolve(context.instance)
     materialization = event.asset_materialization
     assert materialization is not None
     listed = materialization.metadata.get("artifact files")
-    files = None
     if listed is not None:
         if not isinstance(listed, JsonMetadataValue) or not isinstance(
             listed.value, list
@@ -364,18 +301,13 @@ def verify_artifact(
             raise handoff_error(
                 context, f"Invalid artifact file list on event {ref.storage_id}"
             )
-        files = [Path(item) for item in listed.value]
-    try:
-        actual = artifact_revision(expected_path, files)
-    except OSError as exc:
-        raise handoff_error(
-            context, f"Artifact for event {ref.storage_id} is missing: {exc.filename}"
-        ) from exc
-    if actual != revision:
-        raise handoff_error(
-            context, f"Artifact {expected_path} changed since event {ref.storage_id}"
-        )
-    return files if files is not None else artifact_files(expected_path)
+        return [Path(item) for item in listed.value]
+    path = Path(ref.output[ARTIFACT]["path"])
+    return (
+        [entry for entry in path.rglob("*") if entry.is_file()]
+        if path.is_dir()
+        else [path]
+    )
 
 
 @contextmanager
@@ -386,7 +318,6 @@ def file_selection(
 ) -> Iterator[Path]:
     """Expose exactly the selected files to directory readers and native indexes."""
     files = selected_files(context, refs)
-    verify_files(context, files)
     with TemporaryDirectory(prefix=".release-input-", dir=root.parent) as directory:
         snapshot = Path(directory)
         for path in files:
@@ -395,46 +326,7 @@ def file_selection(
             destination = snapshot / path.relative_to(root)
             destination.parent.mkdir(parents=True, exist_ok=True)
             os.link(path, destination)
-        verify_files(
-            context,
-            {
-                snapshot / path.relative_to(root): digest
-                for path, digest in files.items()
-            },
-        )
         yield snapshot
-        verify_files(context, files)
-
-
-def table_inputs(
-    context: AssetExecutionContext,
-    db: DatabaseResource,
-    **inputs: PostgresTableIdentifier,
-):
-    """Select and verify table inputs before and after the consuming step."""
-    if not executing(context):
-        return nullcontext([])
-    tables = {
-        context.asset_key_for_input(name): table for name, table in inputs.items()
-    }
-    return selected_tables(context, db, tables)
-
-
-@contextmanager
-def selected_tables(
-    context: AssetExecutionContext,
-    db: DatabaseResource,
-    tables: dict[AssetKey, PostgresTableIdentifier],
-) -> Iterator[list[MaterializationRef]]:
-    if not executing(context):
-        yield []
-        return
-    refs = [select_input(context, key) for key in tables]
-    for ref, table in zip(refs, tables.values(), strict=True):
-        verify_table(context, ref, db, table)
-    yield refs
-    for ref, table in zip(refs, tables.values(), strict=True):
-        verify_table(context, ref, db, table)
 
 
 def tool_version(
@@ -445,41 +337,3 @@ def tool_version(
     except (OSError, RuntimeError, ValueError):
         return None
     return (version.strip() or None) if isinstance(version, str) else None
-
-
-def table_output(
-    context: AssetExecutionContext,
-    db: DatabaseResource,
-    table: PostgresTableIdentifier,
-    refs: Iterable[MaterializationRef],
-) -> dict[str, MetadataValue]:
-    if not executing(context):
-        return {}
-    return {
-        TABLE: MetadataValue.json(table_revision(db, table)),
-        **references_metadata(refs),
-    }
-
-
-@contextmanager
-def extract_input(
-    context: AssetExecutionContext, input_name: str, extract: Path
-) -> Iterator[list[MaterializationRef]]:
-    if not executing(context):
-        yield []
-        return
-    ref = select_input(context, context.asset_key_for_input(input_name))
-    files = selected_files(context, [ref])
-    path = extract.absolute()
-    actual = (
-        {entry for entry in path.rglob("*") if entry.is_file()}
-        if path.is_dir()
-        else {path}
-    )
-    if set(files) != actual:
-        raise handoff_error(
-            context, f"Extract {path} does not match event {ref.storage_id}"
-        )
-    verify_files(context, files)
-    yield [ref]
-    verify_files(context, files)

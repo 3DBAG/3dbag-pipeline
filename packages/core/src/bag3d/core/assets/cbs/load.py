@@ -11,14 +11,7 @@ from bag3d.common.utils.database import (
     drop_table,
     postgrestable_metadata,
 )
-from bag3d.common.utils.lineage import (
-    executing,
-    extract_input,
-    handoff_error,
-    json_fingerprint,
-    select_input,
-    table_output,
-)
+from bag3d.common.utils.lineage import input_references, references_metadata
 from dagster import (
     AssetExecutionContext,
     AutomationCondition,
@@ -110,16 +103,7 @@ def cbs_key_figures(
     table = PostgresTableIdentifier(CBS_SCHEMA, table_name)
     drop_table(computation_db, table, logger=logger)
 
-    refs = []
-    if executing(context):
-        ref = select_input(
-            context, context.asset_key_for_input("extract_cbs_key_figures")
-        )
-        if ref.output.get("output value") != json_fingerprint(extract_cbs_key_figures):
-            raise handoff_error(
-                context, f"Loaded CBS key figures differ from event {ref.storage_id}"
-            )
-        refs.append(ref)
+    refs = input_references(context, "extract_cbs_key_figures")
     _load_records_to_postgres(computation_db, extract_cbs_key_figures, table)
 
     computation_db.connection.send_query(
@@ -136,7 +120,7 @@ def cbs_key_figures(
     )
 
     metadata = postgrestable_metadata(computation_db, table)
-    metadata.update(table_output(context, computation_db, table, refs))
+    metadata.update(references_metadata(refs))
     return Output(table, metadata=metadata)
 
 
@@ -160,22 +144,20 @@ def cbs_buurten(
 
     cmd = '{exe} --config PG_USE_COPY=YES -overwrite -nln {new_table} -lco UNLOGGED=ON -lco SPATIAL_INDEX=NONE -lco GEOMETRY_NAME=geom -f PostgreSQL PG:"{dsn}" "{local_path}" buurten'
 
-    with extract_input(
-        context, "extract_cbs_buurtkaart", extract_cbs_buurtkaart
-    ) as refs:
-        result = gdal.runner.run(
-            cmd,
-            exe_name="ogr2ogr",
-            kwargs={
-                "new_table": new_table,
-                "dsn": computation_db.connection.dsn,
-            },
-            local_path=extract_cbs_buurtkaart,
-            logger=logger,
-        )
+    refs = input_references(context, "extract_cbs_buurtkaart")
+    result = gdal.runner.run(
+        cmd,
+        exe_name="ogr2ogr",
+        kwargs={
+            "new_table": new_table,
+            "dsn": computation_db.connection.dsn,
+        },
+        local_path=extract_cbs_buurtkaart,
+        logger=logger,
+    )
 
-        if not result.success:
-            raise RuntimeError(f"ogr2ogr failed loading buurtkaart: {result.stderr}")
+    if not result.success:
+        raise RuntimeError(f"ogr2ogr failed loading buurtkaart: {result.stderr}")
 
     # Add spatial index
     computation_db.connection.send_query(
@@ -196,5 +178,5 @@ def cbs_buurten(
     )
 
     metadata = postgrestable_metadata(computation_db, new_table)
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)

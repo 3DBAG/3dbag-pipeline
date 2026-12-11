@@ -10,9 +10,8 @@ from bag3d.common.utils.database import (
 from bag3d.common.utils.geodata import ogr2postgres
 from bag3d.common.utils.lineage import (
     TOOLS,
-    extract_input,
-    table_inputs,
-    table_output,
+    input_references,
+    references_metadata,
     tool_version,
 )
 from dagster import (
@@ -42,18 +41,18 @@ def stage_top10nl_gebouw(
     new_table = PostgresTableIdentifier(new_schema, "gebouw_stage")
     # Need to explicitly drop the table just in case (...couz GDAL...)
     drop_table(computation_db, new_table, logger=logger)
-    with extract_input(context, "extract_top10nl", extract_top10nl) as refs:
-        metadata = ogr2postgres(
-            gdal_runner=gdal.runner,
-            computation_db=computation_db,
-            dataset="top10nl",
-            xsd=xsd,
-            extract_path=extract_top10nl,
-            feature_type="gebouw",
-            new_table=new_table,
-            logger=logger,
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    refs = input_references(context, "extract_top10nl")
+    metadata = ogr2postgres(
+        gdal_runner=gdal.runner,
+        computation_db=computation_db,
+        dataset="top10nl",
+        xsd=xsd,
+        extract_path=extract_top10nl,
+        feature_type="gebouw",
+        new_table=new_table,
+        logger=logger,
+    )
+    metadata.update(references_metadata(refs))
     metadata[TOOLS] = MetadataValue.json({"gdal": tool_version(gdal.runner, "ogr2ogr")})
     return Output(new_table, metadata=metadata)
 
@@ -75,30 +74,24 @@ def top10nl_gebouw(
     query = load_sql(
         query_params={"gebouw_tbl": stage_top10nl_gebouw, "new_table": new_table}
     )
-    with table_inputs(
-        context,
-        computation_db,
-        stage_top10nl_gebouw=stage_top10nl_gebouw,
-    ) as refs:
-        metadata = postgrestable_from_query(
-            computation_db, query, new_table, logger=logger
+    refs = input_references(context, "stage_top10nl_gebouw")
+    metadata = postgrestable_from_query(computation_db, query, new_table, logger=logger)
+    computation_db.connection.send_query(
+        SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    geom_idx_name = f"{table_name}_geometrie_vlak_idx"
+    computation_db.connection.send_query(
+        SQL("CREATE INDEX {} ON {} USING gist (geometrie_vlak)").format(
+            Identifier(geom_idx_name), new_table.id
         )
-        computation_db.connection.send_query(
-            SQL("ALTER TABLE {} ADD PRIMARY KEY (fid)").format(new_table.id)
+    )
+    computation_db.connection.send_query(
+        SQL("CREATE INDEX {} ON {} USING gin (typegebouw)").format(
+            Identifier(f"{table_name}_typegebouw_idx"), new_table.id
         )
-        geom_idx_name = f"{table_name}_geometrie_vlak_idx"
-        computation_db.connection.send_query(
-            SQL("CREATE INDEX {} ON {} USING gist (geometrie_vlak)").format(
-                Identifier(geom_idx_name), new_table.id
-            )
-        )
-        computation_db.connection.send_query(
-            SQL("CREATE INDEX {} ON {} USING gin (typegebouw)").format(
-                Identifier(f"{table_name}_typegebouw_idx"), new_table.id
-            )
-        )
-        computation_db.connection.send_query(
-            SQL("CLUSTER {} USING {}").format(new_table.id, Identifier(geom_idx_name))
-        )
-    metadata.update(table_output(context, computation_db, new_table, refs))
+    )
+    computation_db.connection.send_query(
+        SQL("CLUSTER {} USING {}").format(new_table.id, Identifier(geom_idx_name))
+    )
+    metadata.update(references_metadata(refs))
     return Output(new_table, metadata=metadata)

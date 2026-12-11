@@ -17,11 +17,11 @@ from bag3d.common.resources.version import read_release_identity
 from bag3d.common.utils.lineage import (
     INPUTS,
     MaterializationRef,
+    artifact_files,
     artifact_metadata,
     handoff_error,
     select_input,
     sha256_file,
-    verify_artifact,
 )
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.database import load_sql
@@ -99,7 +99,6 @@ def compressed_export(
             publishable_failures,
         )
     metadata_ref = select_input(context, export_key("metadata"))
-    verify_artifact(context, metadata_ref, metadata)
     citation = json.loads(metadata.read_text(encoding="utf-8"))["identificationInfo"][
         "citation"
     ]
@@ -138,7 +137,7 @@ def compressed_export(
     # artifacts from earlier exports of a different distribution grid.
     files = set()
     for ref in refs:
-        files.update(verify_artifact(context, ref))
+        files.update(artifact_files(context, ref))
     files.update((export_dir / "debug").glob("quadtree_level-*.tsv"))
     flatgeobuf = export_dir / "tile_index.fgb"
     if flatgeobuf.is_file():
@@ -159,8 +158,6 @@ def compressed_export(
                         arcname=f"{archive_name}/{path.relative_to(export_dir)}",
                         recursive=False,
                     )
-            for ref in [metadata_ref, *refs]:
-                verify_artifact(context, ref)
             temporary.replace(output_tarfile)
     except (OSError, tarfile.TarError) as exc:
         raise RuntimeError(

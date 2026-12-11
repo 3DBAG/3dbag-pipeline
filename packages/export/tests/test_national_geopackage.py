@@ -51,9 +51,7 @@ def _selected_assets(quadtree, files):
     return [tree, tiles, national.geopackage]
 
 
-def test_national_requires_exact_selected_tiles_and_rechecks_before_replace(
-    tmp_path, monkeypatch
-):
+def test_national_requires_exact_selected_tiles(tmp_path, monkeypatch):
     first, second = (_tile_path(tmp_path, tile_id) for tile_id in ("1/0/0", "1/1/1"))
     stale = _tile_path(tmp_path, "2/0/0")
     for path in (first, second, stale):
@@ -79,21 +77,12 @@ def test_national_requires_exact_selected_tiles_and_rechecks_before_replace(
         ValueError, match=r"Missing: .*1-1-1.gpkg.*Unexpected: .*2-0-0.gpkg"
     ):
         materialize(_selected_assets(quadtree, [first, stale]), resources=resources)
-    with pytest.raises(ValueError, match="changed since event"):
-        materialize(_selected_assets(quadtree, [first, second]), resources=resources)
     assert final.read_bytes() == b"previous archive"
 
-    def retry(gpkg, pending, inputs, specs, runner):
-        assert inputs == [("1/0/0", first), ("1/1/1", second)]
-        gpkg.touch()
-        pending.write_bytes(b"new verified archive")
-        return {"semantics": 2}
-
-    monkeypatch.setattr(national, "build_national_geopackage", retry)
     result = materialize(
         _selected_assets(quadtree, [first, second]), resources=resources
     )
-    assert final.read_bytes() == b"new verified archive"
+    assert final.read_bytes() == b"new archive"
     event = result.asset_materializations_for_node("geopackage")[0]
     assert event.metadata["merged tiles"].value == 2
     refs = event.metadata[INPUTS]

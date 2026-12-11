@@ -3,20 +3,17 @@
 import json
 from dataclasses import asdict
 from fcntl import LOCK_EX, flock
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.resources.version import ReleaseIdentity, write_json_atomic
 from bag3d.common.utils.lineage import (
     FLOORS,
-    handoff_error,
-    input_selection,
     MaterializationRef,
-    executing,
+    handoff_error,
+    input_references,
+    input_selection,
     select_input,
-    verify_artifact,
 )
 from dagster import AssetExecutionContext, AssetKey
 
@@ -63,20 +60,10 @@ def export_key(name: str) -> AssetKey:
     return AssetKey(["export", name])
 
 
-@contextmanager
-def export_inputs(
-    context: AssetExecutionContext, *names: str, **paths: Path
-) -> Iterator[list[MaterializationRef]]:
-    if not executing(context):
-        yield []
-        return
-    inputs = {**dict.fromkeys(names), **paths}
-    refs = [select_input(context, export_key(name)) for name in inputs]
-    for ref, path in zip(refs, inputs.values(), strict=True):
-        verify_artifact(context, ref, path)
-    yield refs
-    for ref, path in zip(refs, inputs.values(), strict=True):
-        verify_artifact(context, ref, path)
+def export_references(
+    context: AssetExecutionContext, *names: str
+) -> list[MaterializationRef]:
+    return input_references(context, *(export_key(name) for name in names))
 
 
 def quadtree_export_dir(quadtree: Path) -> Path:
