@@ -117,7 +117,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bag3d-specs", git = "https://github.com/3DBAG/3dbag-specs.git?rev=8b59ade2925df69d591d8429bde3701e0096dba3" },
+    { name = "bag3d-specs", git = "https://github.com/3DBAG/3dbag-specs.git?rev=e2c7d804d70baf94f15d0000fc3cfbe3d71a73ad" },
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "cityjson-index", specifier = "==0.12.1" },
     { name = "cityjson-lib", specifier = "==0.12.1" },
@@ -140,7 +140,7 @@ dev = [
 [[package]]
 name = "bag3d-specs"
 version = "2026.12.9"
-source = { git = "https://github.com/3DBAG/3dbag-specs.git?rev=8b59ade2925df69d591d8429bde3701e0096dba3#8b59ade2925df69d591d8429bde3701e0096dba3" }
+source = { git = "https://github.com/3DBAG/3dbag-specs.git?rev=e2c7d804d70baf94f15d0000fc3cfbe3d71a73ad#e2c7d804d70baf94f15d0000fc3cfbe3d71a73ad" }
 dependencies = [
     { name = "jsonschema" },
 ]

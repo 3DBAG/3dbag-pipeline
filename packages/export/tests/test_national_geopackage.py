@@ -143,6 +143,7 @@ def _write_cityjson_tile(tile: Path, index: int) -> None:
     building, part = objects[building_id], objects[part_id]
     model["CityObjects"] = {building_id: building, part_id: part}
     building["attributes"] = {
+        "b3_aantal_vbo": 2 if index == 2 else 0,
         "b3_bag_bag_overlap": 0.0,
         "b3_bevat_overbouw": 0,
         "b3_dak_type": "slanted",
@@ -183,7 +184,7 @@ def _write_cityjson_tile(tile: Path, index: int) -> None:
         "voorkomenidentificatie": 1,
     }
     if index == 2:
-        building["attributes"]["b3_woningtypering"] = "standalone"
+        building["attributes"]["b3_gebouwpositie"] = "vrijstaand"
     for geometry in part["geometry"]:
         geometry["type"] = "Solid"
         geometry["boundaries"] = [geometry["boundaries"]]
@@ -231,10 +232,14 @@ def test_national_merges_real_converter_tiles_and_verifies_sozip(
             "SELECT COUNT(*) FROM buildingpart_solid_lod2_2"
         ).fetchall() == [(0,)]
         assert db.execute(
-            "SELECT attribute__b3_woningtypering, attribute__b3_pw_datum, "
+            "SELECT attribute__b3_gebouwpositie, attribute__b3_aantal_vbo, "
+            "attribute__b3_pw_datum, "
             "typeof(attribute__b3_pw_datum), attribute__geconstateerd "
             "FROM building_multisurface_lod0 ORDER BY id"
-        ).fetchall() == [(None, "2023", "text", 0), ("standalone", "2023", "text", 1)]
+        ).fetchall() == [
+            (None, 0, "2023", "text", 0),
+            ("vrijstaand", 2, "2023", "text", 1),
+        ]
         assert db.execute(
             "SELECT p.cityobject_id, p.geom IS NULL, s.semantic_id, s.primitive_ix, "
             "s.solid_ix, s.shell_ix, s.surface_ix "
