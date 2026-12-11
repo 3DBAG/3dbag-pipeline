@@ -1,4 +1,4 @@
-# ADR 0006: Bulding type classification
+# ADR 0006: Building position classification
 
 **Status:** Accepted **Date:** 2026-12-11
 
@@ -34,9 +34,9 @@ Beide omschrijvingen staan in de tabel met CSV- en XLSX-velden op [p. 15 van de 
 
 ### Invoer
 
-De pipeline bepaalt `b3_woningtypering` per BAG-pand. Een verblijfsobject (VBO) telt mee als `woonfunctie` een van de gebruiksdoelen is en de status is ingevuld. De koppeling loopt via `pandref`.
+De pipeline bepaalt `b3_gebouwpositie` en `b3_aantal_vbo` per BAG-pand in de reconstructieselectie. De telling gebruikt unieke verblijfsobjecten (VBO's) waarvoor `woonfunctie` een van de gebruiksdoelen is en de status is ingevuld. De koppeling loopt via `pandref`.
 
-Alle actuele, bestaande BAG-panden met minstens één woon-VBO tellen mee als mogelijke buur. Daaronder vallen ook woonpanden die buiten de reconstructieselectie vallen. De uitvoer bevat woningtypen voor woonpanden die door het reconstructiefilter komen. [VBO-selectie](../../packages/core/src/bag3d/core/sqlfiles/bag_pand_vbo_views.sql) · [Classificatie-SQL](../../packages/core/src/bag3d/core/sqlfiles/bag_building_type.sql)
+Alle actuele, bestaande BAG-panden met minstens één woon-VBO tellen mee als mogelijke buur. Daaronder vallen ook woonpanden die buiten de reconstructieselectie vallen. [Classificatie-SQL](../../packages/core/src/bag3d/core/sqlfiles/bag_building_type.sql)
 
 ### Buren bepalen
 
@@ -47,19 +47,18 @@ De SQL maakt een buffer van **0,10 m** rond elke woonpandcontour en gebruikt sni
 | **Minimale randlengte van 3,00 m**, gemeten op maximaal **0,10 m** afstand | Van de oorspronkelijke contour van elk pand moet in totaal minstens 3,00 m binnen de buffer van het andere pand liggen. Dit geldt in beide richtingen. |
 | **Maximale overlap van 10%** | De overlap van de oorspronkelijke pandvlakken mag hoogstens 10% van de oppervlakte van het kleinste pand bedragen. |
 
-De minimumlengte filtert puntcontacten en korte contacten weg. Dezelfde buurparen bepalen welke panden een groep vormen en hoeveel directe buren elk pand heeft. Een pand met precies één buur vormt alleen een groep van twee als die buur zelf ook precies één buur heeft. [Classificatie-SQL](../../packages/core/src/bag3d/core/sqlfiles/bag_building_type.sql#L20-L53)
+De minimumlengte filtert puntcontacten en korte contacten weg. Dezelfde buurparen bepalen welke panden een groep vormen en hoeveel directe buren elk pand heeft. Een pand met precies één buur vormt alleen een groep van twee als die buur zelf ook precies één buur heeft. [Classificatie-SQL](../../packages/core/src/bag3d/core/sqlfiles/bag_building_type.sql)
 
-### Woningtype toekennen
+### Gebouwpositie toekennen
 
-De waarden van `b3_woningtypering` in deze tabel zijn de uitvoerlabels van de pipeline.
+Voor panden met minstens één woon-VBO volgt de gebouwpositie uit de ligging ten opzichte van andere woonpanden.
 
-| Aantal woon-VBO's | Voorwaarde | Waarde van `b3_woningtypering` |
-|---|---|---|
-| 0 | Ongeacht de ligging | `null` |
-| 2 of meer | Ongeacht het aantal buren | `appartement` |
-| 1 | Geen buren | `vrijstaande woning` |
-| 1 | Eén buur, die zelf ook precies één buur heeft | `twee-onder-een-kap` |
-| 1 | Eén buur, die zelf minstens twee buren heeft | `hoekwoning` |
-| 1 | Minstens twee buren | `tussenwoning/geschakeld` |
+| Voorwaarde | Waarde van `b3_gebouwpositie` |
+|---|---|
+| Geen woon-VBO's | `null` |
+| Geen buren | `vrijstaand` |
+| Eén buur, die zelf ook precies één buur heeft | `twee-onder-een-kap` |
+| Eén buur, die zelf minstens twee buren heeft | `hoek` |
+| Minstens twee buren | `rij` |
 
-De waarde `appartement` duidt hier een BAG-pand met meerdere woon-VBO's aan. Voor panden met één woon-VBO benadert de methode de ISSO-woningpositie met 2D-pandcontouren. Contacten tussen hoofdgebouwen, aanbouwen en garages kunnen in die contouren op elkaar lijken. [Toekenningsregels](../../packages/core/src/bag3d/core/sqlfiles/bag_building_type.sql#L40-L57) · [Attribuut in de reconstructie-invoer](../../packages/core/src/bag3d/core/sqlfiles/reconstruction_input.sql#L4-L11)
+Een waarde van `b3_aantal_vbo` groter dan 1 duidt op een pand met meerdere woningen. De positie wordt ook voor deze panden bepaald. De methode benadert de ISSO-woningpositie met 2D-pandcontouren. Contacten tussen hoofdgebouwen, aanbouwen en garages kunnen in die contouren op elkaar lijken. [Toekenningsregels](../../packages/core/src/bag3d/core/sqlfiles/bag_building_type.sql) · [Attributen in de reconstructie-invoer](../../packages/core/src/bag3d/core/sqlfiles/reconstruction_input.sql)

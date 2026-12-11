@@ -28,8 +28,13 @@ def main(source: Path, sample_per_class: int = SAMPLE_PER_CLASS) -> None:
         source / "footprints.csv.gz", "rt", encoding="utf-8", newline=""
     ) as stream:
         for row in csv.DictReader(stream):
-            if row["in_reconstruction"] == "t" and row["staged_type"]:
-                strata[row["staged_type"]].append(row["pand_id"].rsplit(".", 1)[-1])
+            if row["in_reconstruction"] == "t" and row["staged_position"]:
+                label = (
+                    "appartement"
+                    if int(row["staged_vbo_count"]) > 1
+                    else row["staged_position"]
+                )
+                strata[label].append(row["pand_id"].rsplit(".", 1)[-1])
     sample: dict[str, float] = {}
     rng = random.Random(SEED)
     for label in sorted(strata):

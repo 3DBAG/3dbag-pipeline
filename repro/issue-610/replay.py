@@ -13,11 +13,10 @@ from scipy.sparse import coo_array
 from scipy.sparse.csgraph import connected_components
 from shapely import STRtree
 
-DETACHED = "vrijstaande woning"
+DETACHED = "vrijstaand"
 SEMI = "twee-onder-een-kap"
-END = "hoekwoning"
-MID = "tussenwoning/geschakeld"
-FALLBACK = "rijwoning"
+END = "hoek"
+MID = "rij"
 APARTMENT = "appartement"
 CASES = (
     "NL.IMBAG.Pand.0363100012108961",
@@ -62,9 +61,8 @@ def classify(
     labels = np.select(
         [cluster_size == 1, cluster_size == 2, degree == 1, degree > 1],
         [DETACHED, SEMI, END, MID],
-        default=FALLBACK,
+        default="",
     ).astype(object)
-    labels[residential_vbos > 1] = APARTMENT
     labels[residential_vbos == 0] = ""
     return labels, cluster_size, degree
 
@@ -212,23 +210,35 @@ def compute_replay(
 def main(source: Path, output: Path, experiments: bool = False) -> None:
     rows = read_extract(source / "footprints.csv.gz")
     links = read_extract(source / "residential-links.csv.gz")
-    counts = Counter(link["pand_id"] for link in links)
+    counts = Counter(pand for pand, _ in {(r["pand_id"], r["vbo_id"]) for r in links})
     ids = [row["pand_id"] for row in rows]
     if len(set(ids)) != len(ids):
         raise ValueError("The classifier replay requires unique BAG Pand IDs.")
     vbos = np.array([counts[pand_id] for pand_id in ids], dtype=int)
     filtered = np.array([row["in_filtered"] == "t" for row in rows])
     in_reconstruction = np.array([row["in_reconstruction"] == "t" for row in rows])
-    stored = np.array([row["staged_type"] for row in rows], dtype=object)
-    reconstructed = np.array([row["reconstruction_type"] for row in rows], dtype=object)
+    staged_position = np.array([row["staged_position"] for row in rows], dtype=object)
+    reconstructed_position = np.array(
+        [row["reconstruction_position"] for row in rows], dtype=object
+    )
+    staged_counts = np.array([int(row["staged_vbo_count"] or -1) for row in rows])
+    reconstructed_counts = np.array(
+        [int(row["reconstruction_vbo_count"] or -1) for row in rows]
+    )
     footprints = shapely.from_wkb([bytes.fromhex(row["footprint_wkb"]) for row in rows])
     if not np.all(shapely.is_valid(footprints)):
         raise ValueError("The footprint extract contains invalid geometry.")
     result, diagnostics, exact_wall_counts = compute_replay(
         footprints, filtered, vbos, experiments
     )
-    replayed, _, _ = result["staging_replay"]
-    replayed[~filtered] = ""
+    positions_3m = result["residential_wall_3m"][0]
+    position_mismatches = np.count_nonzero(filtered & (positions_3m != staged_position))
+    # Dwelling references and the floor model group multi-dwelling buildings.
+    stored = np.where(staged_counts > 1, APARTMENT, staged_position)
+    result = {
+        name: (np.where(vbos > 1, APARTMENT, position), size, degree)
+        for name, (position, size, degree) in result.items()
+    }
     compare = in_reconstruction & (vbos > 0)
     summary = {
         "shapely": shapely.__version__,
@@ -240,14 +250,23 @@ def main(source: Path, output: Path, experiments: bool = False) -> None:
         "single_vbo_pands_in_reconstruction": int((compare & (vbos == 1)).sum()),
         "raw_residential_pands_excluded": int(np.count_nonzero(~filtered & (vbos > 0))),
         "eligible_pands_with_null_type": int(
-            np.count_nonzero(compare & (stored == ""))
+            np.count_nonzero(compare & (staged_position == ""))
         ),
         "nonresidential_pands_with_type": int(
-            np.count_nonzero(in_reconstruction & (vbos == 0) & (stored != ""))
+            np.count_nonzero(in_reconstruction & (vbos == 0) & (staged_position != ""))
         ),
-        "staging_replay_mismatches": int(np.count_nonzero(replayed != stored)),
-        "reconstruction_label_mismatches": int(
-            np.count_nonzero(in_reconstruction & (stored != reconstructed))
+        "position_replay_mismatches": int(position_mismatches),
+        "vbo_count_replay_mismatches": int(
+            np.count_nonzero(filtered & (staged_counts != vbos))
+        ),
+        "reconstruction_mismatches": int(
+            np.count_nonzero(
+                in_reconstruction
+                & (
+                    (staged_position != reconstructed_position)
+                    | (staged_counts != reconstructed_counts)
+                )
+            )
         ),
         "counts": dict(Counter(stored[in_reconstruction])),
         "reconstruction_bbox_rd": [
@@ -261,10 +280,6 @@ def main(source: Path, output: Path, experiments: bool = False) -> None:
         },
         "missing_labels": {
             name: int(np.count_nonzero(compare & (values[0] == "")))
-            for name, values in result.items()
-        },
-        "rijwoning_counts": {
-            name: int(np.count_nonzero(compare & (values[0] == FALLBACK)))
             for name, values in result.items()
         },
         "isolated_changes": {
@@ -313,6 +328,8 @@ def main(source: Path, output: Path, experiments: bool = False) -> None:
                 "reconstruction",
                 "residential_1m_neighbors",
                 "residential_1m_intersecting_neighbors",
+                "staged_position",
+                "staged_vbo_count",
                 "staged_type",
                 *result,
             ]
@@ -328,6 +345,8 @@ def main(source: Path, output: Path, experiments: bool = False) -> None:
                     int(in_reconstruction[i]),
                     result["residential_buffered_groups_wall_count"][2][i],
                     exact_wall_counts[i],
+                    staged_position[i],
+                    row["staged_vbo_count"],
                     stored[i],
                     *(values[0][i] for values in result.values()),
                 ]

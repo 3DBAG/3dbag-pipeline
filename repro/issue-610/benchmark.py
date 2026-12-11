@@ -11,10 +11,10 @@ import pandas as pd
 from joblib import load
 
 CLASSES = (
-    "vrijstaande woning",
+    "vrijstaand",
     "twee-onder-een-kap",
-    "hoekwoning",
-    "tussenwoning/geschakeld",
+    "hoek",
+    "rij",
     "appartement",
 )
 DETACHED, SEMI, END, MID, APARTMENT = CLASSES
@@ -27,9 +27,11 @@ REPLAY_METADATA = {
     "reconstruction",
     "residential_1m_neighbors",
     "residential_1m_intersecting_neighbors",
+    "staged_position",
+    "staged_vbo_count",
 }
 EP_TYPES = {
-    DETACHED: DETACHED,
+    "vrijstaande woning": DETACHED,
     "twee-onder-één-kap": SEMI,
     "rijwoning hoek": END,
     "rijwoning tussen": MID,
@@ -40,14 +42,14 @@ EP_TYPES = {
     "portiekwoning": APARTMENT,
 }
 ESRI_TYPES = {
-    DETACHED: DETACHED,
+    "vrijstaande woning": DETACHED,
     SEMI: SEMI,
     "twee-onder-één-kap": SEMI,
     "2-onder-1-kapwoning": SEMI,
     "hoekwoning": END,
     "tussen- of geschakelde woning": MID,
     "tussenwoning": MID,
-    MID: MID,
+    "tussenwoning/geschakeld": MID,
     APARTMENT: APARTMENT,
 }
 BAG_PLUS_TYPES = {
@@ -56,7 +58,7 @@ BAG_PLUS_TYPES = {
     "Kopgebouw": END,
     "Tussengebouw": MID,
 }
-TYPE_CODES = {SEMI: 0, DETACHED: 1, APARTMENT: 2, END: 3, MID: 4, "rijwoning": 5}
+TYPE_CODES = {SEMI: 0, DETACHED: 1, APARTMENT: 2, END: 3, MID: 4}
 CASES = ("0363100012108961", "0363100012148793")
 
 
@@ -399,8 +401,6 @@ def read_exports(
 ) -> tuple[pd.DataFrame | None, dict | None]:
     csv_path = source / "cityjson-buildings.csv"
     geopackage = source / "tile.gpkg"
-    if not csv_path.is_file() and (source / "cityjson-3-12-4.csv").is_file():
-        csv_path, geopackage = source / "cityjson-3-12-4.csv", source / "3-12-4.gpkg"
     if not csv_path.is_file() and not geopackage.is_file():
         return None, None
     if not csv_path.is_file() or not geopackage.is_file():
@@ -410,18 +410,21 @@ def read_exports(
     cityjson = pd.read_csv(
         csv_path,
         header=None,
-        names=["pand", "type", "published_floors"],
-        dtype={"pand": str},
+        names=["pand", "position", "vbo_count", "published_floors"],
+        dtype={"pand": str, "vbo_count": "Int64", "published_floors": "Int64"},
     )
     cityjson["pand"] = digits(cityjson["pand"])
     with sqlite3.connect(
         f"{geopackage.absolute().as_uri()}?immutable=1", uri=True
     ) as db:
         gpkg = pd.read_sql_query(
-            """SELECT attribute__identificatie AS pand, attribute__b3_woningtypering AS type,
+            """SELECT attribute__identificatie AS pand,
+                      attribute__b3_gebouwpositie AS position,
+                      attribute__b3_aantal_vbo AS vbo_count,
                       attribute__b3_bouwlagen AS published_floors
                FROM building_multisurface_lod0""",
             db,
+            dtype={"vbo_count": "Int64", "published_floors": "Int64"},
         )
     gpkg["pand"] = digits(gpkg["pand"])
     formats = cityjson.merge(
@@ -432,8 +435,13 @@ def read_exports(
         indicator=True,
         validate="one_to_one",
     )
-    type_mismatch = (
-        formats["type_cityjson"].fillna("").ne(formats["type_gpkg"].fillna(""))
+    position_mismatch = (
+        formats["position_cityjson"].fillna("").ne(formats["position_gpkg"].fillna(""))
+    )
+    count_mismatch = (
+        formats["vbo_count_cityjson"]
+        .fillna(-1)
+        .ne(formats["vbo_count_gpkg"].fillna(-1))
     )
     floor_mismatch = (
         formats["published_floors_cityjson"]
@@ -441,17 +449,32 @@ def read_exports(
         .ne(formats["published_floors_gpkg"].fillna(-1))
     )
     db_labels = cityjson.merge(
-        replay[["pand", "staged_type"]], on="pand", how="left", indicator=True
+        replay[["pand", "staged_position", "staged_vbo_count"]],
+        on="pand",
+        how="left",
+        indicator=True,
     )
     return cityjson, {
         "pands": len(formats),
         "cityjson_pands": len(cityjson),
         "without_both_formats": int(formats["_merge"].ne("both").sum()),
-        "label_disagreements_between_formats": int(type_mismatch.sum()),
+        "position_disagreements_between_formats": int(position_mismatch.sum()),
+        "vbo_count_disagreements_between_formats": int(count_mismatch.sum()),
         "floor_disagreements_between_formats": int(floor_mismatch.sum()),
         "cityjson_pands_missing_in_database": int(db_labels["_merge"].ne("both").sum()),
-        "cityjson_labels_differing_from_database": int(
-            db_labels["type"].fillna("").ne(db_labels["staged_type"].fillna("")).sum()
+        "cityjson_positions_differing_from_database": int(
+            db_labels["position"]
+            .fillna("")
+            .ne(db_labels["staged_position"].fillna(""))
+            .sum()
+        ),
+        "cityjson_vbo_counts_differing_from_database": int(
+            db_labels["vbo_count"]
+            .fillna(-1)
+            .ne(
+                pd.to_numeric(db_labels["staged_vbo_count"], errors="coerce").fillna(-1)
+            )
+            .sum()
         ),
     }
 
@@ -480,15 +503,13 @@ def main(source: Path, output: Path, settings: Evaluation) -> None:
             [
                 "pand_id",
                 "construction_year",
-                "staged_type",
+                "staged_position",
+                "staged_vbo_count",
             ],
-        ].rename(columns={"staged_type": "baseline_deployed"})
-        previous_links = read_strings(settings.baseline / "residential-links.csv.gz")
-        previous["residential_vbos"] = (
-            previous["pand_id"]
-            .map(previous_links["pand_id"].value_counts())
-            .fillna(0)
-            .astype(int)
+        ].copy()
+        previous["residential_vbos"] = previous.pop("staged_vbo_count").astype(int)
+        previous["baseline_deployed"] = previous.pop("staged_position").mask(
+            previous["residential_vbos"].gt(1), APARTMENT
         )
         cohort = cohort.merge(
             previous,

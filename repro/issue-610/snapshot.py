@@ -217,7 +217,8 @@ def extract_tile(
                 writer.writerow(
                     (
                         identifier,
-                        attrs.get("b3_woningtypering"),
+                        attrs.get("b3_gebouwpositie"),
+                        attrs.get("b3_aantal_vbo"),
                         attrs.get("b3_bouwlagen"),
                     )
                 )

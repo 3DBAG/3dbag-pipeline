@@ -1,6 +1,6 @@
 # Is `b3_woningtypering` reliable?
 
-This is the historical issue #610 report. To reproduce the comparisons or evaluate a new deployment, follow [the snapshot and evaluation instructions](REPRODUCE.md).
+This is the historical issue #610 report. The evaluation code at commit `fbf03e27` reads the deployment format used for these comparisons. For a deployment with building positions and dwelling counts, use the [current snapshot and evaluation instructions](REPRODUCE.md).
 
 **Use the same neighbor rule for grouping and counting buildings, then test it outside Amsterdam.** The fix resolves the two reported cases. Its effect on agreement with external labels is small.
 

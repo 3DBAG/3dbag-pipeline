@@ -123,17 +123,18 @@ def write_report(output: Path, metadata: dict) -> None:
     lines += [
         "## Pipeline and export checks",
         "",
-        f"- **{replay['eligible_pands_with_null_type']:,}** residential buildings in reconstruction input received a null type.",
-        f"- **{replay['reconstruction_label_mismatches']:,}** labels differed between the classifier table and reconstruction input.",
+        f"- **{replay['eligible_pands_with_null_type']:,}** residential buildings in reconstruction input received a null position.",
+        f"- **{replay['reconstruction_mismatches']:,}** buildings differed in position or dwelling count between classification and reconstruction input.",
         (
-            f"- The 3 m replay differed from the deployment for **{replay['changes']['residential_wall_3m']:,}** "
-            "residential buildings across the full staging extract."
+            f"- The 3 m replay differed from the deployed position for **{replay['position_replay_mismatches']:,}** buildings. "
+            f"The deployed dwelling count differed from the BAG extracts for **{replay['vbo_count_replay_mismatches']:,}** buildings."
         ),
     ]
     if exports := results["export_checks"]:
         lines.append(
             f"- In tile `{metadata.get('tile') or 'supplied export tile'}`, CityJSON and GeoPackage disagreed on "
-            f"the dwelling label for **{exports['label_disagreements_between_formats']:,}** of {exports['pands']:,} Pand records."
+            f"the position for **{exports['position_disagreements_between_formats']:,}** buildings and "
+            f"the dwelling count for **{exports['vbo_count_disagreements_between_formats']:,}** of {exports['pands']:,} buildings."
         )
     if floors := results["floor_model"]:
         lines.append(
