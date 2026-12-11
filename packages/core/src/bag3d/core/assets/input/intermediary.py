@@ -2,7 +2,6 @@ from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.database import (
     create_schema,
-    drop_table,
     load_sql,
     postgrestable_from_query,
 )
@@ -167,7 +166,9 @@ def bag_pand_vbo_views(
 @asset(
     key_prefix=INTERMEDIARY,
     ins={
+        "bag_pandactueelbestaand": AssetIn(key_prefix="bag"),
         "bag_pandactueelbestaand_filtered": AssetIn(key_prefix=INTERMEDIARY),
+        "bag_verblijfsobjectactueelbestaand": AssetIn(key_prefix="bag"),
         "bag_pand_vbo_views": AssetIn(key_prefix=INTERMEDIARY),
     },
     op_tags={"compute_kind": "sql"},
@@ -175,20 +176,19 @@ def bag_pand_vbo_views(
 )
 def bag_building_type(
     context: AssetExecutionContext,
+    bag_pandactueelbestaand,
     bag_pandactueelbestaand_filtered,
+    bag_verblijfsobjectactueelbestaand,
     bag_pand_vbo_views,
     computation_db: DatabaseResource,
 ) -> Output[PostgresTableIdentifier]:
     """Classify BAG buildings into dwelling types (woningtypen).
 
-    Uses spatial clustering with a 0.1m buffer and adjacency counting to classify
-    residential buildings into: vrijstaande woning, twee-onder-een-kap, hoekwoning,
-    tussenwoning/geschakeld, appartement.
-
-    Depends on the bag_pand_vbo_views asset for the pand_vbo_single and pand_vbo_multi views.
+    Groups all residential BAG footprints using 10 cm buffers and counts
+    neighbors by shared boundary proximity. Returns types for the filtered
+    reconstruction input using the single- and multi-residential-VBO views.
     """
     new_table = PostgresTableIdentifier(RECONSTRUCTION_INPUT_SCHEMA, "woningtypen")
-    drop_table(computation_db, new_table, logger=logger)
     pand_vbo_single = PostgresTableIdentifier(
         RECONSTRUCTION_INPUT_SCHEMA, "pand_vbo_single"
     )
@@ -198,7 +198,9 @@ def bag_building_type(
     query = load_sql(
         query_params={
             "new_table": new_table,
+            "bag_pand": bag_pandactueelbestaand,
             "bag_pand_filtered": bag_pandactueelbestaand_filtered,
+            "bag_vbo": bag_verblijfsobjectactueelbestaand,
             "pand_vbo_single": pand_vbo_single,
             "pand_vbo_multi": pand_vbo_multi,
         }
@@ -206,7 +208,9 @@ def bag_building_type(
     with table_inputs(
         context,
         computation_db,
+        bag_pandactueelbestaand=bag_pandactueelbestaand,
         bag_pandactueelbestaand_filtered=bag_pandactueelbestaand_filtered,
+        bag_verblijfsobjectactueelbestaand=bag_verblijfsobjectactueelbestaand,
         bag_pand_vbo_views=bag_pand_vbo_views,
     ) as refs:
         metadata = postgrestable_from_query(
