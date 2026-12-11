@@ -34,8 +34,9 @@ SEMANTICS = "semantics"
 SEMANTIC_HIERARCHY = "semantic_hierarchy"
 CITYOBJECT_HIERARCHY = "cityobject_hierarchy"
 
-_INTEGER = {"id", GEOMETRY_ID, SEMANTIC_ID, "primitive_ix"}
-_NULLABLE = {"lod", "geometry_lod"}
+_SURFACE_INDICES = ("solid_ix", "shell_ix", "surface_ix")
+_INTEGER = {"id", GEOMETRY_ID, SEMANTIC_ID, "primitive_ix", *_SURFACE_INDICES}
+_NULLABLE = {"lod", "geometry_lod", *_SURFACE_INDICES}
 _EXTENT_COLUMNS = "min_x, min_y, max_x, max_y"
 
 type Extent = tuple[float, float, float, float]
@@ -83,7 +84,15 @@ def _layers(specs: Specs3DBAGResource) -> dict[str, Layer]:
         for name in projected.structural_columns:
             if name == "geom":
                 assert geometry_type is not None
-                columns[name] = Column(geometry_type, nullable=False)
+                selector = projected.selector
+                columns[name] = Column(
+                    geometry_type,
+                    nullable=(
+                        selector is not None
+                        and selector.city_object_type == "BuildingPart"
+                        and GEOMETRY_ID in projected.structural_columns
+                    ),
+                )
             elif projected.kind == "hierarchy":
                 columns[name] = Column(
                     "INTEGER" if projected.name == SEMANTIC_HIERARCHY else "TEXT",
@@ -309,7 +318,8 @@ def _invalid_geometry(layer: Layer) -> str:
 def _invalid_value(name: str, column: Column, layer: Layer) -> str:
     field = _identifier(name)
     if name == "geom":
-        return _invalid_geometry(layer)
+        invalid = _invalid_geometry(layer)
+        return f"geom IS NOT NULL AND ({invalid})" if column.nullable else invalid
     conditions = [
         invalid_value_condition(
             field,
@@ -368,6 +378,9 @@ def _source_columns(
             or (
                 name in layer.projection.structural_columns
                 and name != "id"
+                # cjconvert declares all feature geometry columns nullable
+                # when exporting semantics. LoD0 still requires a value.
+                and (name != "geom" or layer.projection.kind != "layer")
                 and not column.nullable
                 and not not_null
             )
@@ -459,6 +472,7 @@ def _verify_relationships(
             GEOMETRY_ID,
             SEMANTIC_ID,
             "primitive_ix",
+            *(index for index in _SURFACE_INDICES if index in expressions),
             "geometry_type",
             "geometry_lod",
             "semantic_type",
@@ -493,14 +507,32 @@ def _copy_tile(
 ) -> tuple[dict[str, int], int, int]:
     counts = dict.fromkeys(layers, 0)
     expressions_by_layer = {}
-    for name in layers:
-        if name not in available:
-            continue
+    geometry_ranges, semantic_ranges, omitted_geometries = [], [], []
+    for name, extent in available.items():
+        layer = layers[name]
         counts[name], expressions_by_layer[name] = _source_columns(
-            db, layers[name], tile, available[name]
+            db, layer, tile, extent
         )
+        if layer.projection.kind == "layer" and GEOMETRY_ID in layer.columns:
+            table = f"tile.{_identifier(name)}"
+            geometry_ranges.append(
+                f"SELECT MIN(geometry_id) AS lo, MAX(geometry_id) AS hi FROM {table}"
+            )
+            if layer.columns["geom"].nullable:
+                omitted_geometries.append(
+                    f"SELECT geometry_id, cityobject_id, lod FROM {table} WHERE geom IS NULL"
+                )
 
-    geometry_ranges, semantic_ranges = [], []
+    if omitted_geometries:
+        missing_surfaces = " UNION ALL ".join(omitted_geometries)
+        if counts[SEMANTICS]:
+            missing_surfaces += " EXCEPT SELECT geometry_id, cityobject_id, geometry_lod FROM tile.semantics"
+        missing = db.execute(f"{missing_surfaces} LIMIT 1").fetchone()
+        if missing is not None:
+            raise ValueError(
+                f"{tile}: NULL geometry without semantic surfaces for {missing}"
+            )
+
     if counts[SEMANTICS]:
         geometry_ranges.append(
             "SELECT MIN(geometry_id) AS lo, MAX(geometry_id) AS hi FROM tile.semantics"
@@ -537,8 +569,9 @@ def _copy_tile(
             continue
         layer = layers[name]
         expressions = expressions_by_layer[name]
-        if name == SEMANTICS:
+        if GEOMETRY_ID in expressions:
             expressions[GEOMETRY_ID] = f'"geometry_id" + ({geometry_offset})'
+        if name == SEMANTICS:
             expressions[SEMANTIC_ID] = f'"semantic_id" + ({semantic_offset})'
         if name == SEMANTIC_HIERARCHY:
             for endpoint in ("parent_id", "child_id"):

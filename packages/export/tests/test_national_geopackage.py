@@ -315,7 +315,7 @@ def test_national_source_checks_accept_writer_contract_tile(tmp_path):
     specs = Specs3DBAGResource()
     tile = gpkg_tile.make_tile(tmp_path / "tile.gpkg", specs)
     layers = merger._layers(specs)
-    with closing(sqlite3.connect(":memory:")) as db:
+    with closing(sqlite3.connect(":memory:", uri=True)) as db:
         db.execute(
             "ATTACH DATABASE ? AS tile", (f"{tile.absolute().as_uri()}?mode=ro",)
         )
@@ -336,7 +336,7 @@ def test_national_source_checks_reject_boolean_two(tmp_path):
         tmp_path / "tile.gpkg", specs, row_values={"geconstateerd": 2}
     )
     layers = merger._layers(specs)
-    with closing(sqlite3.connect(":memory:")) as db:
+    with closing(sqlite3.connect(":memory:", uri=True)) as db:
         db.execute(
             "ATTACH DATABASE ? AS tile", (f"{tile.absolute().as_uri()}?mode=ro",)
         )
