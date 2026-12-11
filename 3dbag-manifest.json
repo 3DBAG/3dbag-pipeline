@@ -3,7 +3,7 @@
   "images": {
     "tools": {
       "repository": "3dgi/3dbag-pipeline-tools",
-      "version": "2026.12.10.1",
+      "version": "2026.12.11",
       "digest": "sha256:44d4b12548db9474e4238327fb41ac2a83df7ce6fc500cc54834ab64cb9e4a13"
     },
     "core": { "repository": "3dgi/3dbag-pipeline-core" },
@@ -16,10 +16,10 @@
   },
   "tools": {
     "tyler": {
-      "version": "v1.0.0-alpha6",
+      "version": "latest",
       "image": {
         "repository": "docker.io/3dgi/tyler",
-        "digest": "sha256:69c68e274d32d55ed7d3f05ed9407840532190647e587360a1894db693c24a01"
+        "digest": "sha256:ba1ff27ac73768fa89becc947f5279446432abb330894ac54ca1c3e1e5add997"
       },
       "type": "docker",
       "display_name": "tyler",
@@ -27,10 +27,10 @@
       "description": "Generating 3DTiles, GeoPackage, OBJ, CityJSON, TSV tiles"
     },
     "cjconvert": {
-      "version": "v1.0.0-alpha6",
+      "version": "v1.0.0-alpha7",
       "image": {
         "repository": "docker.io/3dgi/cjconvert",
-        "digest": "sha256:1958e3de32321cf545ac287b529bf4f381b52f9a069943e2bbd68b6ac6706cb8"
+        "digest": "sha256:132c736379d437d4edeffcbd42b82918852f478a6d0e645960fce3a06e5dd3d1"
       },
       "type": "docker",
       "display_name": "cjconvert",
