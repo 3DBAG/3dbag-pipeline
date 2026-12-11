@@ -169,6 +169,9 @@ def make_tile(
                 "geometry_id": "INTEGER NOT NULL",
                 "semantic_id": "INTEGER NOT NULL",
                 "primitive_ix": "INTEGER NOT NULL",
+                "solid_ix": "INTEGER",
+                "shell_ix": "INTEGER",
+                "surface_ix": "INTEGER",
                 "geometry_lod": "TEXT",
                 "semantic_type": "TEXT NOT NULL",
             }
@@ -226,10 +229,10 @@ def make_tile(
         else:
             blob = gpkg_blob(footprint_wkb)
         con.execute(
-            f"INSERT INTO building_multisurface_lod0 (id, cityobject_id, "
+            f"INSERT INTO building_multisurface_lod0 (id, cityobject_id, geometry_id, "
             f"cityobject_type, geometry_type, lod, geom, "
             f"{', '.join(_quoted(n) for n in names)}) "
-            f"VALUES (1, 'NL.IMBAG.Pand.0000000000000001', 'Building', 'MultiSurface', "
+            f"VALUES (1, 'NL.IMBAG.Pand.0000000000000001', 0, 'Building', 'MultiSurface', "
             f"'0', ?, {', '.join('?' for _ in names)})",
             (blob, *(values[n] for n in names)),
         )

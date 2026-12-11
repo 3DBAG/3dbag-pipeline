@@ -24,7 +24,7 @@ constraints = [
 
 [[package]]
 name = "3dbag-pipeline"
-version = "2026.12.8"
+version = "2026.12.11"
 source = { virtual = "." }
 
 [package.dev-dependencies]
