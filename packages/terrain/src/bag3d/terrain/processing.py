@@ -216,13 +216,17 @@ def fill_ahn(root: Path, manifest_path: Path, radius: float, workers: int) -> Pa
     )
     tasks = []
     for record, expanded, tiles in entries:
+        source = Path(record["path"])
         candidates = set().union(*(index[tile] for tile in tiles))
-        neighbors = sorted(
+        neighbors = [
             Path(entries[i][0]["path"])
             for i in candidates
             if bounds_intersect(expanded, entries[i][1])
+        ]
+        # Merge takes the last valid pixel. Prefer AHN6, then the focal tile.
+        neighbors.sort(
+            key=lambda p: (p.name.upper().startswith("AHN6_"), p == source, p)
         )
-        source = Path(record["path"])
         tasks.append((source, directory / source.name, neighbors, radius, signature))
     files = parallel_map(fill_one, tasks, workers)
     remaining = 0
