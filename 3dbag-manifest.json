@@ -52,7 +52,7 @@
       "version": "develop",
       "image": {
         "repository": "docker.io/3dgi/roofer",
-        "digest": "sha256:018f916804e48f28b3c76ce30e4596768d92a02395c878b87a9fb3fa11bfc0ce"
+        "digest": "sha256:898e3294aa9c423149bb1226f2a3b486c6980368b7ea3add761d5482261ff330"
       },
       "type": "docker",
       "display_name": "roofer",
