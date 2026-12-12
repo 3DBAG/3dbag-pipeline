@@ -85,7 +85,7 @@ def add_group_ids(macrotile_map):
 
 def get_aggregation_tiles_dfs(candidate, macrotile_map):
     if candidate.z == utils.macrotile_z:
-        return [candidate]
+        return [candidate] if (candidate.x, candidate.y) in macrotile_map else []
     macrotiles = list(mercantile.children(candidate, zoom=utils.macrotile_z))
     group_ids = set({})
     for macrotile in macrotiles:
