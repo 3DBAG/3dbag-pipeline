@@ -47,6 +47,26 @@ def test_normalization_never_modifies_download(tmp_path, write_raster):
         np.testing.assert_allclose(raster.read(1), -1.25, atol=0.0011)
 
 
+def test_fill_prefers_ahn6_and_keeps_ahn5_where_ahn6_has_nodata(tmp_path, write_raster):
+    ahn5 = write_raster(tmp_path / "2023_M5_01CZ1.tif", np.full((16, 16), 5))
+    values = np.full((16, 16), 6, dtype="float32")
+    values[:, 8:] = -9999
+    ahn6 = write_raster(tmp_path / "AHN6_2026_M5_85000_448000.tif", values)
+    manifest = save_manifest(
+        tmp_path / "input.json",
+        [file_record(path) for path in (ahn6, ahn5)],
+        bounds=[4.3, 52.0, 4.4, 52.1],
+    )
+    rasters = processing.normalize_ahn(tmp_path, manifest, 1)
+    filled = processing.fill_ahn(tmp_path, rasters, 60, 1)
+
+    for record in read_manifest(filled)["files"]:
+        with rasterio.open(record["path"]) as raster:
+            data = raster.read(1)
+            np.testing.assert_allclose(data[:, :8], 6, atol=0.0011)
+            np.testing.assert_allclose(data[:, 8:], 5, atol=0.0011)
+
+
 def test_height_conversion_preserves_nodata_and_rejects_double_conversion(
     tmp_path, write_raster, monkeypatch
 ):
