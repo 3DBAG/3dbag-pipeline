@@ -8,10 +8,22 @@ from pmtiles.reader import MmapSource, Reader
 from pmtiles.tile import zxy_to_tileid
 
 from bag3d.terrain import tiles
+from bag3d.terrain._mapterhorn import covering
 from bag3d.terrain._mapterhorn.codec import save_terrarium_tile
 from bag3d.terrain.assets import export_xyz
 from bag3d.terrain.settings import TerrainSettings
 from bag3d.terrain.state import file_record, read_manifest, save_manifest
+
+
+def test_aggregation_omits_uncovered_children_of_mixed_parent():
+    ahn_tile = mercantile.Tile(2084, 1362, 12)
+    glo_tile = mercantile.Tile(2085, 1362, 12)
+    macrotiles = {
+        (ahn_tile.x, ahn_tile.y): {"group_id": (("ahn", 14),)},
+        (glo_tile.x, glo_tile.y): {"group_id": (("glo", 12),)},
+    }
+
+    assert sorted(covering.get_aggregation_tiles(macrotiles)) == [ahn_tile, glo_tile]
 
 
 def test_terrarium_matches_mapterhorn_encoding(tmp_path):

@@ -66,10 +66,6 @@ def fill_file(task):
             filled = data[
                 row : row + original.height, col : col + original.width
             ].copy()
-            raw = original.read(1, masked=True)
-            raw_valid = ~np.ma.getmaskarray(raw) & np.isfinite(raw.data)
-            # Filling never changes a valid measurement in the original raster.
-            filled[raw_valid] = raw.data[raw_valid]
             filled[~np.isfinite(filled)] = -9999
             missing = int(np.count_nonzero(filled == -9999))
             profile = {
