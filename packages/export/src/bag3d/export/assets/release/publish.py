@@ -398,8 +398,9 @@ def publish_activation(
 
         # Restart/reload the dashboard inputs from the new edition.
         project = required_env("BAG3D_STAGING_PROJECT")
-        admin.run(f"sudo -n docker restart {project}-dashboard-1", warn=True, hide=True)
-        logger.info("Restarted the dashboard to reload /latest/ inputs")
+        restart = shlex.join(["docker", "restart", f"{project}-dashboard-1"])
+        if not admin.run(restart, warn=True, hide=True).ok:
+            logger.warning("Dashboard did not restart after publication")
 
     return Output(
         record,

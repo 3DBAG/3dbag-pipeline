@@ -163,7 +163,7 @@ def _geoserver_request(
     method = "-X DELETE " if delete else ""
     url = f"http://geoserver:8080/geoserver/rest/workspaces/BAG3D/datastores/{endpoint}"
     request = f"curl -sS -w '\n%{{http_code}}' {auth} {method}{shlex.quote(url)}"
-    command = shlex.join(["sudo", "-n", "docker", "exec", gateway, "sh", "-c", request])
+    command = shlex.join(["docker", "exec", gateway, "sh", "-c", request])
     result = admin.run(command, warn=True, hide=True)
     body, _, status = result.stdout.rpartition("\n")
     if not result.ok or status not in (
@@ -187,8 +187,6 @@ def configure_geoserver_layers(
     gateway = f"{required_env('BAG3D_STAGING_PROJECT')}-ssh-gateway-1"
     bootstrap = shlex.join(
         [
-            "sudo",
-            "-n",
             "docker",
             "exec",
             gateway,
@@ -250,14 +248,11 @@ def services_admin_connection() -> Connection:
 
 
 def _compose_prefix() -> str:
-    # --project-directory keeps the root-only staging project dir out of the
-    # unprivileged cd; compose still loads its .env from the project directory.
+    # Use the services account’s Docker context and the deployed project directory.
     compose_dir = required_env("BAG3D_STAGING_COMPOSE_DIR")
     project = required_env("BAG3D_STAGING_PROJECT")
     files = required_env("BAG3D_STAGING_COMPOSE_FILES").split(",")
     parts = [
-        "sudo",
-        "-n",
         "docker",
         "compose",
         "--project-directory",
@@ -270,7 +265,7 @@ def _compose_prefix() -> str:
         if not name.startswith("/"):
             name = f"{compose_dir.rstrip('/')}/{name}"
         parts += ["-f", name]
-    return " ".join(shlex.quote(p) if " " in p else p for p in parts)
+    return shlex.join(parts)
 
 
 def run_publisher(
@@ -293,7 +288,7 @@ def run_publisher(
     )
     command = (
         f"{_compose_prefix()} run --rm --no-deps -T "
-        f"--user 1000:1000 -v {volume}:/publication-source:ro "
+        f"--user 1000:1000 -v {shlex.quote(volume)}:/publication-source:ro "
         f"publication sh -c {shlex.quote(inner)}"
     )
     result = connection.run(command, warn=True, hide=True)
