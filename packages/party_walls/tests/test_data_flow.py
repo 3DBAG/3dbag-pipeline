@@ -202,6 +202,7 @@ def test_party_walls_depends_on_roofer_output():
 
 def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monkeypatch):
     from bag3d.common.utils.lineage import (
+        FILES,
         INPUTS,
         RECONSTRUCTION,
         files_metadata,
@@ -232,20 +233,25 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
         ),
     )
     db = MagicMock()
-    db.connection.get_query.return_value = [(tile,) for tile in list(tiles)[:2]]
+    legacy_tile, checksummed_tile = list(tiles)[:2]
+    db.connection.get_query.return_value = [(legacy_tile,), (checksummed_tile,)]
     db.connection.get_dict.return_value = []
     adjacency = AssetKey(["input", "intermediary", "bag_adjacency"])
     tile_input = AssetKey(["input", "tiles"])
     with DagsterInstance.ephemeral() as instance:
         for key in (adjacency, tile_input):
             instance.report_runless_asset_event(AssetMaterialization(key))
+        outputs = {
+            legacy_tile: {FILES: [str(paths[legacy_tile])]},
+            checksummed_tile: files_metadata([paths[checksummed_tile]]),
+        }
         selected = {}
-        for tile in list(tiles)[:2]:
+        for tile, output in outputs.items():
             instance.report_runless_asset_event(
                 AssetMaterialization(
                     RECONSTRUCTION,
                     partition=tile,
-                    metadata=files_metadata([paths[tile]]),
+                    metadata=output,
                 )
             )
             from dagster import AssetRecordsFilter
@@ -289,10 +295,10 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
         assert {
             partition: ref["storage_id"] for partition, ref in refs.items()
         } == selected
-        for partition, ref in refs.items():
-            assert ref["output"]["output files"] == {
-                str(paths[partition]): sha256_file(paths[partition])
-            }
+        assert refs[legacy_tile]["output"][FILES] == [str(paths[legacy_tile])]
+        assert refs[checksummed_tile]["output"][FILES] == {
+            str(paths[checksummed_tile]): sha256_file(paths[checksummed_tile])
+        }
         assert len(result.output_for_node("building_surfaces")) == 2
 
         automatic_run = run()
@@ -309,7 +315,7 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
             tuple(tile_input.path),
         }
 
-        paths[next(iter(selected))].write_text("replaced", encoding="utf-8")
+        paths[checksummed_tile].write_text("replaced", encoding="utf-8")
         import pytest
 
         with pytest.raises(
