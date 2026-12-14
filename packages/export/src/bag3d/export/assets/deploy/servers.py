@@ -249,7 +249,8 @@ def transfer_to_server(
     """
     deploy_dir = Path(target_dir) / "releases" / edition
     compressed_file = Path(target_dir) / compressed_export.name
-    services_sha = required_env("BAG3D_SERVICES_GIT_SHA")
+    digest = required_env("BAG3D_SERVICES_ASSET_SHA256")
+    revision = required_env("BAG3D_B3D_REVISION")
 
     operation = "open SSH connection"
     try:
@@ -275,9 +276,9 @@ def transfer_to_server(
                 warn=False,
             )
 
-            operation = f"enrich {deploy_dir}/3dbag-manifest.json with services revision {services_sha}"
+            operation = f"enrich {deploy_dir}/3dbag-manifest.json with services assets {digest} and b3d {revision}"
             c.run(
-                f"inject-services-version.sh {shlex.quote(str(deploy_dir))} {services_sha}",
+                f"inject-services-version.sh {shlex.quote(str(deploy_dir))} {shlex.quote(digest)} {shlex.quote(revision)}",
                 warn=False,
             )
 

@@ -209,17 +209,21 @@ def publish_webservices(
         ).strip()
         return out == "1"
 
-    if not schema_exists("webservice_dev") or not schema_exists("cjdb_dev"):
-        # Already promoted by a previous attempt of this edition: converge.
-        tiles_sql = (
-            "SELECT count(*) FROM information_schema.tables "
-            "WHERE table_schema='webservice' AND table_name='tiles'"
+    candidates = [schema_exists(name) for name in ("webservice_dev", "cjdb_dev")]
+    if not all(candidates):
+        if any(candidates):
+            raise RuntimeError("Incomplete candidate schema pair")
+        # These markers move with their schemas and commit with both renames.
+        # Missing markers fail closed, including on an unmarked installation.
+        marker_sql = (
+            "SELECT edition FROM webservice._publication_edition "
+            "UNION ALL SELECT edition FROM cjdb._publication_edition"
         )
-        serving_tiles = run_remote(
-            f"{psql} -t -A -c {shlex.quote(tiles_sql)}",
-            "Check serving tiles table",
-        ).strip()
-        if serving_tiles == "1":
+        editions = run_remote(
+            f"{psql} -t -A -c {shlex.quote(marker_sql)}",
+            "Check both serving editions",
+        ).splitlines()
+        if editions == [slug, slug]:
             logger.info("Candidate schemas already promoted for %s; converging", slug)
             with services_admin_connection() as admin:
                 bindings = _ensure_serving_layers(admin)
@@ -241,14 +245,14 @@ def publish_webservices(
             )
         raise RuntimeError(
             "Candidate schemas webservice_dev/cjdb_dev are missing but the serving "
-            "schema has no tiles table; refusing to swap."
+            "schemas do not both match the requested edition."
         )
 
     # First publication: the serving schemas may not exist yet, so the
     # archive rename is conditional (DO block with IF EXISTS + EXECUTE).
     swap_sql = (
         "BEGIN; "
-        "SELECT pg_advisory_lock(hashtext('3dbag_publication_swap')); "
+        "SELECT pg_advisory_xact_lock(hashtext('3dbag_publication_swap')); "
         f"DROP SCHEMA IF EXISTS {quote_ident(webservice_archive)} CASCADE; "
         "DO $$ BEGIN "
         "IF EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = 'webservice') THEN "
@@ -265,6 +269,10 @@ def publish_webservices(
         "GRANT SELECT ON ALL TABLES IN SCHEMA webservice TO bag_geoserver; "
         f"GRANT USAGE ON SCHEMA cjdb TO bag3d_cjdb; "
         "GRANT SELECT ON ALL TABLES IN SCHEMA cjdb TO bag3d_cjdb; "
+        "CREATE TABLE webservice._publication_edition (edition text NOT NULL); "
+        "CREATE TABLE cjdb._publication_edition (edition text NOT NULL); "
+        f"INSERT INTO webservice._publication_edition VALUES ('{slug}'); "
+        f"INSERT INTO cjdb._publication_edition VALUES ('{slug}'); "
         "COMMIT;"
     )
     run_remote(
@@ -305,7 +313,7 @@ def publish_webservices(
             "serving tiles": MetadataValue.text(counts),
             "serving city_object count": MetadataValue.text(cjdb_count),
             "layer bindings": MetadataValue.json(bindings),
-            "serialized": "pg_advisory_lock(hashtext('3dbag_publication_swap')) in one transaction",
+            "serialized": "pg_advisory_xact_lock(hashtext('3dbag_publication_swap')) in one transaction",
         },
     )
 
@@ -353,7 +361,7 @@ def publish_activation(
             )
         else:
             expected_etag = (current or {}).get("etag")
-            args = ["promote", slug]
+            args = ["activate", slug]
             args += (
                 ["--initial"] if current is None else ["--expected-etag", expected_etag]
             )
@@ -386,7 +394,8 @@ def publish_activation(
                 "database": f"{publication_db.host}:{publication_db.port}/{publication_db.dbname}",
             },
             "image refs": _image_refs(),
-            "services revision": required_env("BAG3D_SERVICES_GIT_SHA"),
+            "services asset sha256": required_env("BAG3D_SERVICES_ASSET_SHA256"),
+            "b3d revision": required_env("BAG3D_B3D_REVISION"),
         }
         editions = dict(state.get("editions", {}))
         editions[slug] = record
@@ -400,7 +409,10 @@ def publish_activation(
         project = required_env("BAG3D_STAGING_PROJECT")
         restart = shlex.join(["docker", "restart", f"{project}-dashboard-1"])
         if not admin.run(restart, warn=True, hide=True).ok:
-            logger.warning("Dashboard did not restart after publication")
+            raise RuntimeError("Dashboard did not restart after publication")
+        record["dashboard_reloaded_at"] = datetime.now(tz=UTC).isoformat()
+        write_json_remote(publication_server, _state_path(target_dir), new_state)
+        local_state.write_text(json.dumps(new_state, indent=2, sort_keys=True))
 
     return Output(
         record,
