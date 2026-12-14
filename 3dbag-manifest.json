@@ -4,7 +4,7 @@
     "tools": {
       "repository": "3dgi/3dbag-pipeline-tools",
       "version": "2026.12.14",
-      "digest": "sha256:951f0aa9c71d8b71f4df028b8a1687f4b08714d27676a939799e0c2c7b59fddc"
+      "digest": "sha256:67d7caa41aefc55e55fda7a17bee8320ae868f6344506981a18fce379d537e1b"
     },
     "core": { "repository": "3dgi/3dbag-pipeline-core" },
     "floors-estimation": { "repository": "3dgi/3dbag-pipeline-floors-estimation" },
