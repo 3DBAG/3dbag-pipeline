@@ -107,8 +107,11 @@ def test_reconstruction_to_party_walls(tmp_path, monkeypatch):
     mock_idx.package_ref_page_after_record_id.side_effect = lambda after, limit: (
         refs if after is None else []
     )
+    adjacent_path = source_path.parents[1] / "717" / source_path.name
+    adjacent_path.parent.mkdir(parents=True)
+    adjacent_path.write_bytes(source_path.read_bytes())
     mock_idx.package_source_paths.side_effect = lambda page: [
-        str(source_path) for _ in page
+        str(source_path if ref.model_id == target_id else adjacent_path) for ref in page
     ]
     mock_idx.read_package.side_effect = lambda ref: feature_map[ref.model_id]
     mock_idx.get_json.side_effect = lambda fid: feature_map.get(fid)
@@ -117,7 +120,9 @@ def test_reconstruction_to_party_walls(tmp_path, monkeypatch):
 
     monkeypatch.setattr(_cityjson_index.OpenedIndex, "open", lambda *a, **kw: mock_idx)
 
-    def fake_shared_walls(target: object, adjacent: object) -> SimpleNamespace:
+    def fake_shared_walls(target: Any, adjacent: Any) -> SimpleNamespace:
+        expected = adjacent_id if target[0]["id"] == target_id else target_id
+        assert [feature["id"] for feature, _ in adjacent] == [expected]
         return SimpleNamespace(
             area_shared_wall=12.5,
             area_exterior_wall=8.0,
@@ -133,6 +138,7 @@ def test_reconstruction_to_party_walls(tmp_path, monkeypatch):
 
     mock_db = MagicMock()
     mock_db.connection.get_dict.return_value = [
+        {"identificatie": target_id, "adjacent_identificatie": "missing"},
         {
             "identificatie": target_id,
             "adjacent_identificatie": adjacent_id,
@@ -161,19 +167,19 @@ def test_reconstruction_to_party_walls(tmp_path, monkeypatch):
     # Verify output files exist at stages/party_walls/{tile_id}/
     party_walls_dir = tmp_path / "stages" / "party_walls" / tile_id
     assert party_walls_dir.is_dir()
-    assert len(cast(list, output_paths)) == 1
-
-    output_file = party_walls_dir / f"{tile_id.split('/')[-1]}.city.jsonl"
-    assert output_file.exists(), "Missing output for tile"
-
-    items = [
-        json.loads(line)
-        for line in output_file.read_text(encoding="utf-8").splitlines()
-        if line.strip()
+    assert [path.name for path in cast(list, output_paths)] == [
+        "716.city.jsonl",
+        "717.city.jsonl",
     ]
-    assert len(items) == 3
-    assert items[0]["type"] == "CityJSON"
-    for feature in items[1:]:
+    for output_file in cast(list, output_paths):
+        items = [
+            json.loads(line)
+            for line in output_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        assert len(items) == 2
+        assert items[0]["type"] == "CityJSON"
+        feature = items[1]
         pand_id = feature["id"]
         attrs = feature["CityObjects"][pand_id]["attributes"]
         assert attrs["b3_opp_scheidingsmuur"] == 12.5
