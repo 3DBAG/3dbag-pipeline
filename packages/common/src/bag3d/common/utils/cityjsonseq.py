@@ -11,8 +11,20 @@ import cityjson_lib
 
 
 @dataclass(frozen=True, slots=True)
+class EncodedFeature:
+    """Keep the sort key with the payload so a worker can encode it once."""
+
+    feature_id: str
+    payload: bytes
+
+    @classmethod
+    def from_dict(cls, feature: dict[str, Any]) -> EncodedFeature:
+        return cls(_feature_id(feature), _feature_json_bytes(feature))
+
+
+@dataclass(frozen=True, slots=True)
 class FeatureRecord:
-    feature: dict[str, Any]
+    feature: dict[str, Any] | EncodedFeature
     source_path: str | Path
 
 
@@ -62,11 +74,15 @@ def _read_cityjsonseq_root_bytes(path: Path) -> bytes:
     raise ValueError(f"empty CityJSONSeq source file: {path}")
 
 
-def _feature_json_bytes(feature: dict[str, Any]) -> bytes:
+def _feature_json_bytes(feature: dict[str, Any] | EncodedFeature) -> bytes:
+    if isinstance(feature, EncodedFeature):
+        return feature.payload
     return json.dumps(feature, separators=(",", ":")).encode("utf-8")
 
 
-def _feature_id(feature: dict[str, Any]) -> str:
+def _feature_id(feature: dict[str, Any] | EncodedFeature) -> str:
+    if isinstance(feature, EncodedFeature):
+        return feature.feature_id
     feature_id = feature.get("id")
     if isinstance(feature_id, str) and feature_id:
         return feature_id

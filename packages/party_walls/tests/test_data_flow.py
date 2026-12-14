@@ -167,7 +167,7 @@ def test_reconstruction_to_party_walls(tmp_path, monkeypatch):
     # Verify output files exist at stages/party_walls/{tile_id}/
     party_walls_dir = tmp_path / "stages" / "party_walls" / tile_id
     assert party_walls_dir.is_dir()
-    assert [path.name for path in cast(list, output_paths)] == [
+    assert sorted(path.name for path in cast(list, output_paths)) == [
         "716.city.jsonl",
         "717.city.jsonl",
     ]

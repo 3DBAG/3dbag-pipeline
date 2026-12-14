@@ -1,7 +1,14 @@
 import json
 from collections import defaultdict, deque
-from collections.abc import Iterable, Iterator
-from concurrent.futures import Executor, Future, ProcessPoolExecutor
+from collections.abc import Generator, Iterator
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    Executor,
+    Future,
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+    wait,
+)
 from contextlib import closing
 from dataclasses import asdict, dataclass, field
 from importlib.metadata import version as package_version
@@ -21,6 +28,7 @@ from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.cityjsonseq import (
+    EncodedFeature,
     FeatureRecord,
     write_feature_records_as_cityjsonseq,
 )
@@ -65,9 +73,14 @@ class PartyWallsConfig(Config):
         description="Number of worker processes for building processing.",
     )
     pending_per_worker: int = Field(
-        default=2,
+        default=4,
         gt=0,
-        description="Maximum outstanding building tasks per worker, including running tasks.",
+        description="Maximum number of outstanding building tasks per worker.",
+    )
+    writer_max_bytes: int = Field(
+        default=64 * 1024 * 1024,
+        gt=0,
+        description="Combined feature payload limit for active and waiting tile writes. Larger tiles write alone.",
     )
     profile: bool = Field(
         default_factory=lambda: _env_flag("BAG3D_PROFILE_BUILDING_SURFACES"),
@@ -89,7 +102,7 @@ class BuildingTiming:
 @dataclass(slots=True)
 class BuildingProcessingResult:
     tile_id: str | None
-    feature_json: dict[str, Any] | None
+    feature_json: EncodedFeature | None
     timing: BuildingTiming | None
     missing_lod: bool = False
 
@@ -116,6 +129,25 @@ class _Progress:
         self.started = perf_counter()
         self.details.clear()
         self.report("started")
+
+    def report_workers(
+        self,
+        pending: dict[Future[BuildingProcessingResult], tuple[str, str]],
+        buffered: int,
+    ) -> None:
+        running = awaiting_collection = 0
+        for future in pending:
+            if future.done():
+                awaiting_collection += 1
+            elif future.running():
+                running += 1
+        self.report(
+            "running",
+            running=running,
+            queued=len(pending) - running - awaiting_collection,
+            awaiting_collection=awaiting_collection,
+            buffered=buffered,
+        )
 
     def report(self, status: str, **extra: object) -> None:
         self.last_report = perf_counter()
@@ -247,7 +279,10 @@ def _process_building(
             target_feature, {name: None for name in _SURFACE_ATTRIBUTES}
         )
         return BuildingProcessingResult(
-            tile_id=tile_id, feature_json=target_feature, timing=None, missing_lod=True
+            tile_id=tile_id,
+            feature_json=EncodedFeature.from_dict(target_feature),
+            timing=None,
+            missing_lod=True,
         )
 
     adjacent_args = []
@@ -296,7 +331,9 @@ def _process_building(
         )
 
     return BuildingProcessingResult(
-        tile_id=tile_id, feature_json=target_feature, timing=timing
+        tile_id=tile_id,
+        feature_json=EncodedFeature.from_dict(target_feature),
+        timing=timing,
     )
 
 
@@ -427,108 +464,183 @@ def building_surfaces(
     return paths
 
 
-def _ordered_results(
+@dataclass(slots=True)
+class _Tile:
+    remaining: int
+    features: list[FeatureRecord] = field(default_factory=list)
+    payload_bytes: int = 0
+
+
+def _completed_tiles(
     executor: Executor,
-    tasks: Iterable[tuple[str, str, cityjson_index.PackageRef]],
+    *,
+    tiles: dict[str, list[tuple[str, cityjson_index.PackageRef]]],
     config: PartyWallsConfig,
     adjacency: dict[str, list[cityjson_index.PackageRef]],
-    progress: _Progress | None = None,
-) -> Iterator[tuple[str, str, BuildingProcessingResult]]:
-    """Bound submitted work, including completed results waiting for earlier tasks."""
-    pending: deque[tuple[str, str, Future[BuildingProcessingResult]]] = deque()
-    remaining = iter(tasks)
+    source_paths: dict[str, str],
+    building_timings: list[BuildingTiming],
+    progress: _Progress,
+) -> Generator[tuple[str, _Tile]]:
+    """Refill on any completion and release each tile as soon as it is complete."""
+    tasks = (
+        (tile_id, pand_id, ref)
+        for tile_id, buildings in tiles.items()
+        for pand_id, ref in buildings
+    )
+    pending: dict[Future[BuildingProcessingResult], tuple[str, str]] = {}
+    partial: dict[str, _Tile] = {}
     limit = config.concurrency * config.pending_per_worker
-    try:
-        while True:
-            while len(pending) < limit:
-                task = next(remaining, None)
-                if task is None:
-                    break
-                tile_id, pand_id, ref = task
-                try:
-                    future = executor.submit(
-                        _process_building,
-                        pand_id,
-                        ref,
-                        tile_id,
-                        config.profile,
-                        adjacency.get(pand_id, []),
-                    )
-                except Exception as exc:
-                    raise RuntimeError(f"Error submitting building {pand_id}") from exc
-                pending.append((tile_id, pand_id, future))
-                if progress:
-                    progress.submitted += 1
-            if not pending:
-                return
-            tile_id, pand_id, future = pending.popleft()
+    # Reserve a slot for each submitted building until its tile is released.
+    # Two full tiles fit even when one has a straggler. Grouped submission
+    # guarantees at least one tile can finish whenever the window fills.
+    window = max(limit, 2 * max(map(len, tiles.values()), default=0))
+    outstanding = 0
+
+    def refill() -> None:
+        nonlocal outstanding
+        while len(pending) < limit and outstanding < window:
+            task = next(tasks, None)
+            if task is None:
+                break
+            tile_id, pand_id, ref = task
             try:
-                result = future.result()
+                future = executor.submit(
+                    _process_building,
+                    pand_id,
+                    ref,
+                    tile_id,
+                    config.profile,
+                    adjacency.get(pand_id, []),
+                )
             except Exception as exc:
-                raise RuntimeError(f"Error processing building {pand_id}") from exc
-            del future
-            if progress:
+                raise RuntimeError(f"Error submitting building {pand_id}") from exc
+            pending[future] = tile_id, pand_id
+            outstanding += 1
+            progress.submitted += 1
+
+    try:
+        refill()
+        while pending:
+            done, _ = wait(pending, return_when=FIRST_COMPLETED)
+            while done:
+                future = done.pop()
+                tile_id, pand_id = pending.pop(future)
+                try:
+                    result = future.result()
+                except Exception as exc:
+                    raise RuntimeError(f"Error processing building {pand_id}") from exc
+
+                if tile_id not in partial:
+                    partial[tile_id] = _Tile(len(tiles[tile_id]))
+                tile = partial[tile_id]
+                tile.remaining -= 1
                 progress.completed += 1
-                if result.feature_json is None or result.tile_id is None:
-                    progress.skipped += 1
+                if result.timing is not None:
+                    building_timings.append(result.timing)
                 if result.missing_lod:
                     progress.missing_lod += 1
+                if result.feature_json is None or result.tile_id is None:
+                    progress.skipped += 1
+                else:
+                    if result.tile_id != tile_id:
+                        raise RuntimeError(f"Unexpected tile for building {pand_id}")
+                    tile.payload_bytes += len(result.feature_json.payload)
+                    tile.features.append(
+                        FeatureRecord(result.feature_json, source_paths[pand_id])
+                    )
                 if (
                     progress.completed % 100 == 0
                     and perf_counter() - progress.last_report >= 30
                 ):
-                    progress.report("running")
-            yield tile_id, pand_id, result
+                    progress.report_workers(pending, outstanding - len(pending))
+                if tile.remaining == 0:
+                    outstanding -= len(tiles[tile_id])
+                    # Keep workers supplied even when the writer applies backpressure.
+                    refill()
+                    yield tile_id, partial.pop(tile_id)
+            refill()
     finally:
-        for _, _, future in pending:
+        for future in pending:
             future.cancel()
 
 
+def _write_tile(
+    path: Path, features: list[FeatureRecord], previous: Future[float] | None
+) -> float:
+    # The single writer runs in FIFO order. Never publish past a failed tile.
+    if previous is not None:
+        previous.result()
+    start = perf_counter()
+    write_feature_records_as_cityjsonseq(path, features)
+    return perf_counter() - start
+
+
+@dataclass(slots=True)
+class _PendingWrite:
+    future: Future[float]
+    path: Path
+    count: int
+    size: int
+
+
+@dataclass(slots=True)
+class _TileWriter:
+    executor: Executor
+    max_bytes: int
+    progress: _Progress
+    pending: deque[_PendingWrite] = field(default_factory=deque)
+    pending_bytes: int = 0
+    files: list[Path] = field(default_factory=list)
+    features_written: int = 0
+
+    def submit(self, path: Path, features: list[FeatureRecord], size: int) -> None:
+        # One active and one waiting tile. An oversized tile must run alone.
+        while self.pending and (
+            self.pending[0].future.done()
+            or len(self.pending) == 2
+            or self.pending_bytes + size > self.max_bytes
+        ):
+            self.collect()
+        previous = self.pending[-1].future if self.pending else None
+        future = self.executor.submit(_write_tile, path, features, previous)
+        self.pending.append(_PendingWrite(future, path, len(features), size))
+        self.pending_bytes += size
+
+    def collect(self) -> None:
+        write = self.pending.popleft()
+        self.progress.phase = "output"
+        elapsed = write.future.result()
+        self.pending_bytes -= write.size
+        self.files.append(write.path)
+        self.features_written += write.count
+        self.progress.tiles += 1
+        self.progress.written += write.count
+        details = self.progress.details
+        details["write_s"] = details.get("write_s", 0) + elapsed
+        self.progress.phase = "workers"
+
+
 def _write_completed_tiles(
-    results: Iterator[tuple[str, str, BuildingProcessingResult]],
-    tile_sizes: Iterable[tuple[str, int]],
-    source_paths: dict[str, str],
+    tiles: Iterator[tuple[str, _Tile]],
+    *,
     output_dir: Path,
-    building_timings: list[BuildingTiming],
-    progress: _Progress | None = None,
+    writer_max_bytes: int,
+    progress: _Progress,
 ) -> tuple[list[Path], int]:
-    """Consume exactly one tile at a time, counting skipped tasks toward completion."""
-    files_written: list[Path] = []
-    features_written = 0
-    for tile_id, size in tile_sizes:
-        features: list[FeatureRecord] = []
-        for _ in range(size):
-            item = next(results, None)
-            if item is None or item[0] != tile_id:
-                raise RuntimeError(f"Incomplete results for tile {tile_id}")
-            _, pand_id, result = item
-            if result.timing is not None:
-                building_timings.append(result.timing)
-            if result.feature_json is None or result.tile_id is None:
-                continue
-            if result.tile_id != tile_id:
-                raise RuntimeError(f"Unexpected tile for building {pand_id}")
-            features.append(FeatureRecord(result.feature_json, source_paths[pand_id]))
-        if features:
-            out_dir = output_dir / tile_id
-            out_file = out_dir / f"{out_dir.name}.city.jsonl"
-            # The common writer atomically replaces the file after serialization.
-            write_start = perf_counter()
-            if progress:
-                progress.phase = "output"
-            write_feature_records_as_cityjsonseq(out_file, features)
-            if progress:
-                progress.tiles += 1
-                progress.written += len(features)
-                progress.details["write_s"] = (
-                    progress.details.get("write_s", 0) + perf_counter() - write_start
-                )
-                progress.phase = "workers"
-            files_written.append(out_file)
-            features_written += len(features)
-    if next(results, None) is not None:
-        raise RuntimeError("Unexpected extra building results")
-    return files_written, features_written
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        writer = _TileWriter(executor, writer_max_bytes, progress)
+        try:
+            for tile_id, tile in tiles:
+                if tile.remaining:
+                    raise RuntimeError(f"Incomplete results for tile {tile_id}")
+                if tile.features:
+                    out_dir = output_dir / tile_id
+                    out_file = out_dir / f"{out_dir.name}.city.jsonl"
+                    writer.submit(out_file, tile.features, tile.payload_bytes)
+        finally:
+            while writer.pending:
+                writer.collect()
+    return writer.files, writer.features_written
 
 
 def _build_surfaces(
@@ -650,22 +762,23 @@ def _run_surfaces(
         initializer=_init_worker,
         initargs=(reconstruction_index.dataset_dir,),
     ) as executor:
-        tasks = (
-            (tile_id, pand_id, ref)
-            for tile_id, buildings in tiles_with_buildings.items()
-            for pand_id, ref in buildings
-        )
-        files_written, features_written = _write_completed_tiles(
-            _ordered_results(executor, tasks, config, adjacency, progress),
-            (
-                (tile, len(buildings))
-                for tile, buildings in tiles_with_buildings.items()
-            ),
-            source_paths,
-            output_dir,
-            building_timings,
-            progress,
-        )
+        with closing(
+            _completed_tiles(
+                executor,
+                tiles=tiles_with_buildings,
+                config=config,
+                adjacency=adjacency,
+                source_paths=source_paths,
+                building_timings=building_timings,
+                progress=progress,
+            )
+        ) as tiles:
+            files_written, features_written = _write_completed_tiles(
+                tiles,
+                output_dir=output_dir,
+                writer_max_bytes=config.writer_max_bytes,
+                progress=progress,
+            )
     progress.report("finished")
     progress.phase = "output"
     processing_total_s = perf_counter() - processing_start

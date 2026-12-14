@@ -1,16 +1,21 @@
 import json
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import MagicMock, patch
 
 import cityjson_index
+import pytest
 from bag3d.common.resources.cjindex import CityIndexResource
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.testing import build_asset_context_for
+from bag3d.common.utils.cityjsonseq import EncodedFeature, FeatureRecord
 
+from bag3d.party_walls.assets import party_walls as walls
 from bag3d.party_walls.assets.party_walls import (
     PartyWallsConfig,
+    _write_completed_tiles,
     _has_lod_geometry,
     building_surfaces,
 )
@@ -358,45 +363,54 @@ def test_building_surfaces_writes_null_attributes_without_lod22(tmp_path, monkey
         assert attributes[name] is None
 
 
-def test_completed_tiles_flush_in_order_with_skips(tmp_path):
-    from bag3d.party_walls.assets.party_walls import (
-        BuildingProcessingResult,
-        _write_completed_tiles,
+def _tile(source, *ids):
+    features = [
+        EncodedFeature.from_dict(json.loads(_make_feature_bytes(pand))) for pand in ids
+    ]
+    return walls._Tile(
+        remaining=0,
+        features=[FeatureRecord(feature, source) for feature in features],
+        payload_bytes=sum(len(feature.payload) for feature in features),
     )
 
+
+def test_completed_tiles_overlap_writes_and_skip_empty_tiles(tmp_path, monkeypatch):
     source = tmp_path / "source.jsonl"
     source.write_bytes(_make_root_bytes())
     first = tmp_path / "10/2/3/3.city.jsonl"
     last = tmp_path / "10/2/5/5.city.jsonl"
 
+    started, release = Event(), Event()
+    write = walls.write_feature_records_as_cityjsonseq
+    progress = walls._Progress(MagicMock())
+
+    def blocked_write(path, records):
+        started.set()
+        assert release.wait(timeout=5)
+        write(path, records)
+
+    monkeypatch.setattr(walls, "write_feature_records_as_cityjsonseq", blocked_write)
+
     def results():
-        for pand in ["b", "a"]:
-            yield (
-                "10/2/3",
-                pand,
-                BuildingProcessingResult(
-                    "10/2/3", json.loads(_make_feature_bytes(pand)), None
-                ),
-            )
+        yield "10/2/3", _tile(source, "b", "a")
+        assert started.wait(timeout=5)
         assert not first.exists()
-        yield "10/2/3", "skip", BuildingProcessingResult(None, None, None)
-        assert first.exists()
-        yield "10/2/4", "empty", BuildingProcessingResult(None, None, None)
-        yield (
-            "10/2/5",
-            "c",
-            BuildingProcessingResult(
-                "10/2/5", json.loads(_make_feature_bytes("c")), None
-            ),
-        )
+        assert progress.tiles == progress.written == 0
+        yield "10/2/4", _tile(source)
+        yield "10/2/5", _tile(source, "c")
+
+        # The second non-empty tile can queue while the first is still writing.
+        assert progress.tiles == progress.written == 0
+        release.set()
 
     paths, count = _write_completed_tiles(
         results(),
-        [("10/2/3", 3), ("10/2/4", 1), ("10/2/5", 1)],
-        dict.fromkeys("abc", str(source)),
-        tmp_path,
-        [],
+        output_dir=tmp_path,
+        writer_max_bytes=1024 * 1024,
+        progress=progress,
     )
+    assert progress.tiles == 2
+    assert progress.written == 3
     assert paths == [first, last]
     assert count == 3
     assert not (tmp_path / "10/2/4").exists()
@@ -407,34 +421,23 @@ def test_completed_tiles_flush_in_order_with_skips(tmp_path):
 
 
 def test_incomplete_tile_preserves_previous_output(tmp_path):
-    import pytest
-
-    from bag3d.party_walls.assets.party_walls import (
-        BuildingProcessingResult,
-        _write_completed_tiles,
-    )
-
     output = tmp_path / "tile/tile.city.jsonl"
     output.parent.mkdir()
     output.write_bytes(b"previous")
-    result = BuildingProcessingResult("tile", {"id": "a"}, None)
+    tile = _tile("source", "a")
+    tile.remaining = 1
     with pytest.raises(RuntimeError, match="Incomplete results for tile"):
         _write_completed_tiles(
-            iter([("tile", "a", result)]),
-            [("tile", 2)],
-            {"a": "source"},
-            tmp_path,
-            [],
+            iter([("tile", tile)]),
+            output_dir=tmp_path,
+            writer_max_bytes=1024,
+            progress=walls._Progress(MagicMock()),
         )
     assert output.read_bytes() == b"previous"
 
 
 def test_progress_reconciles_partial_page_skips_and_failure(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
-
-    import pytest
-
-    from bag3d.party_walls.assets import party_walls as walls
 
     records = _make_refs_and_index(tmp_path, ["a", "b", "c"], "10/434/716")
     refs = [ref for ref, _ in records]
@@ -455,7 +458,7 @@ def test_progress_reconciles_partial_page_skips_and_failure(tmp_path, monkeypatc
         if pand == "b":
             return walls.BuildingProcessingResult(None, None, None)
         return walls.BuildingProcessingResult(
-            tile, {"id": pand}, None, missing_lod=pand == "c"
+            tile, EncodedFeature.from_dict({"id": pand}), None, missing_lod=pand == "c"
         )
 
     monkeypatch.setattr(walls, "_process_building", process)
@@ -489,11 +492,69 @@ def test_progress_reconciles_partial_page_skips_and_failure(tmp_path, monkeypatc
     monkeypatch.setattr(
         walls, "_process_building", MagicMock(side_effect=ValueError("broken"))
     )
-    with pytest.raises(RuntimeError, match="processing building a"):
+    with pytest.raises(RuntimeError, match="processing building [abc]"):
         run()
     failure = json.loads(context.log.info.call_args.args[0])
     assert failure["phase"] == "workers"
     assert failure["status"] == "failed"
     assert failure["failures"] == 1
-    assert failure["submitted"] == 2
+    assert failure["submitted"] == 3
     assert failure["completed"] == 0
+
+
+def test_failed_publication_preserves_previous_tile_and_stops_writer(
+    tmp_path, monkeypatch
+):
+    source = tmp_path / "source.jsonl"
+    source.write_bytes(_make_root_bytes())
+    first = tmp_path / "a/a.city.jsonl"
+    first.parent.mkdir()
+    first.write_bytes(b"previous")
+    progress = walls._Progress(MagicMock())
+    queued = Event()
+
+    def fail_replace(path, target):
+        assert target == first
+        assert queued.wait(timeout=5)
+        raise OSError("failed to publish")
+
+    def results():
+        for tile in "ab":
+            yield tile, _tile(source, tile)
+        queued.set()
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(OSError, match="failed to publish"):
+        _write_completed_tiles(
+            results(),
+            output_dir=tmp_path,
+            writer_max_bytes=1024 * 1024,
+            progress=progress,
+        )
+    assert first.read_bytes() == b"previous"
+    assert not (tmp_path / "b").exists()
+    assert progress.tiles == progress.written == 0
+    assert progress.phase == "output"
+
+
+def test_writer_bounds_pending_tiles_and_bytes(tmp_path):
+    executor = MagicMock()
+    future = executor.submit.return_value
+    future.done.return_value = False
+    future.result.return_value = 0.1
+    writer = walls._TileWriter(
+        executor, max_bytes=10, progress=walls._Progress(MagicMock())
+    )
+    writer.submit(tmp_path / "a", [], 4)
+    writer.submit(tmp_path / "b", [], 4)
+    assert writer.files == []
+    writer.submit(tmp_path / "c", [], 2)
+    assert writer.files == [tmp_path / "a"]
+    writer.submit(tmp_path / "d", [], 9)
+    assert writer.files == [tmp_path / name for name in "abc"]
+    assert writer.pending_bytes == 9
+    writer.submit(tmp_path / "large", [], 11)
+    assert writer.files[-1] == tmp_path / "d"
+    writer.submit(tmp_path / "next", [], 1)
+    assert writer.files[-1] == tmp_path / "large"
+    assert writer.pending_bytes == 1

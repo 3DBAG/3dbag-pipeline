@@ -18,31 +18,33 @@ additional terms or conditions.
 
 ### Building task window
 
-The Dagster setting `pending_per_worker` defaults to 2. At most
-`concurrency * pending_per_worker` tasks are outstanding, including completed
-results waiting for an earlier building. A slow building can pause submission
-once the window fills. Results retain tile and building order.
+The Dagster setting `pending_per_worker` defaults to 4. At most
+`concurrency * pending_per_worker` building futures are outstanding. The parent
+collects whichever futures finish first and refills the pool. At 20 workers,
+the default allows 80 outstanding futures.
 
-For issue #630, a local test with four workers configured and a stand-in
-executor returning completed Python Futures measured eight outstanding tasks
-at both 1,000 and 100,000 buildings. Peak parent allocations traced with
-`tracemalloc` during iteration were 16,832 and 15,182 bytes respectively.
-The test generated IDs lazily and discarded results. It isolates the task
-window and excludes geometry, worker processes, lookup tables and output.
+A second limit covers both outstanding futures and results held in partial
+tiles. It is the larger of the task limit and twice the building count of
+the largest input tile. Buildings are submitted in groups by tile, so a slow
+building in one tile leaves room to finish another. Submission pauses when
+either limit is reached.
 
 ### Tile output
 
-Completed tiles are written in input order using atomic file replacement.
-Skipped buildings count toward tile completion. A wholly skipped tile produces
-no file. If processing fails, earlier completed tiles can remain on disk and
-Dagster reports the failure.
+Completed tiles go to a single background writer. Tile publication and returned
+path order can vary between runs. Within a file the common CityJSONSeq writer
+sorts features by ID. Skips count toward completion and a wholly skipped tile
+produces no file.
 
-For issue #631, a local `tracemalloc` run fed ten synthetic 4 KiB payloads
-per tile to the output loop with serialization stubbed out. Peak allocations
-above the retained output paths were 43,776 bytes for 100 tiles and 43,862
-bytes for 10,000 tiles. The retained paths grew from 31,352 to 3,775,162
-bytes. Actual peak memory also includes the largest tile's serialization,
-pending tasks, lookup tables and optional profiling records.
+The writer accepts one active tile and one waiting tile. Their combined encoded
+feature payload is limited by `writer_max_bytes` (64 MiB by default). A larger
+tile runs alone. This budget excludes partial tiles, native serialization
+buffers, lookup tables and optional profiling records.
+
+The writer replaces each file atomically. Counts advance only after publication
+and the asset waits for all writes before reporting success. A write failure
+stops subsequent publication and fails the asset. Previously published tiles
+remain on disk.
 
 ### Worker memory
 
@@ -75,7 +77,9 @@ geometry and total PSS before raising concurrency.
 Dagster receives JSON phase events for index preparation, reference loading,
 adjacency, grouping, workers and output. Reference events every 100 pages
 separate fetch, path lookup and dictionary insertion times. Worker reports
-check the 30-second interval every 100 consumed results. Completed counts
+check the 30-second interval every 100 collected results. They distinguish
+queued futures, futures marked running by the executor, completed futures
+awaiting collection and results buffered in partial tiles. Completed counts
 include skipped buildings. Missing LoD 2.2 produces null attributes and still
 counts toward features written. Individual diagnostics are available at debug
 level. Worker throughput includes time spent flushing tiles. Output reports
