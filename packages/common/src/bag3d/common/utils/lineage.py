@@ -18,6 +18,10 @@ from dagster import (
     EventLogRecord,
     MetadataValue,
 )
+from dagster._core.definitions.data_version import (
+    INPUT_EVENT_POINTER_TAG_PREFIX,
+    NULL_EVENT_POINTER,
+)
 from dagster._core.execution.context.invocation import DirectAssetExecutionContext
 from dagster import JsonMetadataValue
 from pgutils import PostgresTableIdentifier
@@ -179,11 +183,8 @@ def walk_references(
             raise handoff_error(context, str(exc)) from exc
         resolved[ref.storage_id] = (ref, event)
         materialization = event.asset_materialization
-        inputs = (
-            materialization.metadata.get(INPUTS)
-            if materialization is not None
-            else None
-        )
+        assert materialization is not None
+        inputs = materialization.metadata.get(INPUTS)
         if inputs is not None:
             if not isinstance(inputs, JsonMetadataValue) or not isinstance(
                 inputs.value, list
@@ -192,6 +193,23 @@ def walk_references(
                     context, f"Invalid inputs on event {ref.storage_id}"
                 )
             pending.extend(MaterializationRef(**item) for item in inputs.value)
+            continue
+
+        # Older materializations used Dagster's own input-event tags.
+        prefix = f"{INPUT_EVENT_POINTER_TAG_PREFIX}/"
+        for tag, pointer in (materialization.tags or {}).items():
+            if not tag.startswith(prefix) or pointer == NULL_EVENT_POINTER:
+                continue
+            asset_key = AssetKey.from_user_string(tag.removeprefix(prefix))
+            records = context.instance.fetch_materializations(
+                AssetRecordsFilter(asset_key, storage_ids=[int(pointer)]), limit=1
+            ).records
+            if not records:
+                raise handoff_error(
+                    context,
+                    f"Missing materialization for {asset_key.to_user_string()}, event {pointer}",
+                )
+            pending.append(MaterializationRef.from_record(records[0]))
     return [resolved[key] for key in sorted(resolved)]
 
 
@@ -291,7 +309,8 @@ def verify_table(
     table: PostgresTableIdentifier,
 ) -> None:
     expected = ref.output.get(TABLE)
-    if expected is None or expected != table_revision(db, table):
+    # Existing release inputs may predate table-revision recording.
+    if expected is not None and expected != table_revision(db, table):
         raise handoff_error(
             context,
             f"Table {table} does not match {'/'.join(ref.asset_key)} "
