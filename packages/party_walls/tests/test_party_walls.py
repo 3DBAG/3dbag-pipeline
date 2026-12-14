@@ -356,3 +356,144 @@ def test_building_surfaces_writes_null_attributes_without_lod22(tmp_path, monkey
         "b3_opp_dak_schuin",
     ):
         assert attributes[name] is None
+
+
+def test_completed_tiles_flush_in_order_with_skips(tmp_path):
+    from bag3d.party_walls.assets.party_walls import (
+        BuildingProcessingResult,
+        _write_completed_tiles,
+    )
+
+    source = tmp_path / "source.jsonl"
+    source.write_bytes(_make_root_bytes())
+    first = tmp_path / "10/2/3/3.city.jsonl"
+    last = tmp_path / "10/2/5/5.city.jsonl"
+
+    def results():
+        for pand in ["b", "a"]:
+            yield (
+                "10/2/3",
+                pand,
+                BuildingProcessingResult(
+                    "10/2/3", json.loads(_make_feature_bytes(pand)), None
+                ),
+            )
+        assert not first.exists()
+        yield "10/2/3", "skip", BuildingProcessingResult(None, None, None)
+        assert first.exists()
+        yield "10/2/4", "empty", BuildingProcessingResult(None, None, None)
+        yield (
+            "10/2/5",
+            "c",
+            BuildingProcessingResult(
+                "10/2/5", json.loads(_make_feature_bytes("c")), None
+            ),
+        )
+
+    paths, count = _write_completed_tiles(
+        results(),
+        [("10/2/3", 3), ("10/2/4", 1), ("10/2/5", 1)],
+        dict.fromkeys("abc", str(source)),
+        tmp_path,
+        [],
+    )
+    assert paths == [first, last]
+    assert count == 3
+    assert not (tmp_path / "10/2/4").exists()
+    for path, ids in [(first, ["a", "b"]), (last, ["c"])]:
+        root, *features = _stream_items(path)
+        assert root["metadata"]["title"] == "reconstruction-root"
+        assert [feature["id"] for feature in features] == ids
+
+
+def test_incomplete_tile_preserves_previous_output(tmp_path):
+    import pytest
+
+    from bag3d.party_walls.assets.party_walls import (
+        BuildingProcessingResult,
+        _write_completed_tiles,
+    )
+
+    output = tmp_path / "tile/tile.city.jsonl"
+    output.parent.mkdir()
+    output.write_bytes(b"previous")
+    result = BuildingProcessingResult("tile", {"id": "a"}, None)
+    with pytest.raises(RuntimeError, match="Incomplete results for tile"):
+        _write_completed_tiles(
+            iter([("tile", "a", result)]),
+            [("tile", 2)],
+            {"a": "source"},
+            tmp_path,
+            [],
+        )
+    assert output.read_bytes() == b"previous"
+
+
+def test_progress_reconciles_partial_page_skips_and_failure(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    import pytest
+
+    from bag3d.party_walls.assets import party_walls as walls
+
+    records = _make_refs_and_index(tmp_path, ["a", "b", "c"], "10/434/716")
+    refs = [ref for ref, _ in records]
+    resource = CityIndexResource(
+        dataset_dir=str(tmp_path / "stages" / "reconstruction")
+    )
+    db = MagicMock()
+    db.connection.get_dict.return_value = []
+    context = MagicMock()
+    index = _stub_open_index(records)
+    monkeypatch.setattr(walls, "open_ready_index", lambda _: index)
+    monkeypatch.setattr(
+        walls, "ProcessPoolExecutor", lambda **kwargs: ThreadPoolExecutor(max_workers=1)
+    )
+    monkeypatch.setattr(walls, "write_feature_records_as_cityjsonseq", MagicMock())
+
+    def process(pand, ref, tile, profile, neighbours):
+        if pand == "b":
+            return walls.BuildingProcessingResult(None, None, None)
+        return walls.BuildingProcessingResult(
+            tile, {"id": pand}, None, missing_lod=pand == "c"
+        )
+
+    monkeypatch.setattr(walls, "_process_building", process)
+
+    def run():
+        context.log.info.reset_mock()
+        index.package_ref_page_after_record_id.side_effect = [refs[:2], refs[2:], []]
+        walls._build_surfaces(
+            context,
+            PartyWallsConfig(concurrency=1),
+            resource,
+            db,
+            FileStoreResource(root_dir=str(tmp_path)),
+        )
+
+    run()
+    events = [json.loads(call.args[0]) for call in context.log.info.call_args_list]
+    finished = {e["phase"]: e for e in events if e["status"] == "finished"}
+    page = finished["references"]
+    assert page["pages"] == 2
+    assert page["completed"] == page["total"] == 3
+    assert all(page[key] >= 0 for key in ("paths_s", "fetch_s", "insert_s"))
+    workers = finished["workers"]
+    assert workers["submitted"] == workers["completed"] == 3
+    assert workers["completed_per_s"] > 0
+    assert workers["skipped"] == workers["missing_lod"] == 1
+    assert finished["output"]["features_written"] == 2
+    assert finished["output"]["tiles_written"] == 1
+    assert finished["output"]["failures"] == 0
+
+    monkeypatch.setattr(
+        walls, "_process_building", MagicMock(side_effect=ValueError("broken"))
+    )
+    with pytest.raises(RuntimeError, match="processing building a"):
+        run()
+    failure = json.loads(context.log.info.call_args.args[0])
+    assert failure["phase"] == "workers"
+    assert failure["status"] == "failed"
+    assert failure["failures"] == 1
+    assert failure["submitted"] == 2
+    assert failure["completed"] == 0

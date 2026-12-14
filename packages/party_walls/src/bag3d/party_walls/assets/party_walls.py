@@ -1,8 +1,10 @@
 import json
-from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from collections import defaultdict, deque
+from collections.abc import Iterable, Iterator
+from concurrent.futures import Executor, Future, ProcessPoolExecutor
+from contextlib import closing
+from dataclasses import asdict, dataclass, field
 from importlib.metadata import version as package_version
-from dataclasses import asdict, dataclass
 from os import getenv
 from pathlib import Path
 from time import perf_counter
@@ -17,11 +19,13 @@ from bag3d.common.resources.cjindex import (
 )
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.files import FileStoreResource
+from bag3d.common.types import PostgresTableIdentifier
 from bag3d.common.utils.cityjsonseq import (
     FeatureRecord,
     write_feature_records_as_cityjsonseq,
 )
 from bag3d.common.utils.lineage import (
+    RECONSTRUCTION,
     TOOLS,
     executing,
     file_selection,
@@ -30,9 +34,7 @@ from bag3d.common.utils.lineage import (
     reconstruction_refs,
     references_metadata,
     selected_tables,
-    RECONSTRUCTION,
 )
-from bag3d.common.types import PostgresTableIdentifier
 from building_surfaces.walls import shared_walls
 from dagster import (
     AssetExecutionContext,
@@ -59,7 +61,13 @@ class PartyWallsConfig(Config):
 
     concurrency: int = Field(
         default_factory=lambda: int(getenv("BAG3D_CONCURRENCY_TOOL_PARTY_WALLS", "4")),
-        description="Number of threads for building processing.",
+        gt=0,
+        description="Number of worker processes for building processing.",
+    )
+    pending_per_worker: int = Field(
+        default=2,
+        gt=0,
+        description="Maximum outstanding building tasks per worker, including running tasks.",
     )
     profile: bool = Field(
         default_factory=lambda: _env_flag("BAG3D_PROFILE_BUILDING_SURFACES"),
@@ -83,6 +91,54 @@ class BuildingProcessingResult:
     tile_id: str | None
     feature_json: dict[str, Any] | None
     timing: BuildingTiming | None
+    missing_lod: bool = False
+
+
+@dataclass(slots=True)
+class _Progress:
+    context: AssetExecutionContext
+    phase: str = "index"
+    total: int = 0
+    completed: int = 0
+    submitted: int = 0
+    skipped: int = 0
+    missing_lod: int = 0
+    tiles: int = 0
+    written: int = 0
+    started: float = field(default_factory=perf_counter)
+    last_report: float = 0
+    details: dict[str, float] = field(default_factory=dict)
+
+    def start(self, phase: str, total: int) -> None:
+        self.phase = phase
+        self.total = total
+        self.completed = 0
+        self.started = perf_counter()
+        self.details.clear()
+        self.report("started")
+
+    def report(self, status: str, **extra: object) -> None:
+        self.last_report = perf_counter()
+        elapsed = self.last_report - self.started
+        event = {
+            "asset": "building_surfaces",
+            "phase": self.phase,
+            "status": status,
+            "elapsed_s": round(elapsed, 6),
+            "total": self.total,
+            "completed": self.completed,
+            "submitted": self.submitted,
+            "skipped": self.skipped,
+            "missing_lod": self.missing_lod,
+            "failures": int(status == "failed"),
+            "tiles_written": self.tiles,
+            "features_written": self.written,
+            **self.details,
+            **extra,
+        }
+        if self.phase == "workers" and elapsed > 0:
+            event["completed_per_s"] = round(self.completed / elapsed, 2)
+        self.context.log.info(json.dumps(event))
 
 
 def _find_building_part_id(feature: dict[str, Any]) -> str | None:
@@ -153,27 +209,12 @@ def _tile_id_from_source_path(
     return rel_path.stem
 
 
-_worker_adjacency: dict[str, list[str]] = {}
-_worker_features_index: dict[str, cityjson_index.PackageRef] = {}
-_worker_dataset_dir: str = ""
 _worker_index: cityjson_index.OpenedIndex | None = None
 
 
-def _init_worker(
-    adjacency: dict[str, list[str]],
-    features_index: dict[str, cityjson_index.PackageRef],
-    dataset_dir: str,
-) -> None:
-    """Initializer for ProcessPoolExecutor workers.
-
-    Stores the large read-only dicts once per worker process instead of
-    pickling them with every submit() call. Opens the index once per worker
-    so that per-building calls avoid repeated index-open overhead.
-    """
-    global _worker_adjacency, _worker_features_index, _worker_dataset_dir, _worker_index
-    _worker_adjacency = adjacency
-    _worker_features_index = features_index
-    _worker_dataset_dir = dataset_dir
+def _init_worker(dataset_dir: str) -> None:
+    """Open one index per process. Neighbour references arrive with each task."""
+    global _worker_index
     _worker_index = cityjson_index.OpenedIndex.open(dataset_dir)
 
 
@@ -182,6 +223,7 @@ def _process_building(
     ref: cityjson_index.PackageRef,
     tile_id: str,
     profile: bool,
+    neighbours: list[cityjson_index.PackageRef],
 ) -> BuildingProcessingResult:
     """Process a single building: compute shared_walls and inject attributes.
 
@@ -195,26 +237,23 @@ def _process_building(
     target_part_id = _find_building_part_id(target_feature)
     load_target_s = perf_counter() - target_load_start
     if target_part_id is None:
-        logger.warning(f"No BuildingPart found in {pand_id}, skipping.")
+        logger.debug("No BuildingPart found in %s, skipping.", pand_id)
         return BuildingProcessingResult(tile_id=None, feature_json=None, timing=None)
     if not _has_lod_geometry(target_feature, target_part_id):
-        logger.warning(
-            f"No LoD 2.2 geometry for {pand_id}, writing null surface attributes."
+        logger.debug(
+            "No LoD 2.2 geometry for %s, writing null surface attributes.", pand_id
         )
         _set_surface_attributes(
             target_feature, {name: None for name in _SURFACE_ATTRIBUTES}
         )
         return BuildingProcessingResult(
-            tile_id=tile_id, feature_json=target_feature, timing=None
+            tile_id=tile_id, feature_json=target_feature, timing=None, missing_lod=True
         )
 
     adjacent_args = []
     adjacent_count = 0
     adjacent_load_start = perf_counter()
-    for adj_id in _worker_adjacency.get(pand_id, []):
-        adj_ref = _worker_features_index.get(adj_id)
-        if adj_ref is None:
-            continue
+    for adj_ref in neighbours:
         adj_feature = read_package_feature_json(_worker_index, adj_ref)
         if adj_feature is None:
             continue
@@ -388,6 +427,110 @@ def building_surfaces(
     return paths
 
 
+def _ordered_results(
+    executor: Executor,
+    tasks: Iterable[tuple[str, str, cityjson_index.PackageRef]],
+    config: PartyWallsConfig,
+    adjacency: dict[str, list[cityjson_index.PackageRef]],
+    progress: _Progress | None = None,
+) -> Iterator[tuple[str, str, BuildingProcessingResult]]:
+    """Bound submitted work, including completed results waiting for earlier tasks."""
+    pending: deque[tuple[str, str, Future[BuildingProcessingResult]]] = deque()
+    remaining = iter(tasks)
+    limit = config.concurrency * config.pending_per_worker
+    try:
+        while True:
+            while len(pending) < limit:
+                task = next(remaining, None)
+                if task is None:
+                    break
+                tile_id, pand_id, ref = task
+                try:
+                    future = executor.submit(
+                        _process_building,
+                        pand_id,
+                        ref,
+                        tile_id,
+                        config.profile,
+                        adjacency.get(pand_id, []),
+                    )
+                except Exception as exc:
+                    raise RuntimeError(f"Error submitting building {pand_id}") from exc
+                pending.append((tile_id, pand_id, future))
+                if progress:
+                    progress.submitted += 1
+            if not pending:
+                return
+            tile_id, pand_id, future = pending.popleft()
+            try:
+                result = future.result()
+            except Exception as exc:
+                raise RuntimeError(f"Error processing building {pand_id}") from exc
+            del future
+            if progress:
+                progress.completed += 1
+                if result.feature_json is None or result.tile_id is None:
+                    progress.skipped += 1
+                if result.missing_lod:
+                    progress.missing_lod += 1
+                if (
+                    progress.completed % 100 == 0
+                    and perf_counter() - progress.last_report >= 30
+                ):
+                    progress.report("running")
+            yield tile_id, pand_id, result
+    finally:
+        for _, _, future in pending:
+            future.cancel()
+
+
+def _write_completed_tiles(
+    results: Iterator[tuple[str, str, BuildingProcessingResult]],
+    tile_sizes: Iterable[tuple[str, int]],
+    source_paths: dict[str, str],
+    output_dir: Path,
+    building_timings: list[BuildingTiming],
+    progress: _Progress | None = None,
+) -> tuple[list[Path], int]:
+    """Consume exactly one tile at a time, counting skipped tasks toward completion."""
+    files_written: list[Path] = []
+    features_written = 0
+    for tile_id, size in tile_sizes:
+        features: list[FeatureRecord] = []
+        for _ in range(size):
+            item = next(results, None)
+            if item is None or item[0] != tile_id:
+                raise RuntimeError(f"Incomplete results for tile {tile_id}")
+            _, pand_id, result = item
+            if result.timing is not None:
+                building_timings.append(result.timing)
+            if result.feature_json is None or result.tile_id is None:
+                continue
+            if result.tile_id != tile_id:
+                raise RuntimeError(f"Unexpected tile for building {pand_id}")
+            features.append(FeatureRecord(result.feature_json, source_paths[pand_id]))
+        if features:
+            out_dir = output_dir / tile_id
+            out_file = out_dir / f"{out_dir.name}.city.jsonl"
+            # The common writer atomically replaces the file after serialization.
+            write_start = perf_counter()
+            if progress:
+                progress.phase = "output"
+            write_feature_records_as_cityjsonseq(out_file, features)
+            if progress:
+                progress.tiles += 1
+                progress.written += len(features)
+                progress.details["write_s"] = (
+                    progress.details.get("write_s", 0) + perf_counter() - write_start
+                )
+                progress.phase = "workers"
+            files_written.append(out_file)
+            features_written += len(features)
+    if next(results, None) is not None:
+        raise RuntimeError("Unexpected extra building results")
+    return files_written, features_written
+
+
 def _build_surfaces(
     context: AssetExecutionContext,
     config: PartyWallsConfig,
@@ -395,31 +538,71 @@ def _build_surfaces(
     computation_db: DatabaseResource,
     file_store: FileStoreResource,
 ) -> list[Path]:
+    progress = _Progress(context)
+    try:
+        return _run_surfaces(
+            context, config, reconstruction_index, computation_db, file_store, progress
+        )
+    except Exception:
+        progress.report("failed")
+        raise
+
+
+def _run_surfaces(
+    context: AssetExecutionContext,
+    config: PartyWallsConfig,
+    reconstruction_index: CityIndexResource,
+    computation_db: DatabaseResource,
+    file_store: FileStoreResource,
+    progress: _Progress,
+) -> list[Path]:
     asset_start = perf_counter()
+    progress.start("index", 1)
 
     index_load_start = perf_counter()
     idx = open_ready_index(reconstruction_index)
-    total = idx.feature_bounds_summary().package_count
-    if total == 0:
-        idx.close()
-        logger.warning("No packages found in reconstruction index, skipping.")
-        return []
+    with closing(idx):
+        total = idx.feature_bounds_summary().package_count
+        progress.completed = 1
+        progress.report("finished", packages=total)
+        if total == 0:
+            logger.warning("No packages found in reconstruction index, skipping.")
+            return []
 
-    models_root = Path(reconstruction_index.dataset_dir)
+        models_root = Path(reconstruction_index.dataset_dir)
 
-    # Collect package refs and resolve provenance once per page.
-    features_index: dict[str, cityjson_index.PackageRef] = {}
-    source_paths: dict[str, str] = {}
-    for refs in iter_package_refs(idx, _PAGE_SIZE):
-        paths = idx.package_source_paths(refs)
-        for ref, source_path in zip(refs, paths, strict=True):
-            features_index[ref.model_id] = ref
-            source_paths[ref.model_id] = source_path
+        # Collect package refs and resolve provenance once per page.
+        features_index: dict[str, cityjson_index.PackageRef] = {}
+        source_paths: dict[str, str] = {}
+        progress.start("references", total)
+        times = progress.details
+        times.update(pages=0, fetch_s=0, paths_s=0, insert_s=0)
+        pages = iter_package_refs(idx, _PAGE_SIZE)
+        while True:
+            start = perf_counter()
+            refs = next(pages, None)
+            fetched = perf_counter()
+            times["fetch_s"] += fetched - start
+            if refs is None:
+                break
+            paths = idx.package_source_paths(refs)
+            resolved = perf_counter()
+            times["paths_s"] += resolved - fetched
+            for ref, source_path in zip(refs, paths, strict=True):
+                features_index[ref.model_id] = ref
+                source_paths[ref.model_id] = source_path
+            times["insert_s"] += perf_counter() - resolved
+            times["pages"] += 1
+            progress.completed += len(refs)
+            if times["pages"] % 100 == 0:
+                progress.report("running")
+        progress.report("finished", unique_buildings=len(features_index))
     index_load_s = perf_counter() - index_load_start
 
     pand_ids = list(features_index.keys())
 
     # Query bag_adjacency for all pand_ids
+    progress.start("adjacency", len(pand_ids))
     adjacency_query_start = perf_counter()
     query = pgsql.SQL(
         """
@@ -430,12 +613,21 @@ def _build_surfaces(
     ).format(pand_ids=pgsql.Literal(pand_ids))
     rows = cast(list[dict[str, Any]], computation_db.connection.get_dict(query))
     adjacency_query_s = perf_counter() - adjacency_query_start
-    adjacency: dict[str, list[str]] = defaultdict(list)
+    adjacency_rows = len(rows)
+    # Resolve across the entire index before grouping by tile. Missing neighbours
+    # are outside the reconstruction and cannot contribute a shared wall.
+    adjacency: dict[str, list[cityjson_index.PackageRef]] = defaultdict(list)
     for row in rows:
-        adjacency[row["identificatie"]].append(row["adjacent_identificatie"])
+        neighbour = features_index.get(row["adjacent_identificatie"])
+        if neighbour is not None:
+            adjacency[row["identificatie"]].append(neighbour)
+    progress.completed = len(pand_ids)
+    progress.report("finished", rows=adjacency_rows, query_s=adjacency_query_s)
+    del rows, pand_ids, query
 
     # Group buildings by tile using the indexed source path, not the per-feature
     # reconstruction file layout.
+    progress.start("grouping", len(features_index))
     tile_grouping_start = perf_counter()
     tiles_with_buildings: dict[str, list[tuple[str, cityjson_index.PackageRef]]] = (
         defaultdict(list)
@@ -443,64 +635,43 @@ def _build_surfaces(
     for pand_id, ref in features_index.items():
         tile_id = _tile_id_from_source_path(source_paths[pand_id], models_root)
         tiles_with_buildings[tile_id].append((pand_id, ref))
+    progress.completed = len(features_index)
+    progress.report("finished", tiles=len(tiles_with_buildings))
+    del features_index
     tile_grouping_s = perf_counter() - tile_grouping_start
 
     # Process buildings concurrently; workers return modified feature JSON
-    tile_features: dict[str, list[FeatureRecord]] = defaultdict(list)
+    output_dir = file_store.stage_dir("party_walls")
     building_timings: list[BuildingTiming] = []
+    progress.start("workers", len(source_paths))
     processing_start = perf_counter()
     with ProcessPoolExecutor(
         max_workers=config.concurrency,
         initializer=_init_worker,
-        initargs=(
-            adjacency,
-            features_index,
-            reconstruction_index.dataset_dir,
-        ),
+        initargs=(reconstruction_index.dataset_dir,),
     ) as executor:
-        futures = {}
-        for tile_id, buildings in tiles_with_buildings.items():
-            for pand_id, ref in buildings:
-                future = executor.submit(
-                    _process_building,
-                    pand_id,
-                    ref,
-                    tile_id,
-                    config.profile,
-                )
-                futures[future] = (pand_id, source_paths[pand_id])
-
-        for future, (pand_id, source_path) in futures.items():
-            try:
-                result = future.result()
-                if result.feature_json is not None and result.tile_id is not None:
-                    tile_features[result.tile_id].append(
-                        FeatureRecord(
-                            feature=result.feature_json,
-                            source_path=source_path,
-                        )
-                    )
-                if result.timing is not None:
-                    building_timings.append(result.timing)
-            except Exception as exc:  # noqa: BLE001
-                raise RuntimeError(f"Error processing building {pand_id}") from exc
+        tasks = (
+            (tile_id, pand_id, ref)
+            for tile_id, buildings in tiles_with_buildings.items()
+            for pand_id, ref in buildings
+        )
+        files_written, features_written = _write_completed_tiles(
+            _ordered_results(executor, tasks, config, adjacency, progress),
+            (
+                (tile, len(buildings))
+                for tile, buildings in tiles_with_buildings.items()
+            ),
+            source_paths,
+            output_dir,
+            building_timings,
+            progress,
+        )
+    progress.report("finished")
+    progress.phase = "output"
     processing_total_s = perf_counter() - processing_start
 
-    # Write per-tile cityjsonseq files
-    party_walls_stage_dir = file_store.stage_dir("party_walls")
-    files_written: list[Path] = []
-    for tile_id, features in tile_features.items():
-        parts = tile_id.split("/")
-        out_dir = party_walls_stage_dir.joinpath(*parts)
-        out_dir.mkdir(parents=True, exist_ok=True)
-        out_file = out_dir / f"{parts[-1]}.city.jsonl"
-        write_feature_records_as_cityjsonseq(out_file, features)
-        files_written.append(out_file)
-
-    idx.close()
-    output_dir = file_store.stage_dir("party_walls")
     metadata: dict[str, Any] = {
-        "Nr. features": sum(len(v) for v in tile_features.values()),
+        "Nr. features": features_written,
         "Nr. tiles": len(files_written),
         "Path": MetadataValue.path(str(output_dir)),
     }
@@ -508,8 +679,8 @@ def _build_surfaces(
         summary = _summarize_building_timings(
             building_timings,
             adjacency_query_s=adjacency_query_s,
-            adjacency_rows=len(rows),
-            features_written=sum(len(v) for v in tile_features.values()),
+            adjacency_rows=adjacency_rows,
+            features_written=features_written,
             tiles_written=len(files_written),
             index_load_s=index_load_s,
             tile_grouping_s=tile_grouping_s,
@@ -528,4 +699,5 @@ def _build_surfaces(
         )
         metadata["Profile asset total (s)"] = round(summary["asset_total_s"], 3)
     context.add_output_metadata(metadata=metadata)
+    progress.report("finished", asset_elapsed_s=perf_counter() - asset_start)
     return files_written
