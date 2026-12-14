@@ -91,8 +91,8 @@ dev = [
 requires-dist = [
     { name = "bag3d-specs", git = "https://github.com/3DBAG/3dbag-specs.git?rev=d00a3708e03ddc5ebfe36b96a33f37e5c3922c82" },
     { name = "certifi", specifier = ">=2026.10.19" },
-    { name = "cityjson-index", specifier = "==0.12.1" },
-    { name = "cityjson-lib", specifier = "==0.12.1" },
+    { name = "cityjson-index", specifier = "==0.12.2" },
+    { name = "cityjson-lib", specifier = "==0.12.2" },
     { name = "dagster", specifier = "~=1.13.15" },
     { name = "docker", specifier = "~=7.2.0" },
     { name = "fabric", specifier = "~=3.2.2" },
@@ -410,25 +410,23 @@ wheels = [
 
 [[package]]
 name = "cityjson-index"
-version = "0.12.1"
+version = "0.12.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cityjson-lib" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/53/ab0a71d02ea7d078e1a92b419e43c4b039eef3cf7e647a00a3e81e0e69dd/cityjson_index-0.12.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:652321f91dae38b56ebcbd57acd57daf42e435db66b23da2c98febdf3b49fdb2", size = 2818249, upload-time = "2026-12-04T21:28:59.212Z" },
-    { url = "https://files.pythonhosted.org/packages/88/a1/87fe55fb706d8e609ca6b23e4ac96b8cbd37c7cb976cd5debf15ae6c9f77/cityjson_index-0.12.1-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:9edf3ccbac0cf0e01121c8d00fd71fcce7f089cf3502fc6fd369784210a90a9b", size = 3271727, upload-time = "2026-12-04T21:29:01.323Z" },
-    { url = "https://files.pythonhosted.org/packages/85/67/489f6efec285b5ef19939d24a92ce013a5a3be2ab5aa366eaca602b9bfc0/cityjson_index-0.12.1-py3-none-win_amd64.whl", hash = "sha256:85d388afb1623be74b3cb6f6299af55d035f0ccce622463a162b75e7e8ec574d", size = 2760630, upload-time = "2026-12-04T21:29:02.998Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/eb/906e3255ede30608ca87d3391769b7c74f0c3408b51eba5df92b2865b992/cityjson_index-0.12.2-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:99e98ecf67edbf7319e6d69ae3bcc1ad9b14b1185974e800f523bd91ec074218", size = 3272188, upload-time = "2026-12-14T15:37:57.073Z" },
+    { url = "https://files.pythonhosted.org/packages/09/fc/15a9c3058bbb2a8eefd514581400ea3b30c0d724680726901890863e3311/cityjson_index-0.12.2-py3-none-win_amd64.whl", hash = "sha256:4d746f8e5959775225cdf73674a57f04d1fdb009c68a1aae9b193ce5023a3507", size = 2761485, upload-time = "2026-12-14T15:37:58.77Z" },
 ]
 
 [[package]]
 name = "cityjson-lib"
-version = "0.12.1"
+version = "0.12.2"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e4/df/123e79dd66b2bc3a49f142663e759b578ba611f801a76437805b0cfd99fc/cityjson_lib-0.12.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:63d16f317313217512bda38b9b46c4f0fe8913a79f2ee9dba39322acfb5b7cdf", size = 4137309, upload-time = "2026-12-04T21:18:20.005Z" },
-    { url = "https://files.pythonhosted.org/packages/f8/6b/91d4d8d7da57b9c0fbc8c385d7e8e5537029f2443c558782cfaddad164c7/cityjson_lib-0.12.1-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:a09611ce7256ea652b48f9f8c7aa807aadb3e8b20dc2cc3033f1420df6cb2cc7", size = 4795530, upload-time = "2026-12-04T21:18:21.74Z" },
-    { url = "https://files.pythonhosted.org/packages/8f/23/96cfa72840372dc6eaf099844fd493c26eb07d7ef4ede9741ed4f247c4ec/cityjson_lib-0.12.1-py3-none-win_amd64.whl", hash = "sha256:09a5b688c496f8c2c1581269025c9cb60dfe67830005c5549950f34bea2dcfa5", size = 4054277, upload-time = "2026-12-04T21:18:23.242Z" },
+    { url = "https://files.pythonhosted.org/packages/35/1e/e55f19a4db732559ce676a1b71cc5ef83c68b5b20e0741b8a136994d8c70/cityjson_lib-0.12.2-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:04a36bb434798cd1dba9cbee13c23f6898e1c6872767eb83080128125ee5f213", size = 4795716, upload-time = "2026-12-14T15:31:13.103Z" },
+    { url = "https://files.pythonhosted.org/packages/16/93/cd08138812696a73b675970b763bfc67c617647cd8598bec8eb3115c00bd/cityjson_lib-0.12.2-py3-none-win_amd64.whl", hash = "sha256:76d54f257c61ef230b26e44d72a2e7642983bf25fa553509a3e014b9be41d609", size = 4052144, upload-time = "2026-12-14T15:31:15.331Z" },
 ]
 
 [[package]]
