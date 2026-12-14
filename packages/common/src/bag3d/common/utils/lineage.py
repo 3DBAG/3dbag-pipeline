@@ -235,7 +235,7 @@ def files_metadata(paths: Iterable[Path]) -> dict[str, MetadataValue]:
 
 def selected_files(
     context: AssetExecutionContext, refs: Iterable[MaterializationRef]
-) -> dict[Path, str]:
+) -> dict[Path, str | None]:
     files = {}
     for ref in refs:
         if FILES not in ref.output:
@@ -244,7 +244,14 @@ def selected_files(
                 f"Missing output files for {'/'.join(ref.asset_key)} "
                 f"partition {ref.partition!r}, event {ref.storage_id}",
             )
-        for path, digest in ref.output[FILES].items():
+        output_files = ref.output[FILES]
+        # Older materializations recorded file paths without checksums.
+        entries = (
+            ((path, None) for path in output_files)
+            if isinstance(output_files, list)
+            else output_files.items()
+        )
+        for path, digest in entries:
             if Path(path) in files:
                 raise handoff_error(
                     context, f"Multiple selected materializations provide {path}"
@@ -253,9 +260,9 @@ def selected_files(
     return files
 
 
-def verify_files(context: AssetExecutionContext, files: dict[Path, str]) -> None:
+def verify_files(context: AssetExecutionContext, files: dict[Path, str | None]) -> None:
     for path, digest in files.items():
-        if not path.is_file() or sha256_file(path) != digest:
+        if not path.is_file() or (digest is not None and sha256_file(path) != digest):
             raise handoff_error(
                 context, f"Selected input file is missing or changed: {path}"
             )
