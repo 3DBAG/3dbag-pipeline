@@ -712,7 +712,8 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
     with DagsterInstance.ephemeral() as instance:
 
         def record(key, refs=(), *, partition=None, path=None, **values):
-            measured = references_metadata(refs)
+            legacy = values.pop("legacy", False)
+            measured = {} if legacy else references_metadata(refs)
             if path:
                 measured.update(artifact_metadata(path))
             instance.report_runless_asset_event(
@@ -720,6 +721,14 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
                     key,
                     partition=partition,
                     metadata={**measured, **values},
+                    tags={
+                        f"dagster/input_event_pointer/{'/'.join(ref.asset_key)}": str(
+                            ref.storage_id
+                        )
+                        for ref in refs
+                    }
+                    if legacy
+                    else None,
                 )
             )
             event = instance.fetch_materializations(
@@ -738,16 +747,25 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
         )
         bgt_key = AssetKey(["bgt", "extract_bgt"])
         bgt = record(bgt_key, **{"Timeliness [pand]": "2026-10-09"})
-        join = record(AssetKey(["input", "intermediary", "bag_bgt_join"]), [bag, bgt])
-        reconstruction_input = record(RECONSTRUCTION_INPUT, [bag, top10nl, join])
+        join = record(
+            AssetKey(["input", "intermediary", "bag_bgt_join"]), [bag, bgt], legacy=True
+        )
+        reconstruction_input = record(RECONSTRUCTION_INPUT, [top10nl, join])
         key_figures_key = AssetKey(["cbs", "extract_cbs_key_figures"])
         key_figures = record(key_figures_key, Year="2024", **{"Table ID": "85984NED"})
         boundaries = record(
             AssetKey(["cbs", "extract_cbs_buurtkaart"]), Year="2025", Version="v1"
         )
+        cbs_tables = [
+            record(AssetKey(["cbs", name]), [source], legacy=True)
+            for name, source in (
+                ("cbs_key_figures", key_figures),
+                ("cbs_buurten", boundaries),
+            )
+        ]
         external = record(
             AssetKey(["floors_estimation", "external_features"]),
-            [key_figures, boundaries],
+            cbs_tables,
         )
         height_sources = (
             ["AHN 5 m DTM", "Street LiDAR"] if point_cloud == "AHN6" else []

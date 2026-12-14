@@ -204,7 +204,6 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
     from bag3d.common.utils.lineage import (
         INPUTS,
         RECONSTRUCTION,
-        TABLE,
         files_metadata,
         sha256_file,
     )
@@ -232,24 +231,14 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
             area_roof_sloped=0.0,
         ),
     )
-    db = MagicMock(host="db", port=5432, dbname="test")
-    db.connection.get_query.return_value = [("101", "102")]
+    db = MagicMock()
+    db.connection.get_query.return_value = [(tile,) for tile in list(tiles)[:2]]
     db.connection.get_dict.return_value = []
     adjacency = AssetKey(["input", "intermediary", "bag_adjacency"])
+    tile_input = AssetKey(["input", "tiles"])
     with DagsterInstance.ephemeral() as instance:
-        instance.report_runless_asset_event(
-            AssetMaterialization(
-                adjacency,
-                metadata={
-                    TABLE: {
-                        "database": "db:5432/test",
-                        "table": "reconstruction_input.bag_adjacency",
-                        "oid": "101",
-                        "filenode": "102",
-                    }
-                },
-            )
-        )
+        for key in (adjacency, tile_input):
+            instance.report_runless_asset_event(AssetMaterialization(key))
         selected = {}
         for tile in list(tiles)[:2]:
             instance.report_runless_asset_event(
@@ -266,7 +255,7 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
             ).records[0]
             selected[tile] = event_record.storage_id
 
-        def run(selection, *, raise_on_error=True):
+        def run(selection=None):
             return materialize(
                 [building_surfaces],
                 instance=instance,
@@ -279,11 +268,12 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
                     "3dbag/input_events": json.dumps(
                         {RECONSTRUCTION.to_user_string(): selection}
                     )
-                },
+                }
+                if selection is not None
+                else None,
                 run_config={
                     "ops": {"building_surfaces": {"config": {"concurrency": 1}}}
                 },
-                raise_on_error=raise_on_error,
             )
 
         result = run(selected)
@@ -304,6 +294,20 @@ def test_party_walls_selects_two_exact_reconstruction_partitions(tmp_path, monke
                 str(paths[partition]): sha256_file(paths[partition])
             }
         assert len(result.output_for_node("building_surfaces")) == 2
+
+        automatic_run = run()
+        assert automatic_run.success
+        automatic_event = automatic_run.asset_materializations_for_node(
+            "building_surfaces"
+        )[0]
+        automatic_inputs = cast(
+            list[dict[str, Any]], automatic_event.metadata[INPUTS].value
+        )
+        assert {tuple(item["asset_key"]) for item in automatic_inputs} == {
+            tuple(RECONSTRUCTION.path),
+            tuple(adjacency.path),
+            tuple(tile_input.path),
+        }
 
         paths[next(iter(selected))].write_text("replaced", encoding="utf-8")
         import pytest
