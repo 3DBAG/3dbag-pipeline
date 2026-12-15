@@ -1,12 +1,11 @@
-from collections import defaultdict
+import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from importlib.metadata import version as package_version
 from os import getenv
 from pathlib import Path
-from typing import Any
+from typing import TextIO
 from uuid import uuid4
 
-import cityjson_index
 import numpy as np
 import pandas as pd
 from bag3d.common.resources.cjindex import (
@@ -17,11 +16,8 @@ from bag3d.common.resources.cjindex import (
 )
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.files import FileStoreResource
+from bag3d.common.resources.version import write_atomic
 from bag3d.common.types import PostgresTableIdentifier
-from bag3d.common.utils.cityjsonseq import (
-    FeatureRecord,
-    write_feature_records_as_cityjsonseq,
-)
 from bag3d.common.utils.database import (
     create_schema,
     load_sql,
@@ -83,7 +79,7 @@ class FloorsEstimationIOConfig(Config):
         default_factory=lambda: int(
             getenv("BAG3D_CONCURRENCY_TOOL_FLOORS_ESTIMATION_IO", "8")
         ),
-        description="Number of threads for parallel file writing.",
+        description="Number of tiles to process concurrently.",
     )
 
 
@@ -449,32 +445,6 @@ def predictions_table(
     return Output(predictions_table, metadata=metadata)
 
 
-def _inject_floors(
-    ref: cityjson_index.PackageRef,
-    feature_json: dict[str, Any],
-    source_path: str,
-    inferenced_floors: pd.DataFrame,
-    party_walls_stage_dir: Path,
-) -> tuple[str, dict[str, Any]]:
-    """Inject b3_bouwlagen into a feature and return (tile_id, modified_feature)."""
-    pand_id = ref.model_id
-    attributes = feature_json["CityObjects"][pand_id]["attributes"]
-
-    if pand_id in inferenced_floors.index:
-        num_floors = int(inferenced_floors.loc[pand_id, "floors_int"])
-        attributes["b3_bouwlagen"] = num_floors if num_floors <= 5 else None
-    else:
-        attributes["b3_bouwlagen"] = None
-
-    source = Path(source_path)
-    try:
-        rel = source.relative_to(party_walls_stage_dir)
-    except ValueError:
-        rel = source
-    tile_id = "/".join(rel.parts[:3])  # e.g. "10/434/716"
-    return tile_id, feature_json
-
-
 @asset(
     deps=[AssetKey(["party_walls", "building_surfaces"])],
 )
@@ -486,8 +456,9 @@ def save_cjfiles(
     file_store: FileStoreResource,
 ) -> None:
     """Saves per-tile cityjsonseq files with b3_bouwlagen injected."""
+    party_walls_dir = Path(party_walls_index.dataset_dir)
     if not executing(context):
-        _save_cjfiles(config, inferenced_floors, party_walls_index, file_store)
+        _save_cjfiles(config, inferenced_floors, party_walls_dir, file_store)
         return
     predictions = _frame_reference(context, "inferenced_floors", inferenced_floors)
     matches = [
@@ -500,15 +471,8 @@ def save_cjfiles(
             context, "Expected one party walls input in the floor predictions"
         )
     party_walls = matches[0]
-    with file_selection(
-        context, Path(party_walls_index.dataset_dir).absolute(), [party_walls]
-    ) as source:
-        paths, total = _save_cjfiles(
-            config,
-            inferenced_floors,
-            CityIndexResource(dataset_dir=str(source)),
-            file_store,
-        )
+    with file_selection(context, party_walls_dir.absolute(), [party_walls]) as source:
+        paths, total = _save_cjfiles(config, inferenced_floors, source, file_store)
         metadata = files_metadata(paths)
     context.add_output_metadata(
         {
@@ -523,57 +487,55 @@ def save_cjfiles(
 def _save_cjfiles(
     config: FloorsEstimationIOConfig,
     inferenced_floors: pd.DataFrame,
-    party_walls_index: CityIndexResource,
+    party_walls_dir: Path,
     file_store: FileStoreResource,
 ) -> tuple[list[Path], int]:
     floors_estimation_dir = file_store.stage_dir("floors_estimation")
-    party_walls_stage_dir = Path(party_walls_index.dataset_dir)
-    logger.info(f"Saving to {floors_estimation_dir}")
+    tiles = list(party_walls_dir.glob("*/*/*/*.city.jsonl"))
+    floors = inferenced_floors["floors_int"]
+    logger.info(
+        f"Saving {len(tiles)} tiles to {floors_estimation_dir} "
+        f"with {config.concurrency} workers"
+    )
 
-    idx = open_ready_index(party_walls_index)
-    total = idx.feature_bounds_summary().package_count
+    def save_tile(path: Path) -> tuple[Path, int]:
+        out_file = floors_estimation_dir / path.relative_to(party_walls_dir)
+        count = 0
 
-    # Resolve provenance in page order and pass it separately to the worker.
-    tile_features: dict[str, list[FeatureRecord]] = defaultdict(list)
-    with ThreadPoolExecutor(max_workers=config.concurrency) as pool:
-        futures = {}
-        for refs in iter_package_refs(idx, CHUNK_SIZE):
-            paths = idx.package_source_paths(refs)
-            for ref, source_path in zip(refs, paths, strict=True):
-                feature_json = read_package_feature_json(idx, ref)
-                future = pool.submit(
-                    _inject_floors,
-                    ref,
-                    feature_json,
-                    source_path,
-                    inferenced_floors,
-                    party_walls_stage_dir,
-                )
-                futures[future] = (ref.model_id, source_path)
+        def write_tile(output: TextIO) -> None:
+            nonlocal count
+            with path.open(encoding="utf-8") as source:
+                lines = (line for line in source if not line.isspace())
+                header = next(lines, "")
+                if not header or json.loads(header)["type"] != "CityJSON":
+                    raise ValueError(f"Expected a CityJSON header in {path}")
+                output.write(header)
+                for line in lines:
+                    feature = json.loads(line)
+                    pand_id = feature["id"]
+                    prediction = floors.get(pand_id)
+                    num_floors = int(prediction) if prediction is not None else None
+                    if num_floors is not None and num_floors > 5:
+                        num_floors = None
+                    feature["CityObjects"][pand_id]["attributes"]["b3_bouwlagen"] = (
+                        num_floors
+                    )
+                    output.write(json.dumps(feature, separators=(",", ":")) + "\n")
+                    count += 1
 
-        for future in as_completed(futures):
-            try:
-                tile_id, feature_json = future.result()
-                _, source_path = futures[future]
-                tile_features[tile_id].append(
-                    FeatureRecord(feature=feature_json, source_path=source_path)
-                )
-            except Exception as e:  # noqa: BLE001  # pragma: no cover
-                raise RuntimeError(
-                    f"Could not inject floors for {futures[future][0]}"
-                ) from e
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(out_file, write_tile)
+        return out_file, count
 
-    # Write per-tile cityjsonseq files
     files_written = []
-    for tile_id, features in tile_features.items():
-        parts = tile_id.split("/")
-        out_dir = floors_estimation_dir.joinpath(*parts)
-        out_dir.mkdir(parents=True, exist_ok=True)
-        out_file = out_dir / f"{parts[-1]}.city.jsonl"
-        write_feature_records_as_cityjsonseq(out_file, features)
-        files_written.append(out_file)
+    total = 0
+    with ThreadPoolExecutor(max_workers=config.concurrency) as pool:
+        for out_file, count in pool.map(save_tile, tiles):
+            files_written.append(out_file)
+            total += count
+            if len(files_written) % 100 == 0:
+                logger.info(f"Saved {len(files_written)}/{len(tiles)} tiles")
 
-    idx.close()
     logger.info(
         f"Saved {total} features across {len(files_written)} tiles to {floors_estimation_dir}"
     )
