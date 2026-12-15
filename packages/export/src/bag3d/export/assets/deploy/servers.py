@@ -36,20 +36,17 @@ from dagster import (
 )
 from psycopg.conninfo import make_conninfo
 
-from bag3d.export.assets.deploy.staging import (
+from bag3d.export.assets.deploy.target import (
     REQUIRED_RELEASE_DIRS,
     REQUIRED_RELEASE_FILES,
     STAGING_RELEASE_FILES,
+    Target,
     candidate_layer_map,
     configure_geoserver_layers,
     edition_slug,
     optional_env,
-    promoter_credentials,
     quote_ident,
     required_env,
-    services_admin_connection,
-    uploader_credentials,
-    write_remote_credentials,
 )
 from bag3d.export.assets.export.metadata import EXPORT_INDEX_FIELDS
 from bag3d.export.assets.export.national_geopackage import GEOPACKAGE_MEMBER
@@ -234,8 +231,7 @@ def transfer_to_server(
 
     The tree is extracted to ``<target_dir>/releases/<edition>`` on the
     publication gateway, the pipeline manifest is enriched with the services
-    revision (``inject-services-version.sh``), and the object-store writer
-    credential files are staged next to it (mode 0600). All operations are
+    revision through ``inject-services-version.sh``. All operations are
     idempotent so a retry of identical bytes converges.
 
     Args:
@@ -294,18 +290,6 @@ def transfer_to_server(
                 ]
             )
             c.run(f"sh -c {shlex.quote(required)}", warn=False)
-
-            operation = "stage the object-store writer credential files"
-            write_remote_credentials(
-                server,
-                f"{target_dir}/.publication-uploader.env",
-                uploader_credentials(),
-            )
-            write_remote_credentials(
-                server,
-                f"{target_dir}/.publication-promoter.env",
-                promoter_credentials(),
-            )
 
             operation = "close SSH connection after extraction"
     except Exception as exc:
@@ -588,10 +572,10 @@ def webservice_publication(
     verification["srid"] = int(srid)
     verification["grants"] = grants.splitlines()
 
-    with services_admin_connection() as admin:
-        bindings = configure_geoserver_layers(
-            admin, "bag3d_pg_dev", schema, candidate_layer_map()
-        )
+    admin = Target()
+    bindings = configure_geoserver_layers(
+        admin, "bag3d_pg_dev", schema, candidate_layer_map()
+    )
 
     tables = [f"{schema}.{layer}" for layer in serving_tables]
     return Output(

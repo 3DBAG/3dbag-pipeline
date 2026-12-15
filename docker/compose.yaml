@@ -94,7 +94,6 @@ services:
     volumes:
       - bag3d-data-pipeline:/data/volume
       - bag3d-dagster-home:/opt/dagster/dagster_home
-      - ~/.ssh:/root/.ssh:ro
     networks:
       - bag3d-network
     extra_hosts:
@@ -375,7 +374,6 @@ services:
     volumes:
       - bag3d-data-pipeline:/data/volume
       - bag3d-dagster-home:/opt/dagster/dagster_home
-      - ~/.ssh:/root/.ssh:ro
     networks:
       - bag3d-network
     depends_on:

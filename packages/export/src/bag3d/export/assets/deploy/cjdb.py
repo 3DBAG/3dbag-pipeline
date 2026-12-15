@@ -21,7 +21,7 @@ from bag3d.common.resources.server_transfer import ServerTransferResource
 from bag3d.common.resources.version import read_release_identity
 from dagster import AssetIn, AssetKey, MetadataValue, Output, asset, get_dagster_logger
 
-from bag3d.export.assets.deploy.staging import (
+from bag3d.export.assets.deploy.target import (
     open_pg_tunnel,
     quote_ident,
 )
@@ -98,6 +98,7 @@ def cjdb_publication(
             jsonl = plain.with_suffix(".jsonl")
             result = subprocess.run(
                 [cjio, str(plain), "export", "jsonl", str(jsonl)],
+                check=False,
                 capture_output=True,
                 text=True,
             )

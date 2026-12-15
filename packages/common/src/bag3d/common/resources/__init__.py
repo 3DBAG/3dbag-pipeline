@@ -23,8 +23,8 @@ from bag3d.common.resources.executables import (
 from bag3d.common.resources.files import (
     DEFAULT_TILES_DIR_NAME,
     FileStoreResource,
-    file_store_from_env,
     TilesDirResource,
+    file_store_from_env,
 )
 from bag3d.common.resources.server_transfer import ServerTransferResource
 from bag3d.common.resources.specs import Specs3DBAGResource
@@ -170,25 +170,37 @@ def resources_by_deployment(dagster_deployment: str) -> dict:
             ),
             "version": version,
             "specs": specs,
-            "publication_server": ServerTransferResource(
-                host=os.environ["BAG3D_PUBLICATION_HOST"],
-                port=int(os.environ["BAG3D_PUBLICATION_PORT"])
-                if os.environ.get("BAG3D_PUBLICATION_PORT")
-                else None,
-                user=os.environ["BAG3D_PUBLICATION_USER"],
-                key_filename=os.getenv("BAG3D_PUBLICATION_KEY_FILENAME"),
-                target_dir=os.environ["BAG3D_PUBLICATION_TARGET_DIR"],
-                public_dir=os.getenv("BAG3D_PUBLICATION_PUBLIC_DIR"),
-            ),
-            "publication_db": DatabaseResource(
-                host=os.environ["BAG3D_PUBLICATION_PG_HOST"],
-                user=os.environ["BAG3D_PUBLICATION_PG_USER"],
-                password=os.environ["BAG3D_PUBLICATION_PG_PASSWORD"],
-                port=int(os.environ["BAG3D_PUBLICATION_PG_PORT"]),
-                dbname=os.environ["BAG3D_PUBLICATION_PG_DATABASE"],
-                other_params={
-                    "sslmode": os.getenv("BAG3D_PUBLICATION_PG_SSLMODE", "allow")
-                },
+            **(
+                {
+                    "publication_server": ServerTransferResource(
+                        host=os.environ["BAG3D_PUBLICATION_HOST"],
+                        port=int(os.environ["BAG3D_PUBLICATION_PORT"])
+                        if os.environ.get("BAG3D_PUBLICATION_PORT")
+                        else None,
+                        user=os.environ["BAG3D_PUBLICATION_USER"],
+                        key_filename=os.getenv("BAG3D_PUBLICATION_KEY_FILENAME"),
+                        known_hosts=os.environ["BAG3D_PUBLICATION_KNOWN_HOSTS"],
+                        target_dir=os.environ["BAG3D_PUBLICATION_TARGET_DIR"],
+                        public_dir=os.getenv("BAG3D_PUBLICATION_PUBLIC_DIR"),
+                    ),
+                    "publication_db": DatabaseResource(
+                        host=os.environ["BAG3D_PUBLICATION_PG_HOST"],
+                        user=os.environ["BAG3D_PUBLICATION_PG_USER"],
+                        password=os.environ["BAG3D_PUBLICATION_PG_PASSWORD"],
+                        port=int(os.environ["BAG3D_PUBLICATION_PG_PORT"]),
+                        dbname=os.environ["BAG3D_PUBLICATION_PG_DATABASE"],
+                        other_params={
+                            "sslmode": os.getenv(
+                                "BAG3D_PUBLICATION_PG_SSLMODE", "allow"
+                            )
+                        },
+                    ),
+                }
+                if os.getenv("BAG3D_PUBLICATION_ID")
+                else {
+                    "publication_server": ServerTransferResource.configure_at_launch(),
+                    "publication_db": DatabaseResource.configure_at_launch(),
+                }
             ),
             "nl_transform": nl_transform,
             "reconstruction_index": CityIndexResource(

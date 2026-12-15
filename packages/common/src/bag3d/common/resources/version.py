@@ -143,6 +143,7 @@ def initialize_release_identity(
     edition: str | None = None,
     adopt_metadata_sha256: str | None = None,
     today: date | None = None,
+    unique_edition: bool = False,
 ) -> tuple[ReleaseIdentity, Path]:
     """Claim the staging directory and create or read the release's durable identity."""
     release_key = _path_component(release_key)
@@ -207,7 +208,9 @@ def initialize_release_identity(
         identity = ReleaseIdentity(
             release_key,
             staging_key,
-            edition or today.strftime("v%Y.%m.%d"),
+            edition
+            or today.strftime("v%Y.%m.%d")
+            + (f"-{identifier[:12]}" if unique_edition else ""),
             identifier,
             citation_date,
             adopt_metadata_sha256,

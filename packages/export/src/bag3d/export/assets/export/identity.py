@@ -33,7 +33,9 @@ def release_identity(
     identity, path = initialize_release_identity(
         file_store,
         key,
-        staging_key=config.staging_key or version.version,
+        staging_key=config.staging_key
+        or (f"{version.version}-{key}" if version.version else key),
+        unique_edition=True,
         edition=config.edition or version.edition,
         adopt_metadata_sha256=config.adopt_metadata_sha256,
     )

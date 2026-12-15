@@ -15,7 +15,7 @@ from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.resources.version import read_release_identity
 from dagster import AssetIn, AssetKey, MetadataValue, Output, asset, get_dagster_logger
 
-from bag3d.export.assets.deploy.staging import (
+from bag3d.export.assets.deploy.target import (
     check_release_tree,
     sha256_file,
 )

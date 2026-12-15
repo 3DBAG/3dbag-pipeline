@@ -1,20 +1,6 @@
-"""Shared helpers for publishing an edition to an explicit staging target.
+"""Candidate publication through the restricted services command."""
 
-The staging target is described by environment variables (carried by the
-opt-in publication env file that b3d mounts into the code-location containers):
-
-- Gateway SSH (file/DB transfers): ``BAG3D_PUBLICATION_HOST``/``_PORT``/
-  ``_USER``/``_KEY_FILENAME``/``_TARGET_DIR`` via ``ServerTransferResource``.
-- Internal PostGIS, only reachable from inside the staging network (the
-  gateway shell resolves ``BAG3D_PUBLICATION_PG_HOST``): the publication DB
-  resource. Gateway SSH addressing and internal PostGIS addressing are kept
-  distinct on purpose.
-- Object store: the shared publisher implementation
-  (``services/assets/images/publication/publication.py``) is invoked through
-  the admin-managed staging deployment with ``docker compose run`` over a
-  second, host-level SSH channel (``BAG3D_SERVICES_ADMIN_*``) that can reach
-  the staging project's Docker daemon.
-"""
+from __future__ import annotations
 
 import hashlib
 import json
@@ -49,10 +35,7 @@ REQUIRED_RELEASE_DIRS = ("tiles", "cesium3dtiles")
 def required_env(name: str) -> str:
     value = os.environ.get(name)
     if not value:
-        raise RuntimeError(
-            f"{name} is not set. The publication env file "
-            "(BAG3D_PUBLICATION_ENV_FILE, mounted by b3d) must define it."
-        )
+        raise RuntimeError(f"Missing publication target setting {name}")
     return value
 
 
@@ -156,25 +139,17 @@ def check_release_tree(root: Path) -> list[str]:
 
 
 def _geoserver_request(
-    admin: Connection, endpoint: str, *, delete: bool = False
+    admin: Target, endpoint: str, *, delete: bool = False
 ) -> tuple[str, str]:
-    gateway = f"{required_env('BAG3D_STAGING_PROJECT')}-ssh-gateway-1"
-    auth = '-u "$GEOSERVER_ADMIN_USER:$GEOSERVER_ADMIN_PASSWORD"'
-    method = "-X DELETE " if delete else ""
-    url = f"http://geoserver:8080/geoserver/rest/workspaces/BAG3D/datastores/{endpoint}"
-    request = f"curl -sS -w '\n%{{http_code}}' {auth} {method}{shlex.quote(url)}"
-    command = shlex.join(["docker", "exec", gateway, "sh", "-c", request])
-    result = admin.run(command, warn=True, hide=True)
+    result = admin.run("geo-delete" if delete else "geo-read", endpoint)
     body, _, status = result.stdout.rpartition("\n")
-    if not result.ok or status not in (
-        {"200", "204", "404"} if delete else {"200", "404"}
-    ):
+    if status not in ({"200", "204", "404"} if delete else {"200", "404"}):
         raise RuntimeError(f"GeoServer request for {endpoint} failed (HTTP {status})")
     return body, status
 
 
 def configure_geoserver_layers(
-    admin: Connection, datastore: str, schema: str, layer_map: str
+    admin: Target, datastore: str, schema: str, layer_map: str
 ) -> dict[str, str]:
     """Publish and verify the feature types and their native PostGIS tables."""
     pairs = [pair.split("=", 1) for pair in layer_map.split()]
@@ -184,29 +159,7 @@ def configure_geoserver_layers(
         if status == "200" and json.loads(body)["featureType"]["nativeName"] != table:
             _geoserver_request(admin, f"{endpoint}?recurse=true", delete=True)
 
-    gateway = f"{required_env('BAG3D_STAGING_PROJECT')}-ssh-gateway-1"
-    bootstrap = shlex.join(
-        [
-            "docker",
-            "exec",
-            gateway,
-            "env",
-            "GEOSERVER_URL=http://geoserver:8080/geoserver",
-            "WORKSPACE=BAG3D",
-            f"DATASTORE={datastore}",
-            f"PG_SCHEMA={schema}",
-            f"LAYER_MAP={layer_map}",
-            "BOOTSTRAP_LAYERS=true",
-            "bootstrap-geoserver.sh",
-        ]
-    )
-    result = admin.run(bootstrap, warn=True, hide=True)
-    if not result.ok:
-        raise RuntimeError(
-            f"GeoServer bootstrap for {datastore} failed (exit {result.exited}): "
-            f"{result.stderr.strip()[-1500:]}"
-        )
-
+    admin.run("bootstrap", datastore)
     body, status = _geoserver_request(admin, f"{datastore}.json")
     if status != "200" or not any(
         entry.get("@key") == "schema" and entry.get("$") == schema
@@ -228,120 +181,38 @@ def configure_geoserver_layers(
     return bindings
 
 
-def remove_candidate_layers(admin: Connection) -> None:
+def remove_candidate_layers(admin: Target) -> None:
     for pair in candidate_layer_map().split():
         name, _ = pair.split("=", 1)
         endpoint = f"bag3d_pg_dev/featuretypes/{name}?recurse=true"
         _geoserver_request(admin, endpoint, delete=True)
 
 
-def services_admin_connection() -> Connection:
-    """Host-level SSH channel to the staging host (Docker access for coordination)."""
-    return Connection(
-        host=required_env("BAG3D_SERVICES_ADMIN_HOST"),
-        port=int(optional_env("BAG3D_SERVICES_ADMIN_PORT", "22")),
-        user=required_env("BAG3D_SERVICES_ADMIN_USER"),
-        connect_kwargs={
-            "key_filename": required_env("BAG3D_SERVICES_ADMIN_KEY_FILENAME")
-        },
-    )
+class Target:
+    """Send only structured operations to the forced SSH command."""
 
-
-def _compose_prefix() -> str:
-    # Use the services account’s Docker context and the deployed project directory.
-    compose_dir = required_env("BAG3D_STAGING_COMPOSE_DIR")
-    project = required_env("BAG3D_STAGING_PROJECT")
-    files = required_env("BAG3D_STAGING_COMPOSE_FILES").split(",")
-    parts = [
-        "docker",
-        "compose",
-        "--project-directory",
-        compose_dir,
-        "-p",
-        project,
-    ]
-    for name in files:
-        name = name.strip()
-        if not name.startswith("/"):
-            name = f"{compose_dir.rstrip('/')}/{name}"
-        parts += ["-f", name]
-    return shlex.join(parts)
-
-
-def run_publisher(
-    connection: Connection,
-    credentials_env_file: str,
-    *args: str,
-) -> str:
-    """Invoke the shared publisher inside the admin-managed staging deployment.
-
-    The command runs ``python3 /app/publication.py <args>`` in a one-off
-    ``publication`` service container. The SSH staging volume (where the
-    release tree was transferred) is mounted read-only at /publication-source,
-    and the given credentials env file (written into that volume, mode 0600)
-    supplies the object-store identity.
-    """
-    volume = required_env("BAG3D_STAGING_DEPLOY_VOLUME")
-    inner = (
-        f"set -a; . /publication-source/{credentials_env_file}; "
-        f"exec python3 /app/publication.py {' '.join(shlex.quote(a) for a in args)}"
-    )
-    command = (
-        f"{_compose_prefix()} run --rm --no-deps -T "
-        f"--user 1000:1000 -v {shlex.quote(volume)}:/publication-source:ro "
-        f"publication sh -c {shlex.quote(inner)}"
-    )
-    result = connection.run(command, warn=True, hide=True)
-    if not result.ok:
-        detail = (result.stderr.strip() + "\n" + result.stdout.strip())[-2000:]
-        raise RuntimeError(
-            f"publisher {' '.join(args)} failed on the staging host "
-            f"(exit {result.exited}): {detail}"
+    def run(self, *args):
+        return subprocess.run(
+            ["ssh", "-F", "/run/publication/export.conf", "publisher"],
+            input=json.dumps([required_env("BAG3D_PUBLICATION_ID"), *args]),
+            text=True,
+            capture_output=True,
+            check=True,
         )
-    return result.stdout.strip()
+
+
+def run_publisher(connection: Target, *args: str) -> str:
+    try:
+        return connection.run(*args).stdout.strip()
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f"Object operation {args[0]} failed: {exc.stderr[-1000:]}"
+        ) from exc
 
 
 def _as_connection(server) -> Connection:
     """Accept either a ServerTransferResource or a fabric Connection."""
     return server.connection if hasattr(server, "connection") else server
-
-
-def write_remote_credentials(
-    server_connection,
-    remote_path: str,
-    values: dict[str, str],
-) -> None:
-    """Write a mode-0600 credentials env file into the gateway staging dir."""
-    import tempfile
-
-    with tempfile.NamedTemporaryFile("w", suffix=".env", delete=False) as tmp:
-        for key, value in values.items():
-            tmp.write(f"{key}={value}\n")
-        local = tmp.name
-    try:
-        with _as_connection(server_connection) as conn:
-            conn.put(local, remote=remote_path)
-            conn.run(f"chmod 600 {shlex.quote(remote_path)}", warn=True, hide=True)
-    finally:
-        os.unlink(local)
-
-
-def uploader_credentials() -> dict[str, str]:
-    return {
-        "AWS_ACCESS_KEY_ID": required_env("BAG3D_PUBLICATION_UPLOADER_ACCESS_KEY_ID"),
-        "AWS_SECRET_ACCESS_KEY": required_env(
-            "BAG3D_PUBLICATION_UPLOADER_SECRET_ACCESS_KEY"
-        ),
-    }
-
-
-def promoter_credentials() -> dict[str, str]:
-    return {
-        "AWS_ACCESS_KEY_ID": required_env("BAG3D_PUBLICATION_PROMOTER_ACCESS_KEY_ID"),
-        "AWS_SECRET_ACCESS_KEY": required_env(
-            "BAG3D_PUBLICATION_PROMOTER_SECRET_ACCESS_KEY"
-        ),
-    }
 
 
 def open_pg_tunnel(

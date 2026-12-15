@@ -13,7 +13,7 @@ def publication(monkeypatch):
     monkeypatch.setattr(
         publish, "read_release_identity", lambda _: SimpleNamespace(edition="subset")
     )
-    monkeypatch.setattr(publish, "services_admin_connection", MagicMock())
+    monkeypatch.setattr(publish, "Target", MagicMock())
     monkeypatch.setattr(publish, "_ensure_serving_layers", lambda _: {})
     return server, db
 
@@ -43,16 +43,37 @@ def test_dashboard_failure_after_pointer_write(publication, monkeypatch, tmp_pat
     server, db = publication
     monkeypatch.setattr(publish, "_load_state", lambda *_: {})
     monkeypatch.setattr(publish, "required_env", lambda _: "blue")
-    monkeypatch.setattr(publish, "_image_refs", lambda: {})
+    monkeypatch.setattr(publish, "_image_refs", dict)
     monkeypatch.setattr(
         publish, "run_publisher", lambda *_: '{"release":"subset","etag":"abc"}'
     )
     write = MagicMock()
     monkeypatch.setattr(publish, "write_json_remote", write)
-    admin = publish.services_admin_connection.return_value.__enter__.return_value
-    admin.run.return_value.ok = False
+    admin = publish.Target.return_value
+    admin.run.side_effect = RuntimeError("Dashboard failed")
     with pytest.raises(RuntimeError, match="Dashboard"):
         publish.publish_activation.op.compute_fn.decorated_fn(
             server, db, None, SimpleNamespace(root_dir=tmp_path)
         )
     assert "dashboard_reloaded_at" not in write.call_args.args[-1]["editions"]["subset"]
+
+
+def test_same_day_export_identities_are_distinct_and_retryable(tmp_path):
+    from datetime import date
+    from bag3d.common.resources.files import FileStoreResource
+    from bag3d.common.resources.version import initialize_release_identity
+
+    store = FileStoreResource(root_dir=str(tmp_path))
+
+    def create(key, day):
+        return initialize_release_identity(
+            store,
+            key,
+            staging_key=f"test_commit-{key}",
+            today=date(2026, 12, day),
+            unique_edition=True,
+        )[0]
+
+    first = create("first", 1)
+    assert create("second", 1).edition != first.edition
+    assert create("first", 2) == first

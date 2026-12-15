@@ -1,7 +1,7 @@
-"""Perform the final steps for the 3D BAG release on the staging tier.
+"""Perform the final steps for the 3D BAG release on the candidate.
 
 Object promotion is implemented with the shared publisher's
-absent-pointer/expected-ETag contract for ``staging/current.json``: the
+absent-pointer/expected-ETag contract for ``slots/<instance>/current.json``: the
 release tree is uploaded immutably (completeness/checksum/multipart handling
 reused), the release marker ``_release.json`` is verified against the worker
 checksums, and only then is the pointer promoted conditionally. Database
@@ -22,8 +22,9 @@ from bag3d.common.resources.server_transfer import ServerTransferResource
 from bag3d.common.resources.version import read_release_identity
 from dagster import AssetIn, AssetKey, MetadataValue, Output, asset, get_dagster_logger
 
-from bag3d.export.assets.deploy.staging import (
+from bag3d.export.assets.deploy.target import (
     SERVING_LAYER_MAP,
+    Target,
     archive_suffix,
     configure_geoserver_layers,
     edition_slug,
@@ -33,7 +34,6 @@ from bag3d.export.assets.deploy.staging import (
     remove_candidate_layers,
     required_env,
     run_publisher,
-    services_admin_connection,
     write_json_remote,
 )
 
@@ -52,11 +52,7 @@ def _load_state(server: ServerTransferResource, target_dir: str) -> dict:
 
 
 def _image_refs() -> dict[str, str]:
-    refs = {}
-    for name in ("CADDY_IMAGE", "GEOSERVER_IMAGE", "POSTGIS_IMAGE"):
-        value = required_env(f"BAG3D_STAGING_{name}")
-        refs[name] = value
-    return refs
+    return json.loads(required_env("BAG3D_PUBLICATION_IMAGES"))
 
 
 @asset(
@@ -94,18 +90,14 @@ def publish_data(
     if not local_manifest:
         raise RuntimeError(f"release tree {export_dir} is empty")
 
-    with services_admin_connection() as admin:
-        run_publisher(
-            admin,
-            ".publication-uploader.env",
-            "upload",
-            slug,
-            f"/publication-source/releases/{slug}",
-        )
-        logger.info("Uploaded release %s to the staging object store", slug)
-        report = json.loads(
-            run_publisher(admin, ".publication-uploader.env", "verify", slug)
-        )
+    admin = Target()
+    run_publisher(
+        admin,
+        "upload",
+        slug,
+    )
+    logger.info("Uploaded release %s to the private object store", slug)
+    report = json.loads(run_publisher(admin, "verify", slug))
     if not report.get("ok"):
         raise RuntimeError(f"release marker verification failed for {slug}: {report}")
     remote_files = report["files"]
@@ -118,7 +110,7 @@ def publish_data(
     missing = sorted(set(local_manifest) - set(remote_files))
     if mismatched or missing:
         raise RuntimeError(
-            f"staging release marker does not match the worker checksums "
+            f"release marker does not match the worker checksums "
             f"(mismatched: {mismatched}, missing: {missing})"
         )
 
@@ -131,7 +123,7 @@ def publish_data(
         },
         metadata={
             "edition": slug,
-            "release marker": f"staging/releases/{slug}/_release.json",
+            "release marker": f"releases/{slug}/_release.json",
             "files uploaded": len(local_manifest),
             "checksum match": "all files match the worker-side sha256 manifest",
             "sample sha256": MetadataValue.json(
@@ -225,8 +217,8 @@ def publish_webservices(
         ).splitlines()
         if editions == [slug, slug]:
             logger.info("Candidate schemas already promoted for %s; converging", slug)
-            with services_admin_connection() as admin:
-                bindings = _ensure_serving_layers(admin)
+            admin = Target()
+            bindings = _ensure_serving_layers(admin)
             return Output(
                 {
                     "edition": slug,
@@ -282,8 +274,8 @@ def publish_webservices(
 
     # Re-assert the actual GeoServer serving configuration for the promoted
     # schema: move the layers from the candidate datastore to the serving one.
-    with services_admin_connection() as admin:
-        bindings = _ensure_serving_layers(admin)
+    admin = Target()
+    bindings = _ensure_serving_layers(admin)
 
     tiles_count_sql = "SELECT 'webservice.tiles=' || count(*) FROM webservice.tiles"
     counts = run_remote(
@@ -342,77 +334,77 @@ def publish_activation(
     state = _load_state(publication_server, target_dir)
     previous = state.get("editions", {}).get(slug, {}).get("previous_pointer")
 
-    with services_admin_connection() as admin:
-        current_raw = None
-        try:
-            # The promoter identity may read the pointer and the release markers.
-            current_raw = run_publisher(admin, ".publication-promoter.env", "current")
-        except RuntimeError as exc:
-            if "NoSuchKey" not in str(exc) and "404" not in str(exc):
-                raise
-        current = json.loads(current_raw) if current_raw else None
+    admin = Target()
+    current_raw = None
+    try:
+        # The promoter identity may read the pointer and the release markers.
+        current_raw = run_publisher(admin, "current")
+    except RuntimeError as exc:
+        if "NoSuchKey" not in str(exc) and "404" not in str(exc):
+            raise
+    current = json.loads(current_raw) if current_raw else None
 
-        if current and current.get("release") == slug:
-            new_etag = current.get("etag")
-            promoted = False
-            previous_pointer = previous
-            logger.info(
-                "Pointer already names %s (etag %s); converging", slug, new_etag
-            )
-        else:
-            expected_etag = (current or {}).get("etag")
-            args = ["activate", slug]
-            args += (
-                ["--initial"] if current is None else ["--expected-etag", expected_etag]
-            )
-            new_etag = (
-                run_publisher(admin, ".publication-promoter.env", *args)
-                .strip()
-                .strip('"')
-            )
-            promoted = True
-            previous_pointer = current
-            logger.info(
-                "Promoted %s with %s (etag %s)",
-                slug,
-                "--initial (absent pointer)"
-                if current is None
-                else f"--expected-etag {expected_etag}",
-                new_etag,
-            )
-
-        # Persist previous pointer/ETag, DB state, image refs and edition together.
-        record = {
+    if current and current.get("release") == slug:
+        new_etag = current.get("etag")
+        promoted = False
+        previous_pointer = previous
+        logger.info("Pointer already names %s (etag %s); converging", slug, new_etag)
+    else:
+        expected_etag = (current or {}).get("etag")
+        args = ["activate", slug]
+        args += ["--initial"] if current is None else ["--expected-etag", expected_etag]
+        # Persist the previous pointer before a conditional write. A lost
+        # response can then resume without losing the prior ETag.
+        pending = dict(state.get("editions", {}))
+        pending[slug] = {
             "edition": slug,
-            "pointer": {"release": slug, "etag": new_etag},
-            "previous_pointer": previous_pointer,
-            "promoted": promoted,
-            "promoted_at": datetime.now(tz=UTC).isoformat(),
-            "db": {
-                "webservice": "webservice (promoted from webservice_dev)",
-                "cjdb": "cjdb (promoted from cjdb_dev)",
-                "database": f"{publication_db.host}:{publication_db.port}/{publication_db.dbname}",
-            },
-            "image refs": _image_refs(),
-            "services asset sha256": required_env("BAG3D_SERVICES_ASSET_SHA256"),
-            "b3d revision": required_env("BAG3D_B3D_REVISION"),
+            "previous_pointer": current,
+            "activating": True,
         }
-        editions = dict(state.get("editions", {}))
-        editions[slug] = record
-        new_state = {**state, "editions": editions, "updated_at": record["promoted_at"]}
-        write_json_remote(publication_server, _state_path(target_dir), new_state)
-        local_state = Path(file_store.root_dir) / "publication" / STATE_FILENAME
-        local_state.parent.mkdir(parents=True, exist_ok=True)
-        local_state.write_text(json.dumps(new_state, indent=2, sort_keys=True))
+        write_json_remote(
+            publication_server, _state_path(target_dir), {**state, "editions": pending}
+        )
+        new_etag = run_publisher(admin, *args).strip().strip('"')
+        promoted = True
+        previous_pointer = current
+        logger.info(
+            "Promoted %s with %s (etag %s)",
+            slug,
+            "--initial (absent pointer)"
+            if current is None
+            else f"--expected-etag {expected_etag}",
+            new_etag,
+        )
 
-        # Restart/reload the dashboard inputs from the new edition.
-        project = required_env("BAG3D_STAGING_PROJECT")
-        restart = shlex.join(["docker", "restart", f"{project}-dashboard-1"])
-        if not admin.run(restart, warn=True, hide=True).ok:
-            raise RuntimeError("Dashboard did not restart after publication")
-        record["dashboard_reloaded_at"] = datetime.now(tz=UTC).isoformat()
-        write_json_remote(publication_server, _state_path(target_dir), new_state)
-        local_state.write_text(json.dumps(new_state, indent=2, sort_keys=True))
+    # Persist previous pointer/ETag, DB state, image refs and edition together.
+    record = {
+        "edition": slug,
+        "pointer": {"release": slug, "etag": new_etag},
+        "previous_pointer": previous_pointer,
+        "promoted": promoted,
+        "promoted_at": datetime.now(tz=UTC).isoformat(),
+        "db": {
+            "webservice": "webservice (promoted from webservice_dev)",
+            "cjdb": "cjdb (promoted from cjdb_dev)",
+            "database": f"{publication_db.host}:{publication_db.port}/{publication_db.dbname}",
+        },
+        "image refs": _image_refs(),
+        "services asset sha256": required_env("BAG3D_SERVICES_ASSET_SHA256"),
+        "b3d revision": required_env("BAG3D_B3D_REVISION"),
+    }
+    editions = dict(state.get("editions", {}))
+    editions[slug] = record
+    new_state = {**state, "editions": editions, "updated_at": record["promoted_at"]}
+    write_json_remote(publication_server, _state_path(target_dir), new_state)
+    local_state = Path(file_store.root_dir) / "publication" / STATE_FILENAME
+    local_state.parent.mkdir(parents=True, exist_ok=True)
+    local_state.write_text(json.dumps(new_state, indent=2, sort_keys=True))
+
+    # Restart/reload the dashboard inputs from the new edition.
+    admin.run("dashboard", slug)
+    record["dashboard_reloaded_at"] = datetime.now(tz=UTC).isoformat()
+    write_json_remote(publication_server, _state_path(target_dir), new_state)
+    local_state.write_text(json.dumps(new_state, indent=2, sort_keys=True))
 
     return Output(
         record,
@@ -423,7 +415,7 @@ def publish_activation(
             "promoted": promoted,
             "state file (gateway)": _state_path(target_dir),
             "state file (worker)": MetadataValue.path(local_state),
-            "dashboard": f"{project}-dashboard-1 restarted",
+            "dashboard": "restarted",
             "image refs": MetadataValue.json(record["image refs"]),
         },
     )

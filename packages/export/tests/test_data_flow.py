@@ -683,7 +683,7 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
     )
 
     from bag3d.export.assets.deploy.servers import _archived_edition, compressed_export
-    from bag3d.export.assets.deploy.staging import release_manifest
+    from bag3d.export.assets.deploy.target import release_manifest
     from bag3d.export.assets.export.metadata import metadata
     from bag3d.export.lineage import (
         ARCHIVES,
