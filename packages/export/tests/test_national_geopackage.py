@@ -420,6 +420,37 @@ def test_national_accepts_text_declared_number_only_if_all_null(tmp_path, value)
                 )
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("206-06-15T", "0206-06-15"), ("2006-06-15", "2006-06-15"), ("206-13-15T", None)],
+)
+def test_national_validates_the_date_it_copies(tmp_path, value, expected):
+    import gpkg_tile
+
+    specs = Specs3DBAGResource()
+    tile = gpkg_tile.make_tile(
+        tmp_path / "tile.gpkg", specs, row_values={"documentdatum": value}
+    )
+    layers = merger._layers(specs)
+    name = "building_multisurface_lod0"
+    field = "attribute__documentdatum"
+    with closing(sqlite3.connect(":memory:", uri=True)) as db:
+        db.execute("ATTACH DATABASE ? AS tile", (f"{tile.as_uri()}?mode=ro",))
+        extents, srs_id, _ = merger._source_inventory(db, layers, "Tile test")
+        if expected is None:
+            with pytest.raises(ValueError, match=rf"{field}.*incompatible values"):
+                merger._source_columns(
+                    db, layers[name], "Tile test", extents[name], srs_id
+                )
+        else:
+            _, expressions = merger._source_columns(
+                db, layers[name], "Tile test", extents[name], srs_id
+            )
+            assert db.execute(
+                f"SELECT {expressions[field]} FROM tile.building_multisurface_lod0"
+            ).fetchone() == (expected,)
+
+
 def test_national_source_checks_reject_boolean_two(tmp_path):
     """A boolean attribute holding 2 fails the value check, not the schema."""
     import gpkg_tile
