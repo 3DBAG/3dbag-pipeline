@@ -20,6 +20,7 @@ from bag3d.export.assets.export.inspect_geopackage import (
     ogr_sql_rows,
 )
 from bag3d.export.assets.export.geopackage_types import (
+    DATE_FORMAT,
     YEAR_FORMATS,
     allowed_declared_types,
     invalid_value_condition,
@@ -325,8 +326,9 @@ def _invalid_geometry(layer: Layer, source_srs_id: int) -> str:
     )
 
 
-def _invalid_value(name: str, column: Column, layer: Layer, source_srs_id: int) -> str:
-    field = _identifier(name)
+def _invalid_value(
+    name: str, field: str, column: Column, layer: Layer, source_srs_id: int
+) -> str:
     if name == "geom":
         invalid = _invalid_geometry(layer, source_srs_id)
         return f"geom IS NOT NULL AND ({invalid})" if column.nullable else invalid
@@ -415,7 +417,13 @@ def _source_columns(
             checks[name] = f"{field} IS NOT NULL"
             expressions[name] = "NULL"
             continue
-        checks[name] = _invalid_value(name, column, layer, source_srs_id)
+        if column.encoding == DATE_FORMAT:
+            # Roofer writes three-digit years without padding and leaves a trailing T.
+            field = (
+                f"(CASE WHEN {field} GLOB '[0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T' "
+                f"THEN '0' || substr({field}, 1, 9) ELSE {field} END)"
+            )
+        checks[name] = _invalid_value(name, field, column, layer, source_srs_id)
         if name == "geom" and source_srs_id == RD_SRS_ID:
             # Reconstruction heights are already in NAP. Replace only the header's SRID.
             srs = SRS_ID.to_bytes(4, "little").hex()
