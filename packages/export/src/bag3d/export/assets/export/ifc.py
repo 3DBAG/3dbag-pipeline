@@ -2,7 +2,7 @@
 
 from concurrent.futures import ProcessPoolExecutor
 from importlib.metadata import version as package_version
-from itertools import islice
+from itertools import batched, islice
 from os import getenv
 from pathlib import Path
 
@@ -30,6 +30,9 @@ from bag3d.export.lineage import (
 )
 
 logger = get_dagster_logger("export.ifc")
+
+
+TILES_PER_WORKER = 10
 
 
 class IFCConfig(Config):
@@ -83,14 +86,19 @@ def reconstruction_output_ifc(
         args = [(path, config.ignore_duplicate_keys) for path in cityjson_files]
         produced = []
         failed: list[Path] = []
-        with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
-            for cityjson_path, ifc_files in zip(
-                cityjson_files, executor.map(_convert_tile, args)
-            ):
-                if ifc_files:
-                    produced.extend(ifc_files)
-                else:
-                    failed.append(cityjson_path)
+        # Python 3.12 can stall when a pool must replace exhausted workers
+        # with tasks still queued. Keep each batch within the initial capacity.
+        for batch in batched(args, config.concurrency * TILES_PER_WORKER):
+            with ProcessPoolExecutor(
+                max_workers=config.concurrency, max_tasks_per_child=TILES_PER_WORKER
+            ) as executor:
+                for (cityjson_path, _), ifc_files in zip(
+                    batch, executor.map(_convert_tile, batch)
+                ):
+                    if ifc_files:
+                        produced.extend(ifc_files)
+                    else:
+                        failed.append(cityjson_path)
 
         if failed:
             sample = ", ".join(str(path) for path in islice(failed, 10))
