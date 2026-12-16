@@ -451,6 +451,47 @@ def test_national_validates_the_date_it_copies(tmp_path, value, expected):
             ).fetchone() == (expected,)
 
 
+@pytest.mark.parametrize(
+    ("declaration", "value", "expected"),
+    [
+        ("INTEGER", 0, "0"),
+        ("TEXT", "0", "0"),
+        ("INTEGER", 23, None),
+        ("INTEGER", None, None),
+    ],
+)
+def test_national_preserves_roofer_unknown_pointcloud_year(
+    tmp_path, declaration, value, expected
+):
+    import gpkg_tile
+
+    specs = Specs3DBAGResource()
+    layer = "building_multisurface_lod0"
+    field = "attribute__b3_pw_datum"
+    tile = gpkg_tile.make_tile(
+        tmp_path / "tile.gpkg",
+        specs,
+        declared_overrides={f"{layer}.{field}": declaration},
+        row_values={"b3_pw_datum": value},
+    )
+    layers = merger._layers(specs)
+    with closing(sqlite3.connect(":memory:", uri=True)) as db:
+        db.execute("ATTACH DATABASE ? AS tile", (f"{tile.as_uri()}?mode=ro",))
+        extents, srs_id, _ = merger._source_inventory(db, layers, "Tile test")
+        if expected is None:
+            with pytest.raises(ValueError, match=rf"{field}.*incompatible values"):
+                merger._source_columns(
+                    db, layers[layer], "Tile test", extents[layer], srs_id
+                )
+        else:
+            _, expressions = merger._source_columns(
+                db, layers[layer], "Tile test", extents[layer], srs_id
+            )
+            assert db.execute(
+                f"SELECT {expressions[field]} FROM tile.building_multisurface_lod0"
+            ).fetchone() == (expected,)
+
+
 def test_national_source_checks_reject_boolean_two(tmp_path):
     """A boolean attribute holding 2 fails the value check, not the schema."""
     import gpkg_tile
