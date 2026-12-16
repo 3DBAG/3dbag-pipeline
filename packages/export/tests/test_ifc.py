@@ -1,6 +1,7 @@
 """Tests for the IFC export asset and conversion logic."""
 
 import json
+import os
 import warnings
 import zipfile
 from typing import cast
@@ -10,6 +11,7 @@ import pytest
 from bag3d.common.resources.files import TilesDirResource
 
 from bag3d.export.assets.export import archive as archive_module
+from bag3d.export.assets.export import ifc as ifc_module
 from bag3d.export.assets.export.archive import compress_files
 from bag3d.export.assets.export.ifc import IFCConfig, reconstruction_output_ifc
 from bag3d.export.ifc.convert import convert_cityjson_to_ifc, load_cityjson
@@ -312,6 +314,31 @@ class _SyncPool:
 
     def map(self, func, iterable):
         return [func(item) for item in iterable]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_ifc_worker_progress(tmp_path, capsys, fails):
+    path = tmp_path / "tile.city.json"
+    with (
+        patch.object(
+            ifc_module, "_resident_memory", side_effect=["100 MiB", "120 MiB"]
+        ),
+        patch.object(ifc_module, "convert_cityjson_to_ifc") as convert,
+    ):
+        if fails:
+            convert.side_effect = RuntimeError("conversion failed")
+            with pytest.raises(RuntimeError, match="conversion failed"):
+                ifc_module._convert_tile((path, False, 2, 5))
+        else:
+            convert.return_value = [tmp_path / "tile.ifc"]
+            assert ifc_module._convert_tile((path, False, 2, 5)) == convert.return_value
+
+    tile = f"IFC tile 2/5 pid={os.getpid()} path={path}"
+    status = "failed" if fails else "finished"
+    assert capsys.readouterr().err.splitlines() == [
+        f"{tile} started rss=100 MiB",
+        f"{tile} {status} rss=120 MiB",
+    ]
 
 
 def test_reconstruction_output_ifc(tmp_path):
