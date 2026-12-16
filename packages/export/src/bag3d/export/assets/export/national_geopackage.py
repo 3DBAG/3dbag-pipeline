@@ -424,6 +424,9 @@ def _source_columns(
                 f"THEN '0' || substr({field}, 1, 9) ELSE {field} END)"
             )
         checks[name] = _invalid_value(name, field, column, layer, source_srs_id)
+        if name == "attribute__b3_pw_datum":
+            # Roofer uses zero when no point-cloud acquisition year is known.
+            checks[name] = f"({checks[name]}) AND {field} IS NOT 0"
         if name == "geom" and source_srs_id == RD_SRS_ID:
             # Reconstruction heights are already in NAP. Replace only the header's SRID.
             srs = SRS_ID.to_bytes(4, "little").hex()
