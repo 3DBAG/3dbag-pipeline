@@ -343,12 +343,51 @@ def test_national_source_checks_accept_writer_contract_tile(tmp_path):
         db.execute(
             "ATTACH DATABASE ? AS tile", (f"{tile.absolute().as_uri()}?mode=ro",)
         )
-        extents, _ = merger._source_inventory(db, layers, "Tile test (tile.gpkg)")
+        extents, srs_id, _ = merger._source_inventory(
+            db, layers, "Tile test (tile.gpkg)"
+        )
         for name, layer in layers.items():
             if name not in extents:
                 continue
-            count, _ = merger._source_columns(db, layer, "Tile test", extents[name])
+            count, _ = merger._source_columns(
+                db, layer, "Tile test", extents[name], srs_id
+            )
             assert count >= 0
+
+
+def test_national_assigns_nap_crs_without_changing_geometry(tmp_path):
+    import gpkg_tile
+
+    specs = Specs3DBAGResource()
+    tile = gpkg_tile.make_tile(tmp_path / "tile.gpkg", specs)
+    layers = merger._layers(specs)
+    name = "building_multisurface_lod0"
+    with closing(sqlite3.connect(tile)) as db, db:
+        db.execute("UPDATE gpkg_contents SET srs_id = 28992 WHERE srs_id = 7415")
+        db.execute("UPDATE gpkg_geometry_columns SET srs_id = 28992")
+        db.execute(
+            "UPDATE gpkg_spatial_ref_sys SET srs_id = 28992, "
+            "organization_coordsys_id = 28992, definition_12_063 = ? WHERE srs_id = 7415",
+            ('PROJCRS["Amersfoort / RD New",ID["EPSG",28992]]',),
+        )
+        (expected,) = db.execute(
+            "SELECT geom FROM building_multisurface_lod0"
+        ).fetchone()
+        source = expected[:4] + (28992).to_bytes(4, "little") + expected[8:]
+        db.execute("UPDATE building_multisurface_lod0 SET geom = ?", (source,))
+
+    with closing(sqlite3.connect(":memory:", uri=True)) as db:
+        db.execute("ATTACH DATABASE ? AS tile", (f"{tile.as_uri()}?mode=ro",))
+        extents, srs_id, definition = merger._source_inventory(db, layers, "Tile test")
+        assert srs_id == 28992
+        assert definition is None
+        count, expressions = merger._source_columns(
+            db, layers[name], "Tile test", extents[name], srs_id
+        )
+        assert count == 1
+        assert db.execute(
+            f"SELECT {expressions['geom']} FROM tile.building_multisurface_lod0"
+        ).fetchone() == (expected,)
 
 
 @pytest.mark.parametrize("value", [None, "3"])
@@ -367,16 +406,18 @@ def test_national_accepts_text_declared_number_only_if_all_null(tmp_path, value)
     layers = merger._layers(specs)
     with closing(sqlite3.connect(":memory:", uri=True)) as db:
         db.execute("ATTACH DATABASE ? AS tile", (f"{tile.as_uri()}?mode=ro",))
-        extents, _ = merger._source_inventory(db, layers, "Tile test")
+        extents, srs_id, _ = merger._source_inventory(db, layers, "Tile test")
         if value is None:
             count, expressions = merger._source_columns(
-                db, layers[name], "Tile test", extents[name]
+                db, layers[name], "Tile test", extents[name], srs_id
             )
             assert count == 1
             assert expressions[field] == "NULL"
         else:
             with pytest.raises(ValueError, match=rf"{field}.*incompatible values"):
-                merger._source_columns(db, layers[name], "Tile test", extents[name])
+                merger._source_columns(
+                    db, layers[name], "Tile test", extents[name], srs_id
+                )
 
 
 def test_national_source_checks_reject_boolean_two(tmp_path):
@@ -392,11 +433,14 @@ def test_national_source_checks_reject_boolean_two(tmp_path):
         db.execute(
             "ATTACH DATABASE ? AS tile", (f"{tile.absolute().as_uri()}?mode=ro",)
         )
-        extents, _ = merger._source_inventory(db, layers, "Tile test (tile.gpkg)")
+        extents, srs_id, _ = merger._source_inventory(
+            db, layers, "Tile test (tile.gpkg)"
+        )
         with pytest.raises(ValueError, match=r"attribute__geconstateerd.*Boolean"):
             merger._source_columns(
                 db,
                 layers["building_multisurface_lod0"],
                 "Tile test",
                 extents["building_multisurface_lod0"],
+                srs_id,
             )

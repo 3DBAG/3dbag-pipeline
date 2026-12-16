@@ -27,6 +27,7 @@ from bag3d.export.assets.export.geopackage_types import (
 
 GEOPACKAGE_MEMBER = "3dbag_nl.gpkg"
 SRS_ID = 7415
+RD_SRS_ID = 28992
 GPKG_APPLICATION_ID = 0x47504B47
 GEOMETRY_ID = "geometry_id"
 SEMANTIC_ID = "semantic_id"
@@ -207,7 +208,7 @@ def _columns(db: sqlite3.Connection, layer: str) -> dict[str, tuple[str, bool, i
 
 def _source_inventory(
     db: sqlite3.Connection, layers: Mapping[str, Layer], tile: str
-) -> tuple[dict[str, Extent | None], str | None]:
+) -> tuple[dict[str, Extent | None], int, str | None]:
     app_id = db.execute("PRAGMA tile.application_id").fetchone()[0]
     if app_id != GPKG_APPLICATION_ID:
         raise _issue(f"{tile} GeoPackage application ID", GPKG_APPLICATION_ID, app_id)
@@ -237,10 +238,15 @@ def _source_inventory(
             f"matching inventories from {sorted(layers)}",
             (sorted(tables), sorted(contents)),
         )
+    source_srs_id = next(
+        (registration[2] for registration in geometry.values()), SRS_ID
+    )
+    if source_srs_id not in {SRS_ID, RD_SRS_ID}:
+        raise _issue(f"{tile} CRS", (SRS_ID, RD_SRS_ID), source_srs_id)
     expected_geometry = {
-        name: layers[name].registration
+        name: (*registration[:2], source_srs_id, *registration[3:])
         for name in tables
-        if layers[name].registration is not None
+        if (registration := layers[name].registration) is not None
     }
     if geometry != expected_geometry:
         for name in sorted(geometry.keys() | expected_geometry.keys()):
@@ -261,24 +267,28 @@ def _source_inventory(
         crs = db.execute(
             "SELECT organization, organization_coordsys_id, definition_12_063 "
             "FROM tile.gpkg_spatial_ref_sys WHERE srs_id = ?",
-            (SRS_ID,),
+            (source_srs_id,),
         ).fetchone()
+        wkt_type = "COMPOUNDCRS" if source_srs_id == SRS_ID else "PROJCRS"
         if (
             crs is None
-            or crs[:2] != ("EPSG", SRS_ID)
+            or crs[:2] != ("EPSG", source_srs_id)
             or not isinstance(crs[2], str)
-            or not crs[2].startswith("COMPOUNDCRS[")
-            or not crs[2].rstrip().endswith(f'ID["EPSG",{SRS_ID}]]')
+            or not crs[2].startswith(f"{wkt_type}[")
+            or not crs[2].rstrip().endswith(f'ID["EPSG",{source_srs_id}]]')
         ):
-            raise _issue(f"{tile} CRS", f"EPSG:{SRS_ID} compound WKT", crs)
-        definition = crs[2]
+            raise _issue(f"{tile} CRS", f"EPSG:{source_srs_id} {wkt_type} WKT", crs)
+        if source_srs_id == SRS_ID:
+            definition = crs[2]
 
     extents = {}
     for name, (kind, srs_id, bbox) in contents.items():
-        if (kind, srs_id) != layers[name].contents:
+        expected_kind, expected_srs = layers[name].contents
+        expected = (expected_kind, source_srs_id if expected_srs is not None else None)
+        if (kind, srs_id) != expected:
             raise _issue(
                 f"{tile}, layer {name} contents registration",
-                layers[name].contents,
+                expected,
                 (kind, srs_id),
             )
         if bbox == [None] * 4:
@@ -296,13 +306,13 @@ def _source_inventory(
             raise _issue(
                 f"{tile}, layer {name} extent", "finite XY extent or NULL", bbox
             )
-    return extents, definition
+    return extents, source_srs_id, definition
 
 
-def _invalid_geometry(layer: Layer) -> str:
+def _invalid_geometry(layer: Layer, source_srs_id: int) -> str:
     # cjconvert writes little-endian ISO WKB with an XYZ envelope for nonempty
     # geometries and no envelope for empty ones. Check the header, CRS and Z type.
-    srs = SRS_ID.to_bytes(4, "little").hex().upper()
+    srs = source_srs_id.to_bytes(4, "little").hex().upper()
     geometry_types = (1006,) if layer.projection.kind == "layer" else range(1001, 1008)
     wkb_headers = ", ".join(
         f"'01{code.to_bytes(4, 'little').hex().upper()}'" for code in geometry_types
@@ -315,10 +325,10 @@ def _invalid_geometry(layer: Layer) -> str:
     )
 
 
-def _invalid_value(name: str, column: Column, layer: Layer) -> str:
+def _invalid_value(name: str, column: Column, layer: Layer, source_srs_id: int) -> str:
     field = _identifier(name)
     if name == "geom":
-        invalid = _invalid_geometry(layer)
+        invalid = _invalid_geometry(layer, source_srs_id)
         return f"geom IS NOT NULL AND ({invalid})" if column.nullable else invalid
     conditions = [
         invalid_value_condition(
@@ -351,7 +361,11 @@ def _invalid_value(name: str, column: Column, layer: Layer) -> str:
 
 
 def _source_columns(
-    db: sqlite3.Connection, layer: Layer, tile: str, extent: Extent | None
+    db: sqlite3.Connection,
+    layer: Layer,
+    tile: str,
+    extent: Extent | None,
+    source_srs_id: int,
 ) -> tuple[int, dict[str, str]]:
     observed = _columns(db, layer.name)
     location = f"{tile}, layer {layer.name}"
@@ -401,14 +415,21 @@ def _source_columns(
             checks[name] = f"{field} IS NOT NULL"
             expressions[name] = "NULL"
             continue
-        checks[name] = _invalid_value(name, column, layer)
-        expressions[name] = (
-            f"CAST({field} AS TEXT)"
-            if column.storage == "TEXT"
+        checks[name] = _invalid_value(name, column, layer, source_srs_id)
+        if name == "geom" and source_srs_id == RD_SRS_ID:
+            # Reconstruction heights are already in NAP. Replace only the header's SRID.
+            srs = SRS_ID.to_bytes(4, "little").hex()
+            expressions[name] = (
+                f"CAST(substr(geom, 1, 4) || X'{srs}' || substr(geom, 9) AS BLOB)"
+            )
+        elif (
+            column.storage == "TEXT"
             and column.encoding in YEAR_FORMATS
             and storage != "TEXT"
-            else field
-        )
+        ):
+            expressions[name] = f"CAST({field} AS TEXT)"
+        else:
+            expressions[name] = field
 
     checks_sql = [
         f"SUM(CASE WHEN {check} THEN 1 ELSE 0 END)" for check in checks.values()
@@ -515,6 +536,7 @@ def _copy_tile(
     geometry_id: int,
     semantic_id: int,
     tile: str,
+    source_srs_id: int,
 ) -> tuple[dict[str, int], int, int]:
     counts = dict.fromkeys(layers, 0)
     expressions_by_layer = {}
@@ -522,7 +544,7 @@ def _copy_tile(
     for name, extent in available.items():
         layer = layers[name]
         counts[name], expressions_by_layer[name] = _source_columns(
-            db, layer, tile, extent
+            db, layer, tile, extent, source_srs_id
         )
         if layer.projection.kind == "layer" and GEOMETRY_ID in layer.columns:
             table = f"tile.{_identifier(name)}"
@@ -626,7 +648,9 @@ def _merge_tiles(
                 try:
                     db.execute("BEGIN")
                     with db:
-                        available, tile_definition = _source_inventory(db, layers, tile)
+                        available, source_srs_id, tile_definition = _source_inventory(
+                            db, layers, tile
+                        )
                         if tile_definition is not None:
                             if definition is None:
                                 definition = tile_definition
@@ -642,6 +666,7 @@ def _merge_tiles(
                             geometry_id,
                             semantic_id,
                             tile,
+                            source_srs_id,
                         )
                 finally:
                     db.execute("DETACH DATABASE tile")
