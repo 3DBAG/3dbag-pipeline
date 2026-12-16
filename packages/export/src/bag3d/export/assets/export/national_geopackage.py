@@ -372,8 +372,15 @@ def _source_columns(
         # BOOLEAN attribute declared as INTEGER, and a %Y year column declared
         # as INTEGER even though it is projected as TEXT.
         allowed = allowed_declared_types(column.storage, encoding=column.encoding)
+        # cjconvert declares an all-NULL attribute as TEXT when inferring its type.
+        require_all_null = (
+            storage == "TEXT"
+            and column.storage in {"INTEGER", "REAL"}
+            and column.nullable
+            and name not in layer.projection.structural_columns
+        )
         if (
-            storage not in allowed
+            (storage not in allowed and not require_all_null)
             or key != column.primary_key
             or (
                 name in layer.projection.structural_columns
@@ -390,6 +397,10 @@ def _source_columns(
                 (column.storage, not column.nullable, column.primary_key),
                 observed[name],
             )
+        if require_all_null:
+            checks[name] = f"{field} IS NOT NULL"
+            expressions[name] = "NULL"
+            continue
         checks[name] = _invalid_value(name, column, layer)
         expressions[name] = (
             f"CAST({field} AS TEXT)"
