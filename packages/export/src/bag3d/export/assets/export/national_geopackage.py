@@ -326,6 +326,26 @@ def _invalid_geometry(layer: Layer, source_srs_id: int) -> str:
     )
 
 
+def _normalize_roofer_date(field: str) -> str:
+    # Roofer writes years < 1000 without leading zeros and leaves a trailing T.
+    return (
+        f"(CASE WHEN typeof({field}) = 'text' AND ("
+        f"{field} GLOB '[1-9]-[0-9][0-9]-[0-9][0-9]T' "
+        f"OR {field} GLOB '[1-9][0-9]-[0-9][0-9]-[0-9][0-9]T' "
+        f"OR {field} GLOB '[1-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T'"
+        f") THEN substr('000' || substr({field}, 1, length({field}) - 1), -10) "
+        f"ELSE {field} END)"
+    )
+
+
+def _format_sample_value(value: object, kind: str) -> str:
+    if isinstance(value, bytes):
+        return f"<blob {len(value)} bytes> ({kind})"
+    if isinstance(value, str) and len(value) > 80:
+        return f"{value[:80]!r}... ({kind})"
+    return f"{value!r} ({kind})"
+
+
 def _invalid_value(
     name: str, field: str, column: Column, layer: Layer, source_srs_id: int
 ) -> str:
@@ -418,11 +438,7 @@ def _source_columns(
             expressions[name] = "NULL"
             continue
         if column.encoding == DATE_FORMAT:
-            # Roofer writes three-digit years without padding and leaves a trailing T.
-            field = (
-                f"(CASE WHEN {field} GLOB '[0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T' "
-                f"THEN '0' || substr({field}, 1, 9) ELSE {field} END)"
-            )
+            field = _normalize_roofer_date(field)
         checks[name] = _invalid_value(name, field, column, layer, source_srs_id)
         if name == "attribute__b3_pw_datum":
             # Roofer uses zero when no point-cloud acquisition year is known.
@@ -460,11 +476,23 @@ def _source_columns(
                 expectation += " with Boolean values 0 or 1"
             if not column.nullable:
                 expectation += " and non-NULL for every row"
-            details = (
-                f"missing from a table with {count} rows"
-                if name not in observed
-                else f"{failures} incompatible values (including NULL when required)"
-            )
+            if name not in observed:
+                details = f"missing from a table with {count} rows"
+            else:
+                details = (
+                    f"{failures} incompatible values (including NULL when required)"
+                )
+                if name != "geom":
+                    samples = db.execute(
+                        f"SELECT DISTINCT {_identifier(name)}, typeof({_identifier(name)}) "
+                        f"FROM tile.{_identifier(layer.name)} "
+                        f"WHERE {checks[name]} LIMIT 3"
+                    ).fetchall()
+                    if samples:
+                        formatted = ", ".join(
+                            _format_sample_value(value, kind) for value, kind in samples
+                        )
+                        details += f"; examples: {formatted}"
             raise _issue(f"{location}, field {name}", expectation, details)
     if bool(has_geometry) != (extent is not None):
         raise _issue(
