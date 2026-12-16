@@ -351,6 +351,34 @@ def test_national_source_checks_accept_writer_contract_tile(tmp_path):
             assert count >= 0
 
 
+@pytest.mark.parametrize("value", [None, "3"])
+def test_national_accepts_text_declared_number_only_if_all_null(tmp_path, value):
+    import gpkg_tile
+
+    specs = Specs3DBAGResource()
+    name = "building_multisurface_lod0"
+    field = "attribute__b3_bouwlagen"
+    tile = gpkg_tile.make_tile(
+        tmp_path / "tile.gpkg",
+        specs,
+        declared_overrides={f"{name}.{field}": "TEXT"},
+        row_values={"b3_bouwlagen": value},
+    )
+    layers = merger._layers(specs)
+    with closing(sqlite3.connect(":memory:", uri=True)) as db:
+        db.execute("ATTACH DATABASE ? AS tile", (f"{tile.as_uri()}?mode=ro",))
+        extents, _ = merger._source_inventory(db, layers, "Tile test")
+        if value is None:
+            count, expressions = merger._source_columns(
+                db, layers[name], "Tile test", extents[name]
+            )
+            assert count == 1
+            assert expressions[field] == "NULL"
+        else:
+            with pytest.raises(ValueError, match=rf"{field}.*incompatible values"):
+                merger._source_columns(db, layers[name], "Tile test", extents[name])
+
+
 def test_national_source_checks_reject_boolean_two(tmp_path):
     """A boolean attribute holding 2 fails the value check, not the schema."""
     import gpkg_tile
