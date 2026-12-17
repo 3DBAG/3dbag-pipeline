@@ -196,10 +196,9 @@ def test_compressed_tiles_validation_uses_configured_directory(
         verified
         == [
             (lineage.ARCHIVES, False),
-            *(
-                (name, True)
-                for name in (lineage.INDEX, lineage.QUADTREE, *lineage.TILESETS)
-            ),
+            (lineage.INDEX, True),
+            (lineage.QUADTREE, True),
+            *((name, False) for name in lineage.TILESETS),
         ]
         * 2
     )
