@@ -403,6 +403,7 @@ def _run_validation(
 def test_corrupt_tile_does_not_abort_the_validation_run(tmp_path, monkeypatch):
     """#591: a corrupt second tile yields a complete report with per-format results,
     and a failed rerun leaves the previous report untouched."""
+    monkeypatch.setattr(validate, "TILES_PER_WORKER", 2)
     tile_ids = ["10/434/716", "10/435/717", "10/436/718"]
     scaffold = _release_scaffold(tmp_path, tile_ids)
     export_dir, tiles_dir = scaffold[2], scaffold[3]
@@ -435,7 +436,7 @@ def test_corrupt_tile_does_not_abort_the_validation_run(tmp_path, monkeypatch):
     with report.open(newline="") as stream:
         rows = {row["tile_id"]: row for row in csv.DictReader(stream)}
     # Every indexed tile has a row, including the corrupt one.
-    assert set(rows) == set(tile_ids)
+    assert list(rows) == tile_ids
     assert rows[tile_ids[0]]["cj_status"] == "ok"
     assert rows[tile_ids[1]]["cj_status"] == "corrupt"
     assert rows[tile_ids[1]]["cj_zip_ok"] == "False"
@@ -454,10 +455,13 @@ def test_corrupt_tile_does_not_abort_the_validation_run(tmp_path, monkeypatch):
     # property sets, so those two formats fail on every tile.
     assert coverage["tiles failing validation"] == sorted(tile_ids)
 
-    # A failed rerun leaves the previous report untouched (atomic write).
+    # A failed later batch leaves the previous report untouched.
     before = report.read_bytes()
+    first_batch = [validate.TileResults(tile_id=tile_id) for tile_id in tile_ids[:2]]
     with pytest.raises(RuntimeError, match="boom"):
-        _run_validation(monkeypatch, scaffold, map_side_effect=RuntimeError("boom"))
+        _run_validation(
+            monkeypatch, scaffold, map_side_effect=[first_batch, RuntimeError("boom")]
+        )
     assert report.read_bytes() == before
 
 
