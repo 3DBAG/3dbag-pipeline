@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from bag3d.common.resources.executables import GDALResource
 from bag3d.common.resources.files import FileStoreResource
@@ -28,72 +29,83 @@ _RELEASE_TREE_DEPS = [export_key(name) for name in PUBLISHED_ASSETS]
 
 @asset(
     ins={"export_index": AssetIn(key=AssetKey(("export", "export_index")))},
-    deps=[AssetKey(("export", "compressed_tiles"))],
+    deps=[AssetKey(("export", "compressed_tiles_validation"))],
 )
 def tile_index(
     gdal: GDALResource,
     export_index: Path,
 ) -> Output[Path]:
-    """Build ``tile_index.fgb`` (FlatGeobuf, EPSG:28992) from ``export_index.csv``.
+    """Build ``tile_index.fgb`` (FlatGeobuf, EPSG:28992) with per-format SHA-256 hashes.
 
-    The CSV carries one row per indexed distribution tile with a WKT polygon
-    in EPSG:28992. The FlatGeobuf index is what the staging endpoint harness
-    and byte-range clients read; it is produced from the generated index with
-    GDAL (OGR VRT over the CSV, then ``ogr2ogr -f FlatGeobuf``).
+    Join the archive hashes in ``validate_compressed_files.csv`` to the tile
+    attributes and WKT polygons in ``export_index.csv`` by tile ID.
     """
     export_dir = export_index.parent
+    validation_path = export_dir / "validate_compressed_files.csv"
+    with validation_path.open(newline="", encoding="utf-8") as stream:
+        validation = csv.DictReader(stream)
+        hash_fields = [
+            field
+            for field in (validation.fieldnames or [])
+            if field.endswith("_sha256")
+        ]
+        hashes_by_tile = {
+            row["tile_id"]: {field: row[field] for field in hash_fields}
+            for row in validation
+        }
+
     fgb_path = export_dir / "tile_index.fgb"
-    fgb_path.unlink(missing_ok=True)
-    vrt_path = export_dir / "tile_index.vrt"
-    vrt_path.write_text(
-        "<OGRVRTDataSource>\n"
-        '  <OGRVRTLayer name="tile_index">\n'
-        f"    <SrcDataSource>{export_index}</SrcDataSource>\n"
-        f"    <SrcLayer>{export_index.stem}</SrcLayer>\n"
-        '    <GeometryField encoding="WKT" field="wkt" reportSrcColumn="false"/>\n'
-        "    <LayerSRS>EPSG:28992</LayerSRS>\n"
-        "  </OGRVRTLayer>\n"
-        "</OGRVRTDataSource>\n",
-        encoding="utf-8",
-    )
-    runner = gdal.runner
-    result = runner.run(
-        "{exe} -f FlatGeobuf -nln tile_index -a_srs EPSG:28992 "
-        f"'{fgb_path}' '{vrt_path}'",
-        exe_name="ogr2ogr",
-        local_path=export_dir,
-    )
-    if not result.success:
-        raise RuntimeError(
-            f"ogr2ogr could not build {fgb_path} from {export_index} "
-            f"(exit {result.returncode}): {(result.stderr or result.stdout)[-1000:]}"
+    tile_ids = []
+    with TemporaryDirectory(prefix="tile_index_", dir=export_dir) as directory:
+        work_dir = Path(directory)
+        with (
+            export_index.open(newline="", encoding="utf-8") as source,
+            (work_dir / "index_with_hashes.csv").open(
+                "w", newline="", encoding="utf-8"
+            ) as target,
+        ):
+            index = csv.DictReader(source)
+            writer = csv.DictWriter(target, [*(index.fieldnames or []), *hash_fields])
+            writer.writeheader()
+            for row in index:
+                tile_id = row["tile_id"]
+                tile_ids.append(tile_id)
+                writer.writerow({**row, **hashes_by_tile.get(tile_id, {})})
+
+        if not tile_ids:
+            raise ValueError(f"{export_index} contains no tile rows")
+
+        runner = gdal.runner
+        result = runner.run(
+            "{exe} -f FlatGeobuf -nln tile_index -a_srs EPSG:28992 "
+            "-oo GEOM_POSSIBLE_NAMES=wkt -oo KEEP_GEOM_COLUMNS=NO "
+            "'{local_path}/tile_index.fgb' '{local_path}/index_with_hashes.csv'",
+            exe_name="ogr2ogr",
+            local_path=work_dir,
         )
-    vrt_path.unlink(missing_ok=True)
-    # Read it back with GDAL and report CRS, extent and the tile IDs.
-    info = runner.run(
-        "{exe} -ro -al -so -json '{local_path}/tile_index.fgb'",
-        exe_name="ogrinfo",
-        local_path=export_dir,
-    )
-    if not info.success:
-        raise RuntimeError(
-            f"ogrinfo could not read back {fgb_path}: {info.stderr[-500:]}"
+        if not result.success:
+            raise RuntimeError(
+                f"ogr2ogr could not build {fgb_path} from {export_index} "
+                f"(exit {result.returncode}): {(result.stderr or result.stdout)[-1000:]}"
+            )
+
+        info = runner.run(
+            "{exe} -ro -al -so -json '{local_path}/tile_index.fgb'",
+            exe_name="ogrinfo",
+            local_path=work_dir,
         )
-    summary = json.loads(info.stdout)
-    layers = summary.get("layers", [])
-    if not layers:
-        raise RuntimeError(f"{fgb_path} has no layers after creation")
-    layer = layers[0]
-    with export_index.open("r", newline="", encoding="utf-8") as stream:
-        tile_ids = [row["tile_id"] for row in csv.DictReader(stream)]
-    if not tile_ids:
-        raise ValueError(f"{export_index} contains no tile rows")
-    feature_count = int(layer.get("featureCount") or 0)
-    if feature_count != len(tile_ids):
-        raise RuntimeError(
-            f"{fgb_path} has {feature_count} features but {export_index} has "
-            f"{len(tile_ids)} tile rows; the FlatGeobuf index is incomplete"
-        )
+        if not info.success:
+            raise RuntimeError(
+                f"ogrinfo could not read back {fgb_path}: {info.stderr[-500:]}"
+            )
+        layer = json.loads(info.stdout)["layers"][0]
+        if layer["featureCount"] != len(tile_ids):
+            raise RuntimeError(
+                f"{fgb_path} has {layer['featureCount']} features but {export_index} "
+                f"has {len(tile_ids)} tile rows"
+            )
+        (work_dir / "tile_index.fgb").replace(fgb_path)
+
     return Output(
         fgb_path,
         metadata={
@@ -101,7 +113,7 @@ def tile_index(
             "sha256": sha256_file(fgb_path),
             "layer": layer.get("name"),
             "geometry type": layer.get("geometryType"),
-            "feature count": layer.get("featureCount"),
+            "feature count": layer["featureCount"],
             "extent": MetadataValue.json(layer.get("extent")),
             "tile ids": MetadataValue.json(tile_ids),
         },
