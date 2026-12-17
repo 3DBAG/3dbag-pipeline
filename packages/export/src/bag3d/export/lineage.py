@@ -67,7 +67,9 @@ def export_artifact_files(
     context: AssetExecutionContext, ref: MaterializationRef, path: Path | None = None
 ) -> list[Path]:
     # Keep the recorded archive inventory while allowing repairs to those files.
-    return verify_artifact(context, ref, path, check_revision=False)
+    return verify_artifact(
+        context, ref, path, check_revision=ref.asset_key != ["export", ARCHIVES]
+    )
 
 
 @contextmanager
