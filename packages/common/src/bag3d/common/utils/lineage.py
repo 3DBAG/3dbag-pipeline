@@ -363,7 +363,11 @@ def artifact_files(path: Path) -> list[Path]:
 
 
 def verify_artifact(
-    context: AssetExecutionContext, ref: MaterializationRef, path: Path | None = None
+    context: AssetExecutionContext,
+    ref: MaterializationRef,
+    path: Path | None = None,
+    *,
+    check_revision: bool = True,
 ) -> list[Path]:
     if ARTIFACT not in ref.output:
         raise handoff_error(
@@ -391,16 +395,19 @@ def verify_artifact(
                 context, f"Invalid artifact file list on event {ref.storage_id}"
             )
         files = [Path(item) for item in listed.value]
-    try:
-        actual = artifact_revision(expected_path, files)
-    except OSError as exc:
-        raise handoff_error(
-            context, f"Artifact for event {ref.storage_id} is missing: {exc.filename}"
-        ) from exc
-    if actual != revision:
-        raise handoff_error(
-            context, f"Artifact {expected_path} changed since event {ref.storage_id}"
-        )
+    if check_revision:
+        try:
+            actual = artifact_revision(expected_path, files)
+        except OSError as exc:
+            raise handoff_error(
+                context,
+                f"Artifact for event {ref.storage_id} is missing: {exc.filename}",
+            ) from exc
+        if actual != revision:
+            raise handoff_error(
+                context,
+                f"Artifact {expected_path} changed since event {ref.storage_id}",
+            )
     return files if files is not None else artifact_files(expected_path)
 
 

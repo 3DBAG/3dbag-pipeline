@@ -55,6 +55,7 @@ from bag3d.export.lineage import (
     PUBLISHED_ASSETS,
     RELEASE_FILES,
     RETIRED_FILES,
+    export_artifact_files,
     export_key,
 )
 
@@ -151,7 +152,7 @@ def compressed_export(
     # artifacts from earlier exports of a different distribution grid.
     files = set()
     for ref in refs:
-        files.update(verify_artifact(context, ref))
+        files.update(export_artifact_files(context, ref))
     files.update((export_dir / "debug").glob("quadtree_level-*.tsv"))
     files.update(
         path for name in STAGING_RELEASE_FILES if (path := export_dir / name).is_file()
@@ -176,7 +177,7 @@ def compressed_export(
                         recursive=False,
                     )
             for ref in [metadata_ref, *refs]:
-                verify_artifact(context, ref)
+                export_artifact_files(context, ref)
             temporary.replace(output_tarfile)
     except (OSError, tarfile.TarError) as exc:
         raise RuntimeError(

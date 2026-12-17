@@ -36,7 +36,6 @@ from bag3d.common.utils.lineage import (
     references_metadata,
     select_input,
     sha256_file,
-    verify_artifact,
     verify_table,
     walk_references,
 )
@@ -61,6 +60,7 @@ from bag3d.export.lineage import (
     OBJ,
     PUBLISHED_ASSETS,
     QUADTREE,
+    export_artifact_files,
     export_inputs,
     export_key,
     quadtree_export_dir,
@@ -679,7 +679,7 @@ def metadata(
     output_dir = identity.export_dir(file_store)
     refs = [select_input(context, export_key(name)) for name in PUBLISHED_ASSETS]
     for ref in refs:
-        for path in verify_artifact(context, ref):
+        for path in export_artifact_files(context, ref):
             if not path.is_relative_to(output_dir):
                 raise handoff_error(context, f"Artifact {path} is outside {output_dir}")
 

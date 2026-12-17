@@ -13,8 +13,10 @@ from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.common.resources.version import initialize_release_identity
 from bag3d.common.utils.files import tile_basename
+from bag3d.common.utils.lineage import INPUTS, MaterializationRef
 from dagster import Output
 
+from bag3d.export import lineage
 from bag3d.export.assets.export import validate
 from bag3d.export.assets.export.inspect_tiles import inspect_tileset
 from bag3d.export.assets.export.attributes import (
@@ -172,12 +174,37 @@ def test_compressed_tiles_validation_uses_configured_directory(
         assert validation.runner.run_executable.call_count == 3
         return
 
+    def select_input(_context, key):
+        return MaterializationRef(list(key.path), 1, "upstream-run", None, {})
+
+    monkeypatch.setattr(lineage, "executing", lambda _context: True)
+    monkeypatch.setattr(lineage, "select_input", select_input)
+    verify_artifact = MagicMock()
+    monkeypatch.setattr(lineage, "verify_artifact", verify_artifact)
+
     with patch.object(validate, "ProcessPoolExecutor") as executor:
         executor.return_value.__enter__.return_value.map.side_effect = map
         output = validate.compressed_tiles_validation(*args)
 
     assert isinstance(output, Output)
     assert output.value == export_dir / "validate_compressed_files.csv"
+    verified = [
+        (call.args[1].asset_key[-1], call.kwargs["check_revision"])
+        for call in verify_artifact.call_args_list
+    ]
+    assert (
+        verified
+        == [
+            (lineage.ARCHIVES, False),
+            *(
+                (name, True)
+                for name in (lineage.INDEX, lineage.QUADTREE, *lineage.TILESETS)
+            ),
+        ]
+        * 2
+    )
+    inputs = cast(list[dict], output.metadata[INPUTS].value)
+    assert inputs[0]["asset_key"] == ["export", lineage.ARCHIVES]
     # The mocked GeoPackage inspection reports no layers, so the tile counts as a
     # GeoPackage failure in the summary. The synthetic IFC files carry buildings
     # but no property sets, so the IFC attribute check also reports a failure.

@@ -63,6 +63,15 @@ def export_key(name: str) -> AssetKey:
     return AssetKey(["export", name])
 
 
+def export_artifact_files(
+    context: AssetExecutionContext, ref: MaterializationRef, path: Path | None = None
+) -> list[Path]:
+    # Keep the recorded archive inventory while allowing repairs to those files.
+    return verify_artifact(
+        context, ref, path, check_revision=ref.asset_key != ["export", ARCHIVES]
+    )
+
+
 @contextmanager
 def export_inputs(
     context: AssetExecutionContext, *names: str, **paths: Path
@@ -73,10 +82,10 @@ def export_inputs(
     inputs = {**dict.fromkeys(names), **paths}
     refs = [select_input(context, export_key(name)) for name in inputs]
     for ref, path in zip(refs, inputs.values(), strict=True):
-        verify_artifact(context, ref, path)
+        export_artifact_files(context, ref, path)
     yield refs
     for ref, path in zip(refs, inputs.values(), strict=True):
-        verify_artifact(context, ref, path)
+        export_artifact_files(context, ref, path)
 
 
 def quadtree_export_dir(quadtree: Path) -> Path:
