@@ -11,8 +11,11 @@ import subprocess
 import tarfile
 import time
 from pathlib import Path
+from typing import overload
 
 from fabric import Connection
+
+from bag3d.common.resources.server_transfer import ServerTransferResource
 
 EDITION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 ARCHIVE_SUFFIX_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
@@ -39,6 +42,10 @@ def required_env(name: str) -> str:
     return value
 
 
+@overload
+def optional_env(name: str, default: str) -> str: ...
+@overload
+def optional_env(name: str, default: str | None = None) -> str | None: ...
 def optional_env(name: str, default: str | None = None) -> str | None:
     value = os.environ.get(name)
     return value if value else default
@@ -116,8 +123,10 @@ def release_manifest(
                 continue
             stream = tar.extractfile(member)
             assert stream is not None
+            digest = hashlib.sha256()
             with stream:
-                digest = hashlib.file_digest(stream, "sha256")
+                while chunk := stream.read(1024 * 1024):
+                    digest.update(chunk)
             files[relative] = {"size": member.size, "sha256": digest.hexdigest()}
     return files
 
@@ -216,19 +225,21 @@ def _as_connection(server) -> Connection:
 
 
 def open_pg_tunnel(
-    server_connection: Connection,
+    server_connection: Connection | ServerTransferResource,
     publication_db,
     local_port: int = 15432,
     timeout: float = 30.0,
 ) -> subprocess.Popen:
     """Open an SSH local forward from this container to the internal PostGIS.
 
+    Accepts either a fabric ``Connection`` or a ``ServerTransferResource``.
     The tunnel is established through the publication gateway (the only host
     that can resolve the internal ``postgis`` service name), keeping gateway
     SSH and internal PostGIS addressing distinct: SSH targets the gateway
     address, the tunnel forwards to ``<internal pg host>:<port>`` resolved on
     the gateway side.
     """
+    connection = _as_connection(server_connection)
     key = required_env("BAG3D_PUBLICATION_KEY_FILENAME")
     known_hosts = optional_env(
         "BAG3D_PUBLICATION_KNOWN_HOSTS", "/root/.ssh/known_hosts"
@@ -240,7 +251,7 @@ def open_pg_tunnel(
         "-L",
         f"127.0.0.1:{local_port}:{target}",
         "-p",
-        str(server_connection.port or 22),
+        str(connection.port or 22),
         "-i",
         key,
         "-o",
@@ -251,7 +262,7 @@ def open_pg_tunnel(
         "ExitOnForwardFailure=yes",
         "-o",
         "BatchMode=yes",
-        f"{server_connection.user}@{server_connection.host}",
+        f"{connection.user}@{connection.host}",
     ]
     process = subprocess.Popen(
         command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE

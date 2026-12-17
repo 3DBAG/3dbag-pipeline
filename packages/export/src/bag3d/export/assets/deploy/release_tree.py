@@ -66,7 +66,7 @@ def tile_index(
     if not result.success:
         raise RuntimeError(
             f"ogr2ogr could not build {fgb_path} from {export_index} "
-            f"(exit {result.exited}): {(result.stderr or result.stdout)[-1000:]}"
+            f"(exit {result.returncode}): {(result.stderr or result.stdout)[-1000:]}"
         )
     vrt_path.unlink(missing_ok=True)
     # Read it back with GDAL and report CRS, extent and the tile IDs.

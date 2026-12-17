@@ -1,9 +1,19 @@
+from collections.abc import Callable
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
+from dagster import AssetsDefinition
+from dagster._core.definitions.decorators.op_decorator import DecoratedOpFunction
 
 from bag3d.export.assets.release import publish
+
+
+def _compute_fn(asset_def: AssetsDefinition) -> Callable[..., Any]:
+    compute_fn = asset_def.op.compute_fn
+    assert isinstance(compute_fn, DecoratedOpFunction)
+    return compute_fn.decorated_fn
 
 
 @pytest.fixture
@@ -25,7 +35,7 @@ def test_swap_rejects_unrelated_or_incomplete_serving_pair(publication, markers)
         SimpleNamespace(ok=True, stdout=text) for text in ("0", "0", markers)
     ]
     with pytest.raises(RuntimeError, match="do not both match"):
-        publish.publish_webservices.op.compute_fn.decorated_fn(server, db, None)
+        _compute_fn(publish.publish_webservices)(server, db, None)
 
 
 def test_retry_after_commit_rebinds_without_swapping(publication):
@@ -34,7 +44,7 @@ def test_retry_after_commit_rebinds_without_swapping(publication):
     run.side_effect = [
         SimpleNamespace(ok=True, stdout=text) for text in ("0", "0", "subset\nsubset\n")
     ]
-    result = publish.publish_webservices.op.compute_fn.decorated_fn(server, db, None)
+    result = _compute_fn(publish.publish_webservices)(server, db, None)
     assert not result.value["swapped"]
     assert run.call_count == 3
 
@@ -49,10 +59,10 @@ def test_dashboard_failure_after_pointer_write(publication, monkeypatch, tmp_pat
     )
     write = MagicMock()
     monkeypatch.setattr(publish, "write_json_remote", write)
-    admin = publish.Target.return_value
+    admin = cast(MagicMock, publish.Target).return_value
     admin.run.side_effect = RuntimeError("Dashboard failed")
     with pytest.raises(RuntimeError, match="Dashboard"):
-        publish.publish_activation.op.compute_fn.decorated_fn(
+        _compute_fn(publish.publish_activation)(
             server, db, None, SimpleNamespace(root_dir=tmp_path)
         )
     assert "dashboard_reloaded_at" not in write.call_args.args[-1]["editions"]["subset"]

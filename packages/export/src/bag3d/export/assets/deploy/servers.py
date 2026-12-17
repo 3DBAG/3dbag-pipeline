@@ -537,7 +537,8 @@ def webservice_publication(
     )
 
     # Verify the candidate: layer counts, bounds, SRIDs and grants.
-    verification: dict[str, object] = {"layers": {}, "grants": {}}
+    layer_counts: dict[str, int] = {}
+    verification: dict[str, object] = {"layers": layer_counts, "grants": []}
     for layer in serving_tables:
         count = run_remote(
             query_sql(
@@ -545,7 +546,7 @@ def webservice_publication(
             ),
             f"Count {schema}.{layer}",
         ).strip()
-        verification["layers"][layer] = int(count)
+        layer_counts[layer] = int(count)
     geom_layer = "lod22_2d"
     extent = run_remote(
         query_sql(

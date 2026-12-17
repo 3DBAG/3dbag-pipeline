@@ -49,8 +49,11 @@ class ServerTransferResource(ConfigurableResource):
         if self.known_hosts:
             from paramiko import RejectPolicy
 
-            connection.client.load_host_keys(self.known_hosts)
-            connection.client.set_missing_host_key_policy(RejectPolicy())
+            client = connection.client
+            if client is None:
+                raise RuntimeError("SSH client is not initialized")
+            client.load_host_keys(self.known_hosts)
+            client.set_missing_host_key_policy(RejectPolicy())
         return connection
 
     def transfer_file(self, local_path, remote_path) -> bool:
