@@ -30,6 +30,7 @@ class ServerTransferResource(ConfigurableResource):
     key_filename: str | None = None
     target_dir: str
     public_dir: str | None = None
+    known_hosts: str | None = None
 
     @property
     def connection(self) -> Connection:
@@ -38,12 +39,22 @@ class ServerTransferResource(ConfigurableResource):
             connect_kwargs["key_filename"] = self.key_filename
         elif self.password:
             connect_kwargs["password"] = self.password
-        return Connection(
+        connection = Connection(
             host=self.host,
             port=self.port,
             user=self.user,
             connect_kwargs=connect_kwargs,
         )
+
+        if self.known_hosts:
+            from paramiko import RejectPolicy
+
+            client = connection.client
+            if client is None:
+                raise RuntimeError("SSH client is not initialized")
+            client.load_host_keys(self.known_hosts)
+            client.set_missing_host_key_policy(RejectPolicy())
+        return connection
 
     def transfer_file(self, local_path, remote_path) -> bool:
         """Transfer a file to remote server."""

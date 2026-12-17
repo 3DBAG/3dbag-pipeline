@@ -183,6 +183,7 @@ def _bag3d_features(
     computation_db: DatabaseResource,
 ) -> Output[PostgresTableIdentifier]:
     logger.info("Extracting 3DBAG features.")
+    create_schema(computation_db, SCHEMA, logger)
     table_name = "building_features_bag3d"
     bag3d_features_table = PostgresTableIdentifier(SCHEMA, table_name)
     logger.info(f"Creating the {table_name} table.")

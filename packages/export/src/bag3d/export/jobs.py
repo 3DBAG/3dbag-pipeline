@@ -23,9 +23,13 @@ job_export = define_asset_job(
 job_deploy = define_asset_job(
     name="deploy",
     description="Deploy the Netherland data.",
-    selection=AssetSelection.assets(["deploy", "compressed_export"])
+    selection=AssetSelection.assets(["deploy", "release_tree"])
+    | AssetSelection.assets(["deploy", "tile_index"])
+    | AssetSelection.assets(["deploy", "dashboard_inputs"])
+    | AssetSelection.assets(["deploy", "compressed_export"])
     | AssetSelection.assets(["deploy", "transfer_to_publication"])
-    | AssetSelection.assets(["deploy", "webservice_publication"]),
+    | AssetSelection.assets(["deploy", "webservice_publication"])
+    | AssetSelection.assets(["deploy", "cjdb_publication"]),
 )
 
 
@@ -33,5 +37,6 @@ job_release = define_asset_job(
     name="release",
     description="Perform the final steps for the 3DBAG release.",
     selection=AssetSelection.assets(["release", "publish_data"])
-    | AssetSelection.assets(["release", "publish_webservices"]),
+    | AssetSelection.assets(["release", "publish_webservices"])
+    | AssetSelection.assets(["release", "publish_activation"]),
 )
