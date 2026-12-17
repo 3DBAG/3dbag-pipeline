@@ -11,6 +11,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from enum import StrEnum
+from itertools import batched
 from os import getenv
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
@@ -69,6 +70,7 @@ from bag3d.export.lineage import ARCHIVES, INDEX, QUADTREE, TILESETS, export_inp
 
 logger = get_dagster_logger("export.validate")
 CESIUM_VALIDATOR = "3d-tiles-validator"
+TILES_PER_WORKER = 10
 
 # Declared validation criteria (fixed): every tile must carry all these LoDs in
 # every format. An absent LoD is always a failure, never a pass.
@@ -1440,29 +1442,36 @@ def compressed_tiles_validation(
                 fieldnames=TileResults().fieldnames(),
             )
             csvwriter.writeheader()
-            with ProcessPoolExecutor(max_workers=config.concurrency) as executor:
-                for result in executor.map(_check_formats, inputs):
-                    csvwriter.writerow(result.asdict())
-                    validated_tiles += 1
-                    if result.tile_id is None:
-                        continue
-                    format_results = (
-                        ("CityJSON", result.cityjson),
-                        ("OBJ", result.obj),
-                        ("GeoPackage", result.gpkg),
-                        ("IFC", result.ifc),
-                    )
-                    if any(fmt.status != FormatStatus.OK for _, fmt in format_results):
-                        tiles_failing.append(result.tile_id)
-                    for data_format, fmt in format_results:
-                        if fmt.status != FormatStatus.OK:
-                            failed_formats[data_format] += 1
-                            first_failed.setdefault(data_format, result.tile_id)
-                        if fmt.status in (
-                            FormatStatus.MISSING,
-                            FormatStatus.MISSING_SOURCE_LOD,
+            # Recycle native allocations between batches. Keeping each batch
+            # within the initial pool capacity avoids a Python 3.12 stall.
+            for batch in batched(inputs, config.concurrency * TILES_PER_WORKER):
+                with ProcessPoolExecutor(
+                    max_workers=config.concurrency, max_tasks_per_child=TILES_PER_WORKER
+                ) as executor:
+                    for result in executor.map(_check_formats, batch):
+                        csvwriter.writerow(result.asdict())
+                        validated_tiles += 1
+                        if result.tile_id is None:
+                            continue
+                        format_results = (
+                            ("CityJSON", result.cityjson),
+                            ("OBJ", result.obj),
+                            ("GeoPackage", result.gpkg),
+                            ("IFC", result.ifc),
+                        )
+                        if any(
+                            fmt.status != FormatStatus.OK for _, fmt in format_results
                         ):
-                            missing_artifacts[data_format].append(result.tile_id)
+                            tiles_failing.append(result.tile_id)
+                        for data_format, fmt in format_results:
+                            if fmt.status != FormatStatus.OK:
+                                failed_formats[data_format] += 1
+                                first_failed.setdefault(data_format, result.tile_id)
+                            if fmt.status in (
+                                FormatStatus.MISSING,
+                                FormatStatus.MISSING_SOURCE_LOD,
+                            ):
+                                missing_artifacts[data_format].append(result.tile_id)
 
         write_atomic(output_path, write_validation_report)
         for data_format, tile_id in first_failed.items():

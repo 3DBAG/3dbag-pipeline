@@ -829,11 +829,15 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             INDEX, "export_index.csv", [cityjson, gpkg, obj, ifc, quadtree]
         )
         national = artifact(NATIONAL, "3dbag_nl.gpkg.zip", [gpkg, quadtree])
-        archives = artifact(
-            ARCHIVES,
-            "tiles/0/0/0/0-0-0.city.json.gz",
+        archive_tile = export_dir / "tiles/0/0/0/0-0-0.city.json.gz"
+        archive_tile.parent.mkdir(parents=True)
+        archive_tile.touch()
+        archives = record(
+            export_key(ARCHIVES),
             [index, national, gpkg, obj, ifc, cityjson],
+            **artifact_metadata(export_dir / "tiles", [archive_tile]),
         )
+        archive_tile.write_bytes(b"repaired tile archive")
         tilesets = [
             artifact(name, f"ogc3dtiles/lod{i}/tileset.json", [floors])
             for i, name in enumerate(TILESETS)
@@ -914,6 +918,11 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             assert members.isdisjoint(
                 {"metadata.gpkg", "not_reconstructed_buildings.txt"}
             )
+            tile_stream = archive.extractfile(
+                "export_attempt/tiles/0/0/0/0-0-0.city.json.gz"
+            )
+            assert tile_stream is not None
+            assert tile_stream.read() == b"repaired tile archive"
             stream = archive.extractfile("export_attempt/metadata.json")
             assert stream is not None
             document = json.load(stream)

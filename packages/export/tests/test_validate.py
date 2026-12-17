@@ -13,8 +13,10 @@ from bag3d.common.resources.files import FileStoreResource, TilesDirResource
 from bag3d.common.resources.specs import Specs3DBAGResource
 from bag3d.common.resources.version import initialize_release_identity
 from bag3d.common.utils.files import tile_basename
+from bag3d.common.utils.lineage import INPUTS, MaterializationRef
 from dagster import Output
 
+from bag3d.export import lineage
 from bag3d.export.assets.export import validate
 from bag3d.export.assets.export.inspect_tiles import inspect_tileset
 from bag3d.export.assets.export.attributes import (
@@ -172,12 +174,37 @@ def test_compressed_tiles_validation_uses_configured_directory(
         assert validation.runner.run_executable.call_count == 3
         return
 
+    def select_input(_context, key):
+        return MaterializationRef(list(key.path), 1, "upstream-run", None, {})
+
+    monkeypatch.setattr(lineage, "executing", lambda _context: True)
+    monkeypatch.setattr(lineage, "select_input", select_input)
+    verify_artifact = MagicMock()
+    monkeypatch.setattr(lineage, "verify_artifact", verify_artifact)
+
     with patch.object(validate, "ProcessPoolExecutor") as executor:
         executor.return_value.__enter__.return_value.map.side_effect = map
         output = validate.compressed_tiles_validation(*args)
 
     assert isinstance(output, Output)
     assert output.value == export_dir / "validate_compressed_files.csv"
+    verified = [
+        (call.args[1].asset_key[-1], call.kwargs["check_revision"])
+        for call in verify_artifact.call_args_list
+    ]
+    assert (
+        verified
+        == [
+            (lineage.ARCHIVES, False),
+            *(
+                (name, True)
+                for name in (lineage.INDEX, lineage.QUADTREE, *lineage.TILESETS)
+            ),
+        ]
+        * 2
+    )
+    inputs = cast(list[dict], output.metadata[INPUTS].value)
+    assert inputs[0]["asset_key"] == ["export", lineage.ARCHIVES]
     # The mocked GeoPackage inspection reports no layers, so the tile counts as a
     # GeoPackage failure in the summary. The synthetic IFC files carry buildings
     # but no property sets, so the IFC attribute check also reports a failure.
@@ -403,6 +430,7 @@ def _run_validation(
 def test_corrupt_tile_does_not_abort_the_validation_run(tmp_path, monkeypatch):
     """#591: a corrupt second tile yields a complete report with per-format results,
     and a failed rerun leaves the previous report untouched."""
+    monkeypatch.setattr(validate, "TILES_PER_WORKER", 2)
     tile_ids = ["10/434/716", "10/435/717", "10/436/718"]
     scaffold = _release_scaffold(tmp_path, tile_ids)
     export_dir, tiles_dir = scaffold[2], scaffold[3]
@@ -435,7 +463,7 @@ def test_corrupt_tile_does_not_abort_the_validation_run(tmp_path, monkeypatch):
     with report.open(newline="") as stream:
         rows = {row["tile_id"]: row for row in csv.DictReader(stream)}
     # Every indexed tile has a row, including the corrupt one.
-    assert set(rows) == set(tile_ids)
+    assert list(rows) == tile_ids
     assert rows[tile_ids[0]]["cj_status"] == "ok"
     assert rows[tile_ids[1]]["cj_status"] == "corrupt"
     assert rows[tile_ids[1]]["cj_zip_ok"] == "False"
@@ -454,10 +482,13 @@ def test_corrupt_tile_does_not_abort_the_validation_run(tmp_path, monkeypatch):
     # property sets, so those two formats fail on every tile.
     assert coverage["tiles failing validation"] == sorted(tile_ids)
 
-    # A failed rerun leaves the previous report untouched (atomic write).
+    # A failed later batch leaves the previous report untouched.
     before = report.read_bytes()
+    first_batch = [validate.TileResults(tile_id=tile_id) for tile_id in tile_ids[:2]]
     with pytest.raises(RuntimeError, match="boom"):
-        _run_validation(monkeypatch, scaffold, map_side_effect=RuntimeError("boom"))
+        _run_validation(
+            monkeypatch, scaffold, map_side_effect=[first_batch, RuntimeError("boom")]
+        )
     assert report.read_bytes() == before
 
 
