@@ -48,7 +48,12 @@ job_bundle = define_asset_job(
     selection=AssetSelection.assets(
         *[
             ["deploy", name]
-            for name in ("tile_index", "dashboard_inputs", "release_tree", "bundle")
+            for name in (
+                "tile_index",
+                "dashboard_inputs",
+                "release_tree",
+                "upload_bundle",
+            )
         ]
     ),
 )

@@ -50,7 +50,7 @@ def expectations(files: dict[str, Path]) -> dict:
     },
     deps=[AssetKey(("deploy", "release_tree"))],
 )
-def bundle(
+def upload_bundle(
     context: AssetExecutionContext,
     metadata: Path,
     release_identity: Path,
