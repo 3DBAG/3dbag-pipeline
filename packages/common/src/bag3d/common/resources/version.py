@@ -2,7 +2,7 @@ import json
 import os
 import re
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import UTC, date, datetime
 from fcntl import LOCK_EX, flock
 from pathlib import Path
@@ -130,7 +130,21 @@ def _path_component(value: str) -> str:
 
 
 def read_release_identity(path: Path) -> ReleaseIdentity:
-    return ReleaseIdentity(**json.loads(path.read_text(encoding="utf-8")))
+    """Read a durable identity file, ignoring fields unknown to this version.
+
+    Identity files persist in the file store across deployments, so this image
+    may read a file written by an older or newer image whose ``ReleaseIdentity``
+    had different fields (e.g. the removed ``legacy_metadata_sha256``). Missing
+    required fields still raise ``TypeError``.
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
+    known = {field.name for field in fields(ReleaseIdentity)}
+    unknown = sorted(set(data) - known)
+    if unknown:
+        logger.warning("Ignoring unknown identity fields in %s: %s", path, unknown)
+    return ReleaseIdentity(
+        **{key: value for key, value in data.items() if key in known}
+    )
 
 
 def initialize_release_identity(
