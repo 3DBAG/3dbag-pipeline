@@ -29,6 +29,7 @@ from psycopg.sql import SQL, Literal
 
 from bag3d.common.resources.database import DatabaseResource
 from bag3d.common.resources.executables import CommandRunner
+from bag3d.common.utils.durable import from_durable_mapping
 
 INPUTS = "release inputs"
 FILES = "output files"
@@ -192,7 +193,14 @@ def walk_references(
                 raise handoff_error(
                     context, f"Invalid inputs on event {ref.storage_id}"
                 )
-            pending.extend(MaterializationRef(**item) for item in inputs.value)
+            pending.extend(
+                from_durable_mapping(
+                    MaterializationRef,
+                    item,
+                    source=f"release inputs on event {ref.storage_id}",
+                )
+                for item in inputs.value
+            )
             continue
 
         # Older materializations used Dagster's own input-event tags.

@@ -15,6 +15,7 @@ from dagster import ConfigurableResource, get_dagster_logger
 from pydantic import PrivateAttr
 
 from bag3d.common.resources.files import FileStoreResource
+from bag3d.common.utils.durable import from_durable_mapping
 
 logger = get_dagster_logger()
 
@@ -130,7 +131,15 @@ def _path_component(value: str) -> str:
 
 
 def read_release_identity(path: Path) -> ReleaseIdentity:
-    return ReleaseIdentity(**json.loads(path.read_text(encoding="utf-8")))
+    """Read a durable identity file, tolerating fields from other versions.
+
+    Identity files persist in the file store across deployments, so this image
+    may read a file written by an older or newer image (e.g. one that still had
+    ``legacy_metadata_sha256``). Missing required fields still raise
+    ``TypeError``.
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return from_durable_mapping(ReleaseIdentity, data, source=str(path))
 
 
 def initialize_release_identity(
