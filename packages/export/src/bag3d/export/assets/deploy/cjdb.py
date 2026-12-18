@@ -8,10 +8,8 @@ and grants the reader role access. The candidate is promoted transactionally
 with the webservice schemas by the ``release`` job.
 """
 
-import gzip
 import shlex
-import subprocess
-import tempfile
+import shutil
 from pathlib import Path
 
 from bag3d.common.resources.database import DatabaseResource
@@ -25,6 +23,7 @@ from bag3d.export.assets.deploy.target import (
     open_pg_tunnel,
     quote_ident,
 )
+from bag3d.export.importer import import_tiles
 
 logger = get_dagster_logger("deploy.cjdb")
 
@@ -87,57 +86,44 @@ def cjdb_publication(
         f"Recreate candidate schema {CANDIDATE_SCHEMA}",
     )
 
-    # Convert every tile CityJSON to the JSONL stream the cjdb importer reads.
-    jsonl_paths: list[Path] = []
-    with tempfile.TemporaryDirectory(prefix="cjdb-import-") as tmp:
-        tmp_dir = Path(tmp)
-        for tile in cityjson_tiles:
-            plain = tmp_dir / tile.name.removesuffix(".gz")
-            with gzip.open(tile, "rb") as source, plain.open("wb") as target:
-                target.write(source.read())
-            jsonl = plain.with_suffix(".jsonl")
-            result = subprocess.run(
-                [cjio, str(plain), "export", "jsonl", str(jsonl)],
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-            if result.returncode != 0:
-                raise RuntimeError(
-                    f"cjio could not convert {tile} to JSONL: {result.stderr[-1000:]}"
-                )
-            jsonl_paths.append(jsonl)
+    from cjdb.modules.importer import Importer
+    from cjdb.modules.utils import get_db_engine
 
-        tunnel = open_pg_tunnel(publication_server, publication_db)
-        try:
-            from cjdb.modules.importer import Importer
-            from cjdb.modules.utils import get_db_engine
+    tunnel = open_pg_tunnel(publication_server, publication_db)
+    try:
+        engine = get_db_engine(
+            publication_db.user,
+            publication_db.password or "",
+            "127.0.0.1",
+            15432,
+            publication_db.dbname,
+        )
 
-            engine = get_db_engine(
-                publication_db.user,
-                publication_db.password or "",
-                "127.0.0.1",
-                15432,
-                publication_db.dbname,
-            )
-            for jsonl in jsonl_paths:
-                with Importer(
-                    engine=engine,
-                    filepath=str(jsonl),
-                    db_schema=CANDIDATE_SCHEMA,
-                    input_srid=None,
-                    indexed_attributes=[],
-                    partial_indexed_attributes=[],
-                    ignore_repeated_file=True,
-                    overwrite=False,
-                    transform=False,
-                    clustering=False,
-                ) as importer:
-                    importer.run_import()
-                logger.info("Imported %s into %s", jsonl.name, CANDIDATE_SCHEMA)
-        finally:
-            tunnel.terminate()
-            tunnel.wait(timeout=10)
+        def load(jsonl: Path) -> None:
+            with Importer(
+                engine=engine,
+                filepath=str(jsonl),
+                db_schema=CANDIDATE_SCHEMA,
+                input_srid=None,
+                indexed_attributes=[],
+                partial_indexed_attributes=[],
+                ignore_repeated_file=True,
+                overwrite=False,
+                transform=False,
+                clustering=False,
+            ) as importer:
+                importer.run_import()
+            logger.info("Imported %s into %s", jsonl.name, CANDIDATE_SCHEMA)
+
+        import_tiles(
+            map(str, cityjson_tiles),
+            lambda src, dst: shutil.copyfile(src, dst),
+            load,
+            cjio,
+        )
+    finally:
+        tunnel.terminate()
+        tunnel.wait(timeout=10)
 
     # Reader grants on the candidate schema.
     grants = (

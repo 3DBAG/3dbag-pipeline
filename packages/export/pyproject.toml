@@ -37,6 +37,7 @@ dependencies = [
     "shapely>=2",
     "cjdb==2.2.0",  # CityJSON database importer for the candidate cjdb schema (same version as the API image)
     "pyarrow>=18",  # dashboard input files (validate_compressed_files.parquet, reconstructed_features.parquet)
+    "boto3==1.44.18",
 ]
 
 [tool.uv]
@@ -76,3 +77,4 @@ filterwarnings = [
 
 [tool.setuptools.package-data]
 "bag3d.export.sqlfiles" = ["*.sql"]
+"bag3d.export" = ["schema.json"]
