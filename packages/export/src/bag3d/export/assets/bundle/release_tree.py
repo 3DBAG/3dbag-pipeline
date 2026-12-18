@@ -54,22 +54,22 @@ def tile_index(
     gdal: GDALResource,
     export_index: Path,
 ) -> Output[Path]:
-    """Build ``tile_index.fgb`` (FlatGeobuf, EPSG:28992) with per-format SHA-256 hashes.
+    """Build ``tile_index.fgb`` (FlatGeobuf, EPSG:28992) with download URLs and hashes.
 
-    Join the archive hashes in ``validate_compressed_files.csv`` to the tile
-    attributes and WKT polygons in ``export_index.csv`` by tile ID.
+    Join the per-format URLs and SHA-256 hashes in ``validate_compressed_files.csv``
+    to the tile attributes and WKT polygons in ``export_index.csv`` by tile ID.
     """
     export_dir = export_index.parent
     validation_path = export_dir / "validate_compressed_files.csv"
     with validation_path.open(newline="", encoding="utf-8") as stream:
         validation = csv.DictReader(stream)
-        hash_fields = [
+        validation_fields = [
             field
             for field in (validation.fieldnames or [])
-            if field.endswith("_sha256")
+            if field.endswith(("_download", "_sha256"))
         ]
-        hashes_by_tile = {
-            row["tile_id"]: {field: row[field] for field in hash_fields}
+        validation_by_tile = {
+            row["tile_id"]: {field: row[field] for field in validation_fields}
             for row in validation
         }
 
@@ -79,17 +79,19 @@ def tile_index(
         work_dir = Path(directory)
         with (
             export_index.open(newline="", encoding="utf-8") as source,
-            (work_dir / "index_with_hashes.csv").open(
+            (work_dir / "joined_index.csv").open(
                 "w", newline="", encoding="utf-8"
             ) as target,
         ):
             index = csv.DictReader(source)
-            writer = csv.DictWriter(target, [*(index.fieldnames or []), *hash_fields])
+            writer = csv.DictWriter(
+                target, [*(index.fieldnames or []), *validation_fields]
+            )
             writer.writeheader()
             for row in index:
                 tile_id = row["tile_id"]
                 tile_ids.append(tile_id)
-                writer.writerow({**row, **hashes_by_tile.get(tile_id, {})})
+                writer.writerow({**row, **validation_by_tile.get(tile_id, {})})
 
         if not tile_ids:
             raise ValueError(f"{export_index} contains no tile rows")
@@ -98,7 +100,7 @@ def tile_index(
         result = runner.run(
             "{exe} -f FlatGeobuf -nln tile_index -a_srs EPSG:28992 "
             "-oo GEOM_POSSIBLE_NAMES=wkt -oo KEEP_GEOM_COLUMNS=NO "
-            "'{local_path}/tile_index.fgb' '{local_path}/index_with_hashes.csv'",
+            "'{local_path}/tile_index.fgb' '{local_path}/joined_index.csv'",
             exe_name="ogr2ogr",
             local_path=work_dir,
         )
