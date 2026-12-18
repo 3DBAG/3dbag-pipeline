@@ -55,7 +55,7 @@ class FileStoreResource(ConfigurableResource):
 
         Args:
             stage: Stage name, e.g. "reconstruction", "party_walls",
-                   "floors_estimation", "export", "deploy"
+                   "floors_estimation", "export"
 
         Returns:
             Path object pointing to stages/{stage}/ under root_dir.

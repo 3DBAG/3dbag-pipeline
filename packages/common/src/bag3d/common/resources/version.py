@@ -9,13 +9,12 @@ from pathlib import Path
 from subprocess import CalledProcessError, TimeoutExpired, run
 from tempfile import TemporaryDirectory
 from typing import TextIO
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from dagster import ConfigurableResource, get_dagster_logger
 from pydantic import PrivateAttr
 
 from bag3d.common.resources.files import FileStoreResource
-from bag3d.common.utils.lineage import sha256_file
 
 logger = get_dagster_logger()
 
@@ -101,7 +100,6 @@ class ReleaseIdentity:
     edition: str
     uuid: str
     citation_date: str
-    legacy_metadata_sha256: str | None = None
 
     def export_dir(self, file_store: FileStoreResource) -> Path:
         return file_store.path / "stages" / "export" / self.staging_key
@@ -141,7 +139,6 @@ def initialize_release_identity(
     *,
     staging_key: str | None = None,
     edition: str | None = None,
-    adopt_metadata_sha256: str | None = None,
     today: date | None = None,
     unique_edition: bool = False,
 ) -> tuple[ReleaseIdentity, Path]:
@@ -164,10 +161,6 @@ def initialize_release_identity(
                 identity.release_key != release_key
                 or identity.staging_key != staging_key
                 or (edition is not None and edition != identity.edition)
-                or (
-                    adopt_metadata_sha256 is not None
-                    and adopt_metadata_sha256 != identity.legacy_metadata_sha256
-                )
             ):
                 raise ValueError(
                     f"Conflicting release identity for {release_key}: {path}"
@@ -183,27 +176,9 @@ def initialize_release_identity(
         citation_date = today.isoformat()
         identifier = str(uuid4())
         if export_dir.exists() and any(export_dir.iterdir()):
-            legacy = export_dir / "metadata.json"
-            if (
-                adopt_metadata_sha256 is None
-                or not legacy.is_file()
-                or sha256_file(legacy) != adopt_metadata_sha256
-            ):
-                raise ValueError(
-                    f"Unclaimed export directory {export_dir}. Choose a fresh staging key "
-                    "or verify the prior metadata and supply its SHA-256 to adopt it."
-                )
-            citation = json.loads(legacy.read_text(encoding="utf-8"))[
-                "identificationInfo"
-            ]["citation"]
-            legacy_edition = _path_component(citation["edition"])
-            if edition is not None and edition != legacy_edition:
-                raise ValueError(f"Edition {edition} conflicts with {legacy}")
-            edition = legacy_edition
-            identifier = str(UUID(citation["identifier"]))
-            citation_date = date.fromisoformat(citation["date"]).isoformat()
-        elif adopt_metadata_sha256 is not None:
-            raise ValueError(f"No prior metadata to adopt at {export_dir}")
+            raise ValueError(
+                f"Unclaimed export directory {export_dir}. Choose a fresh staging key."
+            )
 
         identity = ReleaseIdentity(
             release_key,
@@ -213,7 +188,6 @@ def initialize_release_identity(
             + (f"-{identifier[:12]}" if unique_edition else ""),
             identifier,
             citation_date,
-            adopt_metadata_sha256,
         )
         write_json_atomic(path, asdict(identity))
         return identity, path

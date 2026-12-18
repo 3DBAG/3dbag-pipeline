@@ -12,7 +12,6 @@ class ReleaseIdentityConfig(Config):
     release_key: str | None = None
     staging_key: str | None = None
     edition: str | None = None
-    adopt_metadata_sha256: str | None = None
 
 
 @asset
@@ -37,7 +36,6 @@ def release_identity(
         or (f"{version.version}-{key}" if version.version else key),
         unique_edition=True,
         edition=config.edition or version.edition,
-        adopt_metadata_sha256=config.adopt_metadata_sha256,
     )
     return Output(
         path,
