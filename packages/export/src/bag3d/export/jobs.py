@@ -40,3 +40,15 @@ job_release = define_asset_job(
     | AssetSelection.assets(["release", "publish_webservices"])
     | AssetSelection.assets(["release", "publish_activation"]),
 )
+
+
+job_bundle = define_asset_job(
+    name="bundle",
+    description="Upload the selected edition without acquiring staging.",
+    selection=AssetSelection.assets(
+        *[
+            ["deploy", name]
+            for name in ("tile_index", "dashboard_inputs", "release_tree", "bundle")
+        ]
+    ),
+)

@@ -62,20 +62,13 @@ from bag3d.export.lineage import (
 logger = get_dagster_logger("deploy")
 
 
-@asset(
-    ins={
-        "metadata": AssetIn(key_prefix="export"),
-        "release_identity": AssetIn(key_prefix="export"),
-    },
-    deps=[AssetKey(("deploy", "release_tree"))],
-)
-def compressed_export(
+def selected_release(
     context: AssetExecutionContext,
     metadata: Path,
     release_identity: Path,
     file_store: FileStoreResource,
-) -> Output[Path]:
-    """Package the selected release outputs after checking the final publication record."""
+) -> tuple[dict[str, Path], dict, list[MaterializationRef]]:
+    """Resolve the same finalized lineage for direct upload and hosted SSH."""
     identity = read_release_identity(release_identity)
     export_dir = identity.export_dir(file_store)
     if metadata != export_dir / "metadata.json":
@@ -160,23 +153,58 @@ def compressed_export(
     if not all(path.is_relative_to(export_dir) for path in files):
         raise handoff_error(context, f"Selected files are outside {export_dir}")
 
+    paths = release_paths(export_dir, files | {metadata})
+    return paths, coverage, [metadata_ref, *refs]
+
+
+def release_paths(export_dir: Path, files: set[Path]) -> dict[str, Path]:
+    selected = {}
+    for path in sorted(files):
+        if (
+            not path.is_file()
+            or path.is_symlink()
+            or path.resolve() != export_dir.resolve() / path.relative_to(export_dir)
+            or ".." in path.parts
+        ):
+            raise ValueError(f"Unsafe release file {path}")
+        relative = path.relative_to(export_dir)
+        if relative.parts[0] == "ogc3dtiles":
+            relative = Path("cesium3dtiles", *relative.parts[1:])
+        key = relative.as_posix()
+        if key in selected:
+            raise ValueError(f"Duplicate release key {key}")
+        selected[key] = path
+    return selected
+
+
+@asset(
+    ins={
+        "metadata": AssetIn(key_prefix="export"),
+        "release_identity": AssetIn(key_prefix="export"),
+    },
+    deps=[AssetKey(("deploy", "release_tree"))],
+)
+def compressed_export(
+    context: AssetExecutionContext,
+    metadata: Path,
+    release_identity: Path,
+    file_store: FileStoreResource,
+) -> Output[Path]:
+    """Package the selected release outputs after checking the final publication record."""
+    identity = read_release_identity(release_identity)
+    export_dir = identity.export_dir(file_store)
+    paths, coverage, refs = selected_release(
+        context, metadata, release_identity, file_store
+    )
     archive_name = f"export_{identity.staging_key}"
     output_tarfile = export_dir.parent / f"{archive_name}.tar.gz"
     try:
         with TemporaryDirectory(dir=export_dir.parent) as temp:
             temporary = Path(temp) / output_tarfile.name
             with tarfile.open(temporary, "w:gz") as tar:
-                tar.add(metadata, arcname=f"{archive_name}/metadata.json")
-                for path in sorted(files):
-                    relative = path.relative_to(export_dir)
-                    if relative.parts[0] == "ogc3dtiles":
-                        relative = Path("cesium3dtiles", *relative.parts[1:])
-                    tar.add(
-                        path,
-                        arcname=f"{archive_name}/{relative}",
-                        recursive=False,
-                    )
-            for ref in [metadata_ref, *refs]:
+                for relative, path in paths.items():
+                    tar.add(path, arcname=f"{archive_name}/{relative}", recursive=False)
+            for ref in refs:
                 export_artifact_files(context, ref)
             temporary.replace(output_tarfile)
     except (OSError, tarfile.TarError) as exc:

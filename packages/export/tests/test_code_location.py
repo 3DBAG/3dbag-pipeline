@@ -57,6 +57,8 @@ for consumer in (cityjson_key, validation_key, *tilesets):
     assert metadata_key not in graph.get(consumer).parent_keys
 assert validation_key in graph.get(metadata_key).parent_keys
 assert metadata_key in graph.get(AssetKey(('deploy', 'compressed_export'))).parent_keys
+bundle=defs.resolve_job_def("bundle")
+assert {node.name for node in bundle.nodes} == {"bundle", "dashboard_inputs", "tile_index", "release_tree"}
 job = defs.resolve_job_def('export')
 assert job.executor_def.name == 'multi_or_in_process_executor'
 

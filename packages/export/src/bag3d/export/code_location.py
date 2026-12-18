@@ -6,6 +6,7 @@ from dagster import Definitions
 
 from bag3d.export.asset_groups import all_assets
 from bag3d.export.jobs import (
+    job_bundle,
     job_deploy,
     job_export,
     job_release,
@@ -13,6 +14,7 @@ from bag3d.export.jobs import (
 
 all_jobs = [
     job_export,
+    job_bundle,
     job_deploy,
     job_release,
 ]
