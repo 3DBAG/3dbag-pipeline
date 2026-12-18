@@ -9,6 +9,7 @@ from pathlib import Path
 
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.resources.version import ReleaseIdentity, write_json_atomic
+from bag3d.common.utils.durable import from_durable_mapping
 from bag3d.common.utils.lineage import (
     FLOORS,
     handoff_error,
@@ -110,7 +111,11 @@ def release_floors(
         flock(lock, LOCK_EX)
         pinned = input_selection(context).get(FLOORS.to_user_string())
         if path.is_file():
-            ref = MaterializationRef(**json.loads(path.read_text(encoding="utf-8")))
+            ref = from_durable_mapping(
+                MaterializationRef,
+                json.loads(path.read_text(encoding="utf-8")),
+                source=str(path),
+            )
             if ref.asset_key != list(FLOORS.path) or (
                 pinned is not None and pinned != ref.storage_id
             ):

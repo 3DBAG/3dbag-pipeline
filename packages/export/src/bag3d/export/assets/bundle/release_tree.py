@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from bag3d.common.resources.executables import GDALResource
 from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.resources.version import read_release_identity
+from bag3d.common.utils.durable import from_durable_mapping
 from bag3d.common.utils.lineage import (
     INPUTS,
     MaterializationRef,
@@ -274,7 +275,10 @@ def release_tree(
         raise handoff_error(
             context, f"Final metadata references differ from {receipt_path}"
         )
-    refs = [MaterializationRef(**record) for record in receipt["references"]]
+    refs = [
+        from_durable_mapping(MaterializationRef, record, source=str(receipt_path))
+        for record in receipt["references"]
+    ]
     if {tuple(ref.asset_key) for ref in refs} != {
         ("export", name) for name in PUBLISHED_ASSETS
     }:
