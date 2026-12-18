@@ -1,7 +1,7 @@
 import pytest
 
-from bag3d.export.assets.deploy.bundle import expectations
-from bag3d.export.assets.deploy.servers import release_paths
+from bag3d.export.assets.bundle.release_tree import release_paths
+from bag3d.export.assets.bundle.upload import expectations
 
 
 def test_explicit_selection(tmp_path):

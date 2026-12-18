@@ -56,8 +56,14 @@ for consumer in (cityjson_key, validation_key, *tilesets):
     assert identity_key in graph.get(consumer).parent_keys
     assert metadata_key not in graph.get(consumer).parent_keys
 assert validation_key in graph.get(metadata_key).parent_keys
-assert metadata_key in graph.get(AssetKey(('deploy', 'compressed_export'))).parent_keys
-defs.get_repository_def().load_all_definitions()
+tree = AssetKey(("bundle", "release_tree"))
+assert {metadata_key, identity_key, AssetKey(("bundle", "tile_index")), AssetKey(("bundle", "dashboard_inputs"))} <= graph.get(tree).parent_keys
+assert graph.get(AssetKey(("bundle", "upload_bundle"))).parent_keys == {tree, identity_key}
+assert {key.path[0] for key in graph.materializable_asset_keys} == {"export", "bundle"}
+assert {"publication_server", "publication_db"}.isdisjoint(defs.resources)
+repo = defs.get_repository_def()
+repo.load_all_definitions()
+assert {job.name for job in repo.get_all_jobs() if not job.name.startswith("__")} == {"export", "bundle"}
 bundle = defs.resolve_job_def("bundle")
 assert {node.name for node in bundle.nodes} == {"upload_bundle", "dashboard_inputs", "tile_index", "release_tree"}
 job = defs.resolve_job_def('export')

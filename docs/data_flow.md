@@ -95,11 +95,7 @@ pins an existing floor output and its recorded ancestry. An automatic party wall
 uses the partition set in `reconstruction_input.tiles`. Missing or changed inputs
 must be restored or rematerialized at the reported handoff.
 
-To adopt an in-flight legacy export, verify the existing `metadata.json` belongs
-to that release and supply its digest as `adopt_metadata_sha256` in the
-`release_identity` op configuration. The selected upstream and export materializations
-must establish the original lineage before metadata can be regenerated. Use a fresh
-release key and staging directory when the original handoffs cannot be established.
+Use a fresh release key and an empty staging directory for a new export. Retries reuse the saved identity.
 
 Public `metadata.json` describes the production stages in order, from input
 preparation through export and validation. Each contributing stage has a
@@ -124,12 +120,15 @@ Paths below are relative to the versioned export directory. The inventory explai
 | `ogc3dtiles/lod12/`, `ogc3dtiles/lod13/`, `ogc3dtiles/lod22/` | `export/reconstruction_output_3dtiles_lod12`, `export/reconstruction_output_3dtiles_lod13`, `export/reconstruction_output_3dtiles_lod22` | Tilesets and their content for each LoD. | `artifact path` |
 | `3dbag_nl.gpkg.zip` | `export/geopackage` | National GeoPackage used by downloads and webservice publication. | `artifact path` |
 | `metadata.json` | `export/metadata` | Published dataset record with the saved citation, contributing sources, and a description of each processing stage. Written after validation and read by packaging. | `artifact path` |
-| `tile_index.fgb` | `deploy/tile_index` on `deploy-publish` | Public spatial download index used by the viewer and GIS clients. [Issue #584](https://github.com/3DBAG/3dbag-pipeline/issues/584) moves generation to export and combines footprints with validated download information. | `artifact path` |
+| `tile_index.fgb` | `bundle/tile_index` | Spatial download index with tile footprints and archive hashes. | `artifact path` |
+| `validate_compressed_files.parquet`, `reconstructed_features.parquet`, `3dbag-manifest.json` | `bundle/dashboard_inputs` | Dashboard inputs and the unchanged pipeline manifest. | File name |
 
-The national `3dbag_nl.gpkg.zip` remains part of the export. New archives exclude
-the retired root-level `metadata.gpkg` and `not_reconstructed_buildings.txt`, including
-when those files exist in staging. Historical release archives retain their original
-contents. See [issue #578](https://github.com/3DBAG/3dbag-pipeline/issues/578).
+`bundle/release_tree` checks the saved edition, UUID, metadata digest and
+materialization references. It selects only the recorded files and the bundle
+outputs, mapping `ogc3dtiles/` to `cesium3dtiles/` in object storage.
+`bundle/upload_bundle` passes that inventory to the uploader mounted by
+`b3d` and records the installation manifest digest. Installation and promotion
+run separately on the services host.
 
 For files written by an asset, record the absolute path with `MetadataValue.path()` in its output metadata. Use `artifact path` for the primary file and a descriptive key for each additional file. For example, `export/compressed_tiles_validation` lists both `/data/volume/stages/export/<version>/validate_compressed_files.csv` and `/data/volume/stages/export/<version>/validate_3dtiles.csv` when `/data/volume` is the configured file store. Keep run-specific counts next to those paths when they help explain the result. Add a URL separately when an artifact is served over HTTP. [Dagster asset metadata](https://docs.dagster.io/guides/build/assets/metadata-and-tags)
 

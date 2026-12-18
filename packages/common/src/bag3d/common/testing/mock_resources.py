@@ -8,8 +8,6 @@ MOCK_RESOURCES = {
     "integration_data_store": dg.ResourceDefinition.mock_resource(),
     "gdal": dg.ResourceDefinition.mock_resource(),
     "computation_db": dg.ResourceDefinition.mock_resource(),
-    "publication_db": dg.ResourceDefinition.mock_resource(),
-    "publication_server": dg.ResourceDefinition.mock_resource(),
     "pdal": dg.ResourceDefinition.mock_resource(),
     "lastools": dg.ResourceDefinition.mock_resource(),
     "tyler": dg.ResourceDefinition.mock_resource(),

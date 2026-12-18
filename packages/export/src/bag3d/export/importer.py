@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from string import Template
 from tempfile import TemporaryDirectory
+from typing import LiteralString, cast
 from uuid import uuid4
 
 import psycopg
@@ -22,12 +23,21 @@ LODS = ("lod12_2d", "lod13_2d", "lod22_2d")
 SCHEMAS = ("webservice", "cjdb")
 
 
-def layer_sql(name: str) -> str:
+def _fetch_one(cursor: psycopg.Cursor) -> tuple:
+    row = cursor.fetchone()
+    if row is None:
+        raise ValueError("Expected a row from the publication database")
+    return row
+
+
+def layer_sql(name: str) -> LiteralString:
     template = Template((ROOT / "sqlfiles" / f"webservice_{name}.sql").read_text())
     tables = [*SPEC["layers"], *LODS, "export_index", "validate_compressed_files"]
-    return template.safe_substitute(
+    statement = template.safe_substitute(
         {k: "webservice_dev." + k for k in tables}, new_table="webservice_dev.tiles"
     )
+    # Both the SQL templates and schema names ship with this package.
+    return cast(LiteralString, statement)
 
 
 def load_webservice(
@@ -101,17 +111,19 @@ def load_webservice(
         "GRANT USAGE ON SCHEMA webservice_dev TO bag_geoserver, bag3d_geoserver; GRANT SELECT ON ALL TABLES IN SCHEMA webservice_dev TO bag_geoserver, bag3d_geoserver"
     )
     counts = {
-        name: db.execute(
-            sql.SQL("SELECT count(*) FROM webservice_dev.{}").format(
-                sql.Identifier(name)
+        name: _fetch_one(
+            db.execute(
+                sql.SQL("SELECT count(*) FROM webservice_dev.{}").format(
+                    sql.Identifier(name)
+                )
             )
-        ).fetchone()[0]
+        )[0]
         for name in (*layers, *LODS, "tiles")
     }
-    extent, srid, granted = (
+    extent, srid, granted = _fetch_one(
         db.execute("""SELECT ST_AsText(ST_Extent(geom)), bool_and(ST_SRID(geom)=28992),
         has_table_privilege('bag_geoserver','webservice_dev.lod22_2d','SELECT')
-        FROM webservice_dev.lod22_2d""").fetchone()
+        FROM webservice_dev.lod22_2d""")
     )
     if not extent or not srid or not granted or counts["tiles"] != expected_tiles:
         raise ValueError(f"Invalid webservice candidate: {counts}, {extent}")
@@ -129,7 +141,7 @@ def convert_tile(tile: Path, cjio: str) -> Path:
 
 def import_tiles(
     tiles: Iterable[str],
-    fetch: Callable[[str, Path], None],
+    fetch: Callable[[str, Path], Path | None],
     load: Callable[[Path], None],
     cjio: str = "cjio",
 ) -> None:
@@ -143,7 +155,7 @@ def import_tiles(
 def load_cjdb(
     db: psycopg.Connection,
     tiles: list[str],
-    fetch: Callable[[str, Path], None],
+    fetch: Callable[[str, Path], Path | None],
     sample: str,
     expected: int,
 ) -> int:
@@ -175,12 +187,14 @@ def load_cjdb(
     db.execute(
         "GRANT USAGE ON SCHEMA cjdb_dev TO bag3d_cjdb; GRANT SELECT ON ALL TABLES IN SCHEMA cjdb_dev TO bag3d_cjdb"
     )
-    count, found, granted = db.execute(
-        """SELECT count(*), bool_or(object_id=%s AND type='Building'),
+    count, found, granted = _fetch_one(
+        db.execute(
+            """SELECT count(*), bool_or(object_id=%s AND type='Building'),
         has_table_privilege('bag3d_cjdb','cjdb_dev.city_object','SELECT')
         FROM cjdb_dev.city_object""",
-        (sample,),
-    ).fetchone()
+            (sample,),
+        )
+    )
     if count != expected or not found or not granted:
         raise ValueError(
             f"CJDB validation failed for {sample} ({count} objects, expected {expected})"
@@ -190,9 +204,9 @@ def load_cjdb(
 
 def installed(db: psycopg.Connection, edition: str) -> bool:
     for name in SCHEMAS:
-        if not db.execute(
-            "SELECT to_regclass(%s)", (name + "._publication_edition",)
-        ).fetchone()[0]:
+        if not _fetch_one(
+            db.execute("SELECT to_regclass(%s)", (name + "._publication_edition",))
+        )[0]:
             return False
         rows = db.execute(
             sql.SQL("SELECT edition FROM {}._publication_edition").format(
@@ -223,7 +237,7 @@ def activate(db: psycopg.Connection, edition: str) -> None:
                 ),
                 (edition,),
             )
-            if db.execute("SELECT to_regnamespace(%s)", (name,)).fetchone()[0]:
+            if _fetch_one(db.execute("SELECT to_regnamespace(%s)", (name,)))[0]:
                 db.execute(
                     sql.SQL("ALTER SCHEMA {} RENAME TO {}").format(
                         sql.Identifier(name),

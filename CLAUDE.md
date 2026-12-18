@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Prepares input data (tiling, intermediary processing)
 - Reconstructs buildings in 3D
 - Validates, converts formats, and exports results
-- Deploys data to production servers
+- Uploads immutable bundles to object storage
 - Provides auxiliary workflows (floor estimation, party wall calculation)
 
 The pipeline is written in Python and orchestrates external tools (roofer, tyler, GDAL, PDAL) running in Docker containers.
@@ -30,10 +30,9 @@ The project uses a monorepo with independent packages to avoid dependency confli
   - `assets/input/` - Input preparation (tiling, intermediary processing, reconstruction inputs)
   - `assets/reconstruction/` - 3D building reconstruction using roofer
 
-- **packages/export/** - Export, deploy, and release workflow (split from core for independent scaling):
+- **packages/export/** - Export and bundle workflow (split from core for independent scaling):
   - `assets/export/` - Validation and format conversion
-  - `assets/deploy/` - Deployment to publication server
-  - `assets/release/` - Final release publishing
+  - `assets/bundle/` - Validate the release inventory and upload an immutable bundle
 
 - **packages/floors_estimation/** - ML-based floor count prediction workflow (separate due to heavy sklearn dependencies)
 
@@ -239,8 +238,6 @@ The `common` package provides reusable resources (all in `packages/common/src/ba
 - **RooferResource** - 3D building reconstruction tool
 - **PDALResource** - Point cloud processing (LAZ/LAS files)
 - **LASToolsResource** - LASTools suite (lasindex, las2las, lasinfo)
-- **ServerTransferResource** - Secure file transfer to the publication server (`publication_server`)
-- **DatabaseResource** (as `publication_db`) - PostgreSQL on the publication server (BAG3D_PUBLICATION_PG_* env vars)
 - **ValidationResource** - Data validation tools
 - **Specs3DBAGResource** - Building specifications from bag3d-specs
 - **ReleaseVersionResource** / **ToolVersionsResource** - Version management

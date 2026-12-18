@@ -347,7 +347,10 @@ def merged_quadtree(
         quadtree_path,
         metadata={
             "artifact path": MetadataValue.path(quadtree_path),
-            **artifact_metadata(quadtree_path),
+            **artifact_metadata(
+                quadtree_path,
+                [quadtree_path, *quadtree_path.parent.glob("quadtree_level-*.tsv")],
+            ),
             **references_metadata(refs),
         },
     )

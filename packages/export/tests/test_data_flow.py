@@ -308,12 +308,12 @@ def test_export_index_covers_every_nonempty_leaf(tmp_path):
     )
 
 
-def test_compressed_export_rejects_stale_metadata_gpkg(tmp_path):
+def test_release_tree_rejects_stale_metadata_gpkg(tmp_path):
     """#593: a staging directory with a retired file (stale metadata.gpkg) or a
-    missing release artifact fails the deploy handoff."""
+    missing release artifact fails the bundle handoff."""
     from dagster import DagsterInstance, asset, materialize
 
-    from bag3d.export.assets.deploy.servers import compressed_export
+    from bag3d.export.assets.bundle.release_tree import release_tree
     from bag3d.export.lineage import RELEASE_FILES
 
     file_store = FileStoreResource(root_dir=str(tmp_path))
@@ -338,7 +338,7 @@ def test_compressed_export_rejects_stale_metadata_gpkg(tmp_path):
     with DagsterInstance.ephemeral() as instance:
         with pytest.raises(ValueError, match="Retired files.*metadata.gpkg"):
             materialize(
-                [saved_identity, staged_metadata, compressed_export],
+                [saved_identity, staged_metadata, release_tree],
                 resources={"file_store": file_store},
                 instance=instance,
             )
@@ -347,7 +347,7 @@ def test_compressed_export_rejects_stale_metadata_gpkg(tmp_path):
         (export_dir / "validation_coverage.json").unlink()
         with pytest.raises(ValueError, match="Missing required release artifacts"):
             materialize(
-                [saved_identity, staged_metadata, compressed_export],
+                [saved_identity, staged_metadata, release_tree],
                 resources={"file_store": file_store},
                 instance=instance,
             )
@@ -663,7 +663,6 @@ def test_release_identity_concurrent_retries(tmp_path):
 def test_selected_materializations_are_preserved_in_packaged_metadata(
     tmp_path, point_cloud
 ):
-    from tarfile import open as open_tar
 
     from bag3d.common.utils.lineage import (
         FLOORS,
@@ -682,8 +681,7 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
         DagsterInstance,
     )
 
-    from bag3d.export.assets.deploy.servers import _archived_edition, compressed_export
-    from bag3d.export.assets.deploy.target import release_manifest
+    from bag3d.export.assets.bundle.release_tree import BUNDLE_FILES, release_tree
     from bag3d.export.assets.export.metadata import metadata
     from bag3d.export.lineage import (
         ARCHIVES,
@@ -842,13 +840,7 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             artifact(name, f"ogc3dtiles/lod{i}/tileset.json", [floors])
             for i, name in enumerate(TILESETS)
         ]
-        artifact(
-            VALIDATION,
-            "validate_compressed_files.csv",
-            [index, archives, *tilesets],
-            release=identity.edition,
-            **{"tiles checked": 1},
-        )
+        (export_dir / "validate_compressed_files.csv").touch()
         artifact(
             FEATURES,
             "reconstructed_features.csv",
@@ -883,6 +875,27 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
             ),
             encoding="utf-8",
         )
+        # Record the full validation inventory, just as the real asset does.
+        record(
+            export_key(VALIDATION),
+            [index, archives, *tilesets],
+            release=identity.edition,
+            **{"tiles checked": 1},
+            **artifact_metadata(
+                export_dir / "validate_compressed_files.csv",
+                [
+                    export_dir / name
+                    for name in (
+                        "validate_compressed_files.csv",
+                        "validate_3dtiles.csv",
+                        "validation_coverage.json",
+                    )
+                ],
+            ),
+        )
+        for name in BUNDLE_FILES:
+            (export_dir / name).touch()
+        (export_dir / "debug/quadtree_level-stale.tsv").touch()
         staging_manifest = export_dir / "3dbag-manifest.json"
         staging_manifest.write_text('{"pipeline": "build"}', encoding="utf-8")
         stale_tile = export_dir / "tiles" / "stale.city.json.gz"
@@ -894,41 +907,29 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
                 metadata.with_attributes(
                     asset_key_replacements={metadata.key: export_key("metadata")}
                 ),
-                compressed_export,
+                release_tree,
             ],
             resources={"file_store": file_store},
             instance=instance,
         )
         assert result.success
-        exported = result.output_for_node("compressed_export")
-        assert _archived_edition(exported) == identity.edition
-        staging_manifest.write_text(
-            '{"pipeline": "build", "services": "stage"}', encoding="utf-8"
-        )
-        manifest = release_manifest(exported, staging_manifest)
-        assert "stale.city.json.gz" not in {Path(name).name for name in manifest}
-        assert "cesium3dtiles/lod0/tileset.json" in manifest
-        assert (export_dir / "ogc3dtiles/lod0/tileset.json").is_file()
+        files = result.output_for_node("release_tree")
+        assert "tiles/stale.city.json.gz" not in files
+        assert "debug/quadtree_level-stale.tsv" not in files
         assert (
-            manifest["3dbag-manifest.json"]["size"] == staging_manifest.stat().st_size
+            files["cesium3dtiles/lod0/tileset.json"]
+            == export_dir / "ogc3dtiles/lod0/tileset.json"
         )
-        with open_tar(exported) as archive:
-            members = {Path(name).name for name in archive.getnames()}
-            assert {"3dbag_nl.gpkg.zip", "metadata.json"} <= members
-            assert members.isdisjoint(
-                {"metadata.gpkg", "not_reconstructed_buildings.txt"}
-            )
-            tile_stream = archive.extractfile(
-                "export_attempt/tiles/0/0/0/0-0-0.city.json.gz"
-            )
-            assert tile_stream is not None
-            assert tile_stream.read() == b"repaired tile archive"
-            stream = archive.extractfile("export_attempt/metadata.json")
-            assert stream is not None
-            document = json.load(stream)
+        assert files["3dbag-manifest.json"] == staging_manifest
+        assert {"3dbag_nl.gpkg.zip", "metadata.json", *BUNDLE_FILES} <= files.keys()
+        assert (
+            files["tiles/0/0/0/0-0-0.city.json.gz"].read_bytes()
+            == b"repaired tile archive"
+        )
+        document = json.loads(files["metadata.json"].read_text(encoding="utf-8"))
         coverage = cast(
             dict,
-            result.asset_materializations_for_node("compressed_export")[0]
+            result.asset_materializations_for_node("release_tree")[0]
             .metadata["validation coverage"]
             .value,
         )
@@ -1019,101 +1020,29 @@ def test_selected_materializations_are_preserved_in_packaged_metadata(
         )
 
 
-def test_webservice_staging_columns_agree_with_the_emitted_csv_headers():
-    """The staging DDL column order, the producer CSV header, and the header
-    accepted by _copy_columns() are the same ordered list for both CSVs."""
-    import re
-    from importlib.resources import files
-
-    from bag3d.export.assets.deploy.servers import _copy_columns
-    from bag3d.export.assets.export.metadata import EXPORT_INDEX_FIELDS
-    from bag3d.export.assets.export.validate import TileResults
-
-    ddl = (
-        files("bag3d.export.sqlfiles")
-        .joinpath("webservice_tiles_intermediary.sql")
-        .read_text()
-    )
-
-    def ddl_columns(table: str) -> list[str]:
-        match = re.search(rf"CREATE TABLE \$\{{{table}}}\s*\(([^;]*?)\);", ddl, re.S)
-        assert match is not None
-        return re.findall(r"^\s*(\w+)", match.group(1), re.M)
-
-    for filename, table, producer_fields in (
-        ("export_index.csv", "export_index", EXPORT_INDEX_FIELDS),
-        (
-            "validate_compressed_files.csv",
-            "validate_compressed_files",
-            TileResults().fieldnames(),
-        ),
-    ):
-        assert ddl_columns(table) == producer_fields
-        header = ",".join(producer_fields)
-        assert _copy_columns(filename, header) == producer_fields
-        # Unknown, duplicate, missing, and reordered columns are rejected.
-        with pytest.raises(ValueError, match="Unsupported CSV columns"):
-            _copy_columns(filename, ",".join([*producer_fields, "unknown_column"]))
-        with pytest.raises(ValueError, match="Unsupported CSV columns"):
-            _copy_columns(filename, ",".join([*producer_fields, producer_fields[0]]))
-        with pytest.raises(ValueError, match="Unsupported CSV columns"):
-            _copy_columns(filename, ",".join(producer_fields[:-1]))
-        reordered = [producer_fields[1], producer_fields[0], *producer_fields[2:]]
-        with pytest.raises(ValueError, match="Unsupported CSV columns"):
-            _copy_columns(filename, ",".join(reordered))
-
-
-def test_release_identity_adopts_only_verified_legacy_metadata(tmp_path):
-    from uuid import uuid4
-
-    from bag3d.common.utils.lineage import sha256_file
-
-    file_store = FileStoreResource(root_dir=str(tmp_path))
-    legacy = file_store.stage_subdir("export", "staging") / "metadata.json"
-    citation = {
-        "edition": "v2026.12.08",
-        "identifier": str(uuid4()),
-        "date": "2026-12-08",
-    }
-    legacy.write_text(json.dumps({"identificationInfo": {"citation": citation}}))
+def test_release_identity_rejects_unclaimed_directory(tmp_path):
+    store = FileStoreResource(root_dir=str(tmp_path))
+    (store.stage_subdir("export", "attempt") / "metadata.json").touch()
     with pytest.raises(ValueError, match="Unclaimed export directory"):
-        initialize_release_identity(
-            file_store, "attempt", staging_key="staging", adopt_metadata_sha256="wrong"
-        )
-    identity, _ = initialize_release_identity(
-        file_store,
-        "attempt",
-        staging_key="staging",
-        adopt_metadata_sha256=sha256_file(legacy),
-    )
-    assert (identity.edition, identity.uuid, identity.citation_date) == (
-        citation["edition"],
-        citation["identifier"],
-        citation["date"],
-    )
+        initialize_release_identity(store, "attempt")
 
 
-def test_webservice_rejects_legacy_archive_before_recreating_schema(tmp_path):
-    from bag3d.common.resources.database import DatabaseResource
+def test_same_day_export_identities_are_distinct_and_retryable(tmp_path):
+    from datetime import date
+    from bag3d.common.resources.files import FileStoreResource
+    from bag3d.common.resources.version import initialize_release_identity
 
-    from bag3d.export.assets.deploy.servers import webservice_publication
+    store = FileStoreResource(root_dir=str(tmp_path))
 
-    connection = MagicMock()
-    session = connection.__enter__.return_value
-    session.run.return_value.stdout = (
-        "INFO: Open of archive using driver `GPKG' successful.\n"
-        "1: pand (Polygon)\n2: lod12_2d (Polygon)\n"
-    )
-    server = SimpleNamespace(host="publication", connection=connection)
-    db = DatabaseResource(host="postgres", user="test", dbname="test", port=5432)
-    with pytest.raises(
-        ValueError, match=r"Publication archive .*Expected the GeoPackage projection"
-    ):
-        webservice_publication(
-            (tmp_path, "edition"), db, server, db, Specs3DBAGResource()
-        )
-    session.run.assert_called_once()
-    assert shlex.split(session.run.call_args.args[0])[:2] == [
-        "LC_ALL=C",
-        "/usr/bin/ogrinfo",
-    ]
+    def create(key, day):
+        return initialize_release_identity(
+            store,
+            key,
+            staging_key=f"test_commit-{key}",
+            today=date(2026, 12, day),
+            unique_edition=True,
+        )[0]
+
+    first = create("first", 1)
+    assert create("second", 1).edition != first.edition
+    assert create("first", 2) == first

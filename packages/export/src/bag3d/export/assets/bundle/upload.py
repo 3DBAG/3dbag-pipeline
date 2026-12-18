@@ -8,11 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from bag3d.common.resources.files import FileStoreResource
 from bag3d.common.resources.version import read_release_identity
-from dagster import AssetExecutionContext, AssetIn, AssetKey, MaterializeResult, asset
-
-from bag3d.export.assets.deploy.servers import selected_release
+from dagster import AssetExecutionContext, AssetIn, MaterializeResult, asset
 
 
 def expectations(files: dict[str, Path]) -> dict:
@@ -43,21 +40,22 @@ def expectations(files: dict[str, Path]) -> dict:
     return {"sample": sample, "objects": objects, "tiles": tiles}
 
 
-@asset(
-    ins={
-        "metadata": AssetIn(key_prefix="export"),
-        "release_identity": AssetIn(key_prefix="export"),
-    },
-    deps=[AssetKey(("deploy", "release_tree"))],
-)
+@asset(ins={"release_identity": AssetIn(key_prefix="export")})
 def upload_bundle(
     context: AssetExecutionContext,
-    metadata: Path,
+    release_tree: dict[str, Path],
     release_identity: Path,
-    file_store: FileStoreResource,
 ) -> MaterializeResult:
     identity = read_release_identity(release_identity)
-    files, _, _ = selected_release(context, metadata, release_identity, file_store)
+    files = release_tree
+    citation = json.loads(files["metadata.json"].read_text(encoding="utf-8"))[
+        "identificationInfo"
+    ]["citation"]
+    if (citation["edition"], citation["identifier"]) != (
+        identity.edition,
+        identity.uuid,
+    ):
+        raise ValueError("Bundle inventory does not belong to this release")
     request = {
         "edition": identity.edition,
         "uuid": identity.uuid,

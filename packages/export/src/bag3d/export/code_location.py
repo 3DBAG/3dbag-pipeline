@@ -5,18 +5,8 @@ from bag3d.common.resources import resource_defs
 from dagster import Definitions
 
 from bag3d.export.asset_groups import all_assets
-from bag3d.export.jobs import (
-    job_bundle,
-    job_deploy,
-    job_export,
-    job_release,
-)
+from bag3d.export.jobs import job_bundle, job_export
 
-all_jobs = [
-    job_export,
-    job_bundle,
-    job_deploy,
-    job_release,
-]
+all_jobs = [job_export, job_bundle]
 
 defs = Definitions(resources=resource_defs, assets=all_assets, jobs=all_jobs)
