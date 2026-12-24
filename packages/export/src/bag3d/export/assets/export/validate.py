@@ -74,8 +74,8 @@ TILES_PER_WORKER = 10
 
 # Declared validation criteria (fixed): every tile must carry all these LoDs in
 # every format. An absent LoD is always a failure, never a pass.
-REQUIRED_LODS = frozenset({"1.2", "1.3", "2.2"})
 LOD_SUFFIXES = {"1.2": "12", "1.3": "13", "2.2": "22"}
+REQUIRED_LODS = frozenset(LOD_SUFFIXES)
 LOD_BY_SUFFIX = {suffix: lod for lod, suffix in LOD_SUFFIXES.items()}
 
 
@@ -130,6 +130,14 @@ class CityJSONFileResults:
         file_ok (bool): Whether the CityJSON file itself is valid.
         nr_building (int): Number of building features.
         nr_buildingpart (int): Number of building part features.
+        nr_checked_building (int): Distinct buildings with reported 3D geometry.
+        nr_checked_footprint (int): LoD 0 geometries checked, including buildings
+            without 3D geometry.
+        nr_invalid_footprint (int): LoD 0 geometries with val3dity errors.
+        errors_lod0 (list[int]): Distinct footprint error codes for this tile.
+        nr_checked_buildingpart_lod12 (int): LoD1.2 geometries checked.
+        nr_checked_buildingpart_lod13 (int): LoD1.3 geometries checked.
+        nr_checked_buildingpart_lod22 (int): LoD2.2 geometries checked.
         nr_invalid_building (int): Number of invalid building features. If any of the
             building part geometries is invalid, the building feature is invalid.
         nr_invalid_buildingpart_lod12 (int): Number of invalid LoD1.2 geometries.
@@ -138,14 +146,14 @@ class CityJSONFileResults:
         errors_lod12 (list[int]): List of val3dity error codes of the LoD1.2 geometries.
         errors_lod13 (list[int]): List of val3dity error codes of the LoD1.3 geometries.
         errors_lod22 (list[int]): List of val3dity error codes of the LoD2.2 geometries.
-        nr_mismatch_errors_lod12 (int): Number of LoD1.2 building parts that have a
-            different set of val3dtiy error codes compared to the `b3_val3dity_lod12`
+        nr_mismatch_errors_lod12 (int): Number of LoD1.2 buildings that have a
+            different set of val3dity error codes compared to the `b3_val3dity_lod12`
             attribute.
-        nr_mismatch_errors_lod13 (int): Number of LoD1.3 building parts that have a
-            different set of val3dtiy error codes compared to the `b3_val3dity_lod13`
+        nr_mismatch_errors_lod13 (int): Number of LoD1.3 buildings that have a
+            different set of val3dity error codes compared to the `b3_val3dity_lod13`
             attribute.
-        nr_mismatch_errors_lod22 (int): Number of LoD2.2 building parts that have a
-            different set of val3dtiy error codes compared to the `b3_val3dity_lod22`
+        nr_mismatch_errors_lod22 (int): Number of LoD2.2 buildings that have a
+            different set of val3dity error codes compared to the `b3_val3dity_lod22`
             attribute.
         lod (list[str]): List of LoDs in the CityJSON file.
         schema_valid (bool): Whether or not the schema of the CityJSON is valid.
@@ -160,6 +168,13 @@ class CityJSONFileResults:
     file_ok: bool | None = None
     nr_building: int | None = None
     nr_buildingpart: int | None = None
+    nr_checked_building: int | None = None
+    nr_checked_footprint: int | None = None
+    nr_invalid_footprint: int | None = None
+    errors_lod0: list[int] | None = None
+    nr_checked_buildingpart_lod12: int | None = None
+    nr_checked_buildingpart_lod13: int | None = None
+    nr_checked_buildingpart_lod22: int | None = None
     nr_invalid_building: int | None = None
     nr_invalid_buildingpart_lod12: int | None = None
     nr_invalid_buildingpart_lod13: int | None = None
@@ -181,7 +196,13 @@ class CityJSONFileResults:
 
     def asdict(self) -> dict:
         result = {f"cj_{k}": v for k, v in self.__dict__.items()}
-        for key in ("errors_lod12", "errors_lod13", "errors_lod22", "lod"):
+        for key in (
+            "lod",
+            "errors_lod0",
+            "errors_lod12",
+            "errors_lod13",
+            "errors_lod22",
+        ):
             result[f"cj_{key}"] = _json_or_none(getattr(self, key))
         result["cj_attributes_with_errors"] = json.dumps(
             self.attributes_with_errors.asdict()
@@ -201,6 +222,10 @@ class OBJFileResults:
         file_ok (bool): Whether the OBJ file itself is valid.
         nr_building (int): Number of building features.
         nr_buildingpart (int): Number of building part features.
+        nr_checked_building (int): Distinct buildings with reported 3D geometry.
+        nr_checked_buildingpart_lod12 (int): LoD1.2 geometries checked.
+        nr_checked_buildingpart_lod13 (int): LoD1.3 geometries checked.
+        nr_checked_buildingpart_lod22 (int): LoD2.2 geometries checked.
         nr_invalid_building (int): Number of invalid building features. If any of the
             building part geometries is invalid, the building feature is invalid.
         nr_invalid_buildingpart_lod12 (int): Number of invalid LoD1.2 geometries.
@@ -218,6 +243,10 @@ class OBJFileResults:
     file_ok: bool | None = None
     nr_building: int | None = None
     nr_buildingpart: int | None = None
+    nr_checked_building: int | None = None
+    nr_checked_buildingpart_lod12: int | None = None
+    nr_checked_buildingpart_lod13: int | None = None
+    nr_checked_buildingpart_lod22: int | None = None
     nr_invalid_building: int | None = None
     nr_invalid_buildingpart_lod12: int | None = None
     nr_invalid_buildingpart_lod13: int | None = None
@@ -369,22 +398,17 @@ class TileResults:
         }
 
 
-def _matches_lod_report(value: object, expected: set[int] | None) -> bool:
-    if value is None:
-        return expected is None
-    codes = lod_error_codes(value)
-    return codes is not None and set(codes) == expected
-
-
 def _record_cityjson_report(
     results: CityJSONFileResults,
     report: dict,
     cityobjects: dict,
 ) -> None:
     """Join val3dity's flat geometry error IDs to the source CityJSON LoDs."""
+    checked = Counter()
     invalid = Counter()
     mismatches = Counter()
-    tile_codes: dict[str, set[int]] = {lod: set() for lod in LOD_SUFFIXES}
+    tile_codes: dict[str, set[int]] = defaultdict(set)
+    results.nr_checked_building = 0
     results.nr_invalid_building = 0
     for feature in report["features"]:
         if feature["type"] != "Building":
@@ -392,34 +416,41 @@ def _record_cityjson_report(
         fid = feature["id"]
         building = cityobjects[fid]
         attrs = building.get("attributes", {})
-        results.nr_invalid_building += int(not feature["validity"])
         # Shell/face errors identify one geometry. BuildingPart overlap identifies both.
         geometry_errors: dict[tuple[str, int], set[int]] = defaultdict(set)
         for error in feature["errors"]:
             for oid, index in re.findall(r"coid=([^|]+)\|geom=(\d+)", error["id"]):
                 geometry_errors[oid, int(index)].add(error["code"])
 
-        building_codes: dict[str, set[int]] = {}
+        building_codes: dict[str, set[int]] = defaultdict(set)
         for oid in (fid, *building.get("children", [])):
             for index, geom in enumerate(cityobjects[oid].get("geometry", [])):
-                lod = str(geom["lod"])
+                lod = str(geom["lod"]).removesuffix(".0")
+                codes = geometry_errors[oid, index]
+                checked[lod] += 1
+                invalid[lod] += bool(codes)
+                tile_codes[lod].update(codes)
                 if lod in LOD_SUFFIXES:
-                    codes = geometry_errors.get((oid, index), set())
-                    building_codes.setdefault(lod, set()).update(codes)
-                    invalid[lod] += int(bool(codes))
-        for lod, suffix in LOD_SUFFIXES.items():
-            expected = building_codes.get(lod)
-            if expected is None:
-                # As in the existing release metrics, count a missing LoD as invalid.
-                invalid[lod] += 1
-            else:
-                tile_codes[lod].update(expected)
-            if attrs and not _matches_lod_report(
-                attrs.get(f"b3_val3dity_lod{suffix}"), expected
-            ):
+                    building_codes[lod].update(codes)
+
+        # Footprint-only buildings contribute to LoD 0 but not the 3D totals.
+        if not building_codes:
+            continue
+        results.nr_checked_building += 1
+        results.nr_invalid_building += int(not feature["validity"])
+        if not attrs:
+            continue
+        for lod, expected in building_codes.items():
+            field = f"b3_val3dity_lod{LOD_SUFFIXES[lod]}"
+            reported = lod_error_codes(attrs.get(field))
+            if reported is None or set(reported) != expected:
                 mismatches[lod] += 1
 
+    results.nr_checked_footprint = checked["0"]
+    results.nr_invalid_footprint = invalid["0"]
+    results.errors_lod0 = sorted(tile_codes["0"])
     for lod, suffix in LOD_SUFFIXES.items():
+        setattr(results, f"nr_checked_buildingpart_lod{suffix}", checked[lod])
         setattr(results, f"nr_invalid_buildingpart_lod{suffix}", invalid[lod])
         setattr(results, f"errors_lod{suffix}", sorted(tile_codes[lod]))
         setattr(results, f"nr_mismatch_errors_lod{suffix}", mismatches[lod])
@@ -787,6 +818,7 @@ def _validate_obj_geometry(
     logfile = dirpath / "val3dity.log"
     building_ids: set[str] = set()
     buildingpart_ids: set[str] = set()
+    checked_building_ids: set[str] = set()
     invalid_building_ids: set[str] = set()
     results.file_ok = True
     for current_lod, name in obj_names.items():
@@ -818,7 +850,10 @@ def _validate_obj_geometry(
             )
             results.file_ok = results.file_ok and result.success and report["validity"]
             # Each OBJ object is one report feature, including repeated building IDs.
-            invalid_parts = [f for f in report["features"] if not f["validity"]]
+            features = report["features"]
+            checked_building_ids.update(f["id"].partition("-")[0] for f in features)
+            setattr(results, f"nr_checked_buildingpart_lod{current_lod}", len(features))
+            invalid_parts = [f for f in features if not f["validity"]]
             invalid_building_ids.update(
                 f["id"].partition("-")[0] for f in invalid_parts
             )
@@ -843,6 +878,7 @@ def _validate_obj_geometry(
     if building_ids or buildingpart_ids:
         results.nr_building = len(building_ids)
         results.nr_buildingpart = len(buildingpart_ids)
+        results.nr_checked_building = len(checked_building_ids)
         results.nr_invalid_building = len(invalid_building_ids)
     else:
         results.file_ok = False

@@ -31,7 +31,6 @@ from bag3d.export.assets.export.inspect_geopackage import GeoPackageInspection
 from bag3d.export.assets.export.validate import (
     CityJSONFileResults,
     ValidationConfig,
-    _matches_lod_report,
     _record_cityjson_report,
 )
 
@@ -117,7 +116,10 @@ def test_compressed_tiles_validation_uses_configured_directory(
     def fake_val3dity(runner, path, report_path):
         assert path.is_file()
         report_path.touch()
-        return CommandResult(0, ""), {"features": [], "validity": True}
+        features = []
+        if path.suffix == ".obj":
+            features = [{"id": "NL.IMBAG.Pand.0000000000000001", "validity": True}]
+        return CommandResult(0, ""), {"features": features, "validity": True}
 
     validation = SimpleNamespace(runner=MagicMock())
     validation.runner.run.return_value = CommandResult(0, "SUMMARY valid")
@@ -245,7 +247,9 @@ def test_compressed_tiles_validation_uses_configured_directory(
     assert row["obj_zip_ok"] == "True"
     assert row["obj_file_ok"] == "True"
     assert row["obj_nr_building"] == "1"
+    assert row["obj_nr_checked_building"] == "1"
     for lod in ("12", "13", "22"):
+        assert row[f"obj_nr_checked_buildingpart_lod{lod}"] == "1"
         assert row[f"obj_nr_invalid_buildingpart_lod{lod}"] == "0"
     for column in (
         "gpkg_schema_valid",
@@ -1161,21 +1165,9 @@ class TestIfcValidateAttributes:
 
 
 @pytest.mark.parametrize(
-    ("value", "expected", "valid"),
-    [
-        ("[]", set(), True),
-        ("[101,302]", {101, 302}, True),
-        ([], set(), True),
-        ([101, 302], {101, 302}, True),
-        (None, None, True),
-        (None, set(), False),
-        ("bad", set(), False),
-        ("[true]", {1}, False),
-        ("null", None, False),
-    ],
+    "value", ["[]", "[101,302]", [], [101, 302], None, "bad", "[true]", "null"]
 )
-def test_lod_error_representation(specs, value, expected, valid):
-    assert _matches_lod_report(value, expected) is valid
+def test_lod_error_representation(specs, value):
     results = cityobject_validate_attributes(
         specs, {"type": "Building", "attributes": {"b3_val3dity_lod22": value}}
     )
@@ -1187,10 +1179,13 @@ def test_lod_error_representation(specs, value, expected, valid):
     assert incorrect is (value in ("bad", "[true]", "null"))
 
 
-def test_flat_report_maps_errors_to_each_parts_actual_lod():
+def test_flat_report_counts_only_present_geometries_per_lod():
     objects = {
+        "empty": {},
+        "footprint": {"geometry": [{"lod": "0"}]},
         "building": {
             "type": "Building",
+            "geometry": [{"lod": 0.0}],
             "children": ["a", "b"],
             "attributes": {"b3_val3dity_lod12": "[]", "b3_val3dity_lod22": "[302,601]"},
         },
@@ -1199,6 +1194,13 @@ def test_flat_report_maps_errors_to_each_parts_actual_lod():
     }
     report = {
         "features": [
+            {"type": "Building", "id": "empty", "validity": False, "errors": []},
+            {
+                "type": "Building",
+                "id": "footprint",
+                "validity": False,
+                "errors": [{"code": 104, "id": "coid=footprint|geom=0|face=0"}],
+            },
             {
                 "type": "Building",
                 "id": "building",
@@ -1207,11 +1209,19 @@ def test_flat_report_maps_errors_to_each_parts_actual_lod():
                     {"code": 302, "id": "coid=a|geom=0|shell=0|face="},
                     {"code": 601, "id": "coid=a|geom=0&&coid=b|geom=1"},
                 ],
-            }
+            },
         ]
     }
     results = CityJSONFileResults()
     _record_cityjson_report(results, report, objects)
+    assert results.nr_checked_footprint == 2
+    assert results.nr_invalid_footprint == 1
+    assert results.asdict()["cj_errors_lod0"] == "[104]"
+    assert results.nr_checked_building == 1
+    assert results.nr_checked_buildingpart_lod12 == 2
+    assert results.nr_checked_buildingpart_lod13 == 0
+    assert results.nr_invalid_buildingpart_lod13 == 0
+    assert results.nr_checked_buildingpart_lod22 == 2
     assert results.nr_invalid_building == 1
     assert results.nr_invalid_buildingpart_lod12 == 0
     assert results.nr_invalid_buildingpart_lod22 == 2
